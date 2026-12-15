@@ -5,7 +5,7 @@ import {
   ArrowUpRight,
   ChevronRight,
   Landmark, CreditCard, PiggyBank, MessageSquareText,
-  Plus,
+
   Repeat,
 } from 'lucide-react';
 import type {
@@ -18,7 +18,7 @@ import type {
   TransactionType,
   UserProfile,
 } from '../../shared/types.ts';
-import { getCreditCardDueAlerts } from '../../shared/financeEngine.ts';
+import { getCreditCardDueAlerts, walletDate } from '../../shared/financeEngine.ts';
 import { formatInrFromPaise, formatShortDate } from '../lib/format.ts';
 import { AnimatedInr } from './AnimatedNumber.tsx';
 import { RechartsCategoryPieChart } from './RechartsCategoryPieChart.tsx';
@@ -124,168 +124,124 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       .slice(0, 7);
   }, [transactions, data.startDate, data.endDate, selectedCategoryId]);
 
-  const topSpendCategory = data.spendingByCategory[0] ?? null;
-
-  const upcomingCardAlerts = useMemo(
-    () =>
-      user.preferences.notifyUpcomingBills === false
-        ? []
-        : getCreditCardDueAlerts(creditCards, new Date(), 5),
-    [creditCards, user.preferences.notifyUpcomingBills]
-  );
-
-  const periodNetPaise = data.periodIncomePaise - data.periodExpensePaise;
+  const today = walletDate();
+  const money = (amount: number) => formatInrFromPaise(amount, hideBalances);
+  const budget = data.budgetUtilization;
+  const left = budget.totalLimitPaise - budget.totalSpentPaise;
+  const month = new Date(today).toLocaleDateString('en-IN', {month:'long',timeZone:'UTC'});
+  const change = data.periodExpensePaise - data.prevPeriodExpensePaise;
+  const payments = [
+    ...data.upcomingBills.filter(b => b.active).map(b => ({
+      id: b.id, date: b.nextDueDate, label: b.name, amount: b.amountPaise, tab: 'recurring',
+    })),
+    ...getCreditCardDueAlerts(creditCards, new Date(today + 'T12:00:00'), 31)
+      .filter(a => a.kind === 'EMI_DUE' || (a.kind === 'BILL_DUE' && a.amountPaise > 0))
+      .map(a => ({
+        id: a.key, date: a.nextDate, label: a.cardName + (a.kind === 'BILL_DUE' ? ' · Outstanding' : ' · EMI'),
+        amount: a.amountPaise, tab: 'credit-cards',
+      })),
+  ].sort((a,b) => a.date.localeCompare(b.date));
 
   return (
-    <div className="space-y-6">
-      {/* Top Toolbar: Period Switcher & Primary Add Action */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
-        <div className="no-scrollbar flex w-full items-center gap-1 overflow-x-auto rounded-[10px] border border-[#E2E8F0] bg-[#EEF2F9] p-1 sm:w-auto dark:border-[#26364D] dark:bg-[#16243A]">
-          {TIME_PRESETS.map((p) => (
-            <button
-              key={p.value}
-              type="button"
-              onClick={() => onRangeChange(p.value)}
-              className={`shrink-0 rounded-[8px] px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-150 sm:px-3 ${
-                range === p.value
-                  ? 'bg-white text-[#0B1F4D] shadow-xs dark:bg-[#101C2E] dark:text-[#8AB4FF]'
-                  : 'text-[#64748B] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:text-[#F3F6FC]'
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex w-full flex-wrap items-center justify-between gap-2.5 sm:w-auto sm:justify-end sm:gap-3">
-          {range === 'custom' && (
-            <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-1.5 sm:flex sm:w-auto">
-              <input
-                type="date"
-                value={customStart}
-                onChange={(e) => onCustomDatesChange(e.target.value, customEnd)}
-                className="fw-input min-w-0 px-2.5 py-1.5 text-xs"
-              />
-              <span className="text-center text-xs text-[#64748B] dark:text-[#A4B1C4]">to</span>
-              <input
-                type="date"
-                value={customEnd}
-                onChange={(e) => onCustomDatesChange(customStart, e.target.value)}
-                className="fw-input min-w-0 px-2.5 py-1.5 text-xs"
-              />
-            </div>
-          )}
-
-          <span className="font-mono-num text-xs text-[#64748B] dark:text-[#A4B1C4]">
-            {formatShortDate(data.startDate, dateFormat)} – {formatShortDate(data.endDate, dateFormat)}
-          </span>
-
-          <button
-            type="button"
-            onClick={() => onOpenAddTransaction('EXPENSE')}
-            className="fw-btn-primary hidden items-center gap-1.5 px-3.5 py-1.5 text-xs sm:inline-flex"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add Entry
-          </button>
-        </div>
+    <div className="space-y-4 sm:space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <select className="fw-input min-h-11 px-3 text-sm font-semibold" aria-label="Spending period"
+          value={range} onChange={e => onRangeChange(e.target.value as TimeRangePreset)}>
+          {TIME_PRESETS.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
+        </select>
+        {range === 'custom' ? (
+          <div className="grid min-w-0 grid-cols-2 gap-2">
+            <input className="fw-input min-h-11 min-w-0 px-2 text-sm" type="date" aria-label="Start date"
+              value={customStart} max={customEnd} onChange={e => {
+                if (e.target.value && e.target.value <= customEnd) onCustomDatesChange(e.target.value,customEnd);
+              }}/>
+            <input className="fw-input min-h-11 min-w-0 px-2 text-sm" type="date" aria-label="End date"
+              value={customEnd} min={customStart} onChange={e => {
+                if (e.target.value && e.target.value >= customStart) onCustomDatesChange(customStart,e.target.value);
+              }}/>
+          </div>
+        ) : <span className="text-xs text-slate-500 dark:text-slate-300">
+          {formatShortDate(data.startDate,dateFormat)}
+          {data.endDate !== data.startDate && ' – ' + formatShortDate(data.endDate,dateFormat)}
+        </span>}
       </div>
 
-      <section aria-label="Balance overview" className="wallet-summary grid grid-cols-2 rounded-3xl p-2 sm:grid-cols-4">
-        <div className="fw-card p-3.5 sm:px-5 sm:py-4">
-          <div className="text-xs font-medium text-[#64748B] dark:text-[#A4B1C4]">Income</div>
-          <div className="font-mono-num fw-text-income mt-1 text-lg font-bold tracking-tight sm:mt-1.5 sm:text-2xl">
-            <AnimatedInr paise={data.periodIncomePaise} hideBalances={hideBalances} />
+      <section aria-label="Balance overview" className="wallet-summary rounded-3xl p-5 text-white sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <button onClick={() => onNavigate('accounts')} className="min-w-0 text-left">
+            <span className="flex items-center gap-1 text-sm text-slate-200">Net balance <ChevronRight size={15}/></span>
+            <strong className="mt-1 block text-2xl tracking-tight sm:text-4xl"><AnimatedInr paise={data.netWorthPaise} hideBalances={hideBalances}/></strong>
+          </button>
+          <button onClick={() => onNavigate('credit-cards')} className="rounded-xl bg-white/10 px-3 py-2 text-left">
+            <span className="flex items-center gap-2 text-xs text-slate-100"><CreditCard size={15}/> Card dues</span>
+            <strong className="mt-1 block text-sm">{money(data.creditCardOutstandingPaise)}</strong>
+          </button>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/20 pt-4 sm:grid-cols-3">
+          <div><span className="flex items-center gap-1 text-sm text-emerald-200"><ArrowDownRight size={16}/>Income</span>
+            <strong className="text-lg">{money(data.periodIncomePaise)}</strong>
+            {data.range==='month' && user.preferences.monthlyIncomeTargetPaise > 0 && <p className="text-xs text-slate-200">Target {money(user.preferences.monthlyIncomeTargetPaise)}</p>}
           </div>
-          <div className="mt-1 truncate text-[11px] text-[#64748B] sm:text-xs dark:text-[#A4B1C4]">
-            {user.preferences.monthlyIncomeTargetPaise > 0
-              ? `Target ${formatInrFromPaise(user.preferences.monthlyIncomeTargetPaise, hideBalances)}`
-              : 'Period credits'}
+          <div><span className="flex items-center gap-1 text-sm text-orange-200"><ArrowUpRight size={16}/>Expenses</span>
+            <strong className="text-lg">{money(data.periodExpensePaise)}</strong>
+            {!hideBalances && data.prevPeriodExpensePaise > 0 && <p className="text-xs text-slate-200">
+              {change === 0 ? 'Same as prior period' : money(Math.abs(change)) + (change > 0 ? ' more' : ' less') + ' than prior period'}
+            </p>}
+          </div>
+          <div className="col-span-2 flex justify-between text-sm sm:col-span-1 sm:block">
+            <span className="text-slate-200">Net cash flow</span>
+            <strong className="sm:block sm:text-lg">{money(data.periodIncomePaise - data.periodExpensePaise)}</strong>
           </div>
         </div>
-
-        <div className="fw-card p-3.5 sm:px-5 sm:py-4">
-          <div className="text-xs font-medium text-[#64748B] dark:text-[#A4B1C4]">Expenditure</div>
-          <div className="font-mono-num fw-text-expense mt-1 text-lg font-bold tracking-tight sm:mt-1.5 sm:text-2xl">
-            <AnimatedInr paise={data.periodExpensePaise} hideBalances={hideBalances} />
-          </div>
-          <div className="mt-1 truncate text-[11px] text-[#64748B] sm:text-xs dark:text-[#A4B1C4]">
-            {topSpendCategory
-              ? `Top: ${topSpendCategory.categoryName} (${topSpendCategory.sharePct}%)`
-              : 'No expenses in period'}
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('accounts')}
-          className="fw-card fw-card-interactive p-3.5 text-left sm:px-5 sm:py-4"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#64748B] dark:text-[#A4B1C4]">
-              Net Balance
-            </span>
-            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#64748B] dark:text-[#A4B1C4]" />
-          </div>
-          <div className="font-mono-num mt-1 text-lg font-bold tracking-tight text-[#172033] sm:mt-1.5 sm:text-2xl dark:text-[#F3F6FC]">
-            <AnimatedInr paise={data.netWorthPaise} hideBalances={hideBalances} />
-          </div>
-          <div className="mt-1 truncate text-[11px] text-[#64748B] sm:text-xs dark:text-[#A4B1C4]">
-            Period:{' '}
-            <span
-              className={`font-mono-num font-semibold ${
-                periodNetPaise >= 0 ? 'fw-text-income' : 'fw-text-expense'
-              }`}
-            >
-              {periodNetPaise >= 0 ? '+' : ''}
-              {formatInrFromPaise(periodNetPaise, hideBalances)}
-            </span>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('credit-cards')}
-          className="fw-card fw-card-interactive p-3.5 text-left sm:px-5 sm:py-4"
-        >
-          <div className="flex items-center justify-between">
-            <span className="truncate text-xs font-medium text-[#64748B] dark:text-[#A4B1C4]">
-              Card Dues
-            </span>
-            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#64748B] dark:text-[#A4B1C4]" />
-          </div>
-          <div
-            className={`font-mono-num mt-1 text-lg font-bold tracking-tight sm:mt-1.5 sm:text-2xl ${
-              data.creditCardOutstandingPaise > 0 ? 'fw-text-expense' : 'fw-text-income'
-            }`}
-          >
-            <AnimatedInr paise={data.creditCardOutstandingPaise} hideBalances={hideBalances} />
-          </div>
-          <div className="mt-1 flex items-center gap-1.5 truncate text-[11px] text-[#64748B] sm:text-xs dark:text-[#A4B1C4]">
-            {upcomingCardAlerts.length > 0 ? (
-              <span className="truncate font-medium text-[#D97706] dark:text-[#FBBF24]">
-                {upcomingCardAlerts.length} due within 5 days
-              </span>
-            ) : (
-              <span>
-                {creditCards.length} card{creditCards.length === 1 ? '' : 's'} tracked
-              </span>
-            )}
-          </div>
-        </button>
       </section>
 
-      <nav aria-label="Quick actions" className="grid grid-cols-4 gap-2 lg:hidden">
+      <nav aria-label="Quick actions" className="grid grid-cols-4 gap-2">
         {([
-          ['accounts','Accounts',Landmark], ['credit-cards','Cards',CreditCard],
-          ['budgets','Budgets',PiggyBank], ['imports','Import',MessageSquareText],
-        ] as const).map(([id,label,Icon]) => (
-          <button key={id} onClick={() => onNavigate(id)} className="flex flex-col items-center gap-2 text-xs font-medium">
-            <span className="rounded-2xl bg-emerald-100 p-3 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"><Icon size={22}/></span>
+          ['Income', ArrowDownRight, () => onOpenAddTransaction('INCOME')],
+          ['Expense', ArrowUpRight, () => onOpenAddTransaction('EXPENSE')],
+          ['Accounts', Landmark, () => onNavigate('accounts')],
+          ['Import', MessageSquareText, () => onNavigate('imports')],
+        ] as const).map(([label,Icon,action]) => (
+          <button key={label} onClick={action} className="flex flex-col items-center justify-center gap-2 rounded-xl py-1 text-xs font-medium hover:bg-emerald-500/10 sm:flex-row sm:text-sm">
+            <span className="rounded-2xl bg-emerald-100 p-3 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"><Icon size={20}/></span>
             {label}
           </button>
         ))}
       </nav>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <button className="fw-card fw-card-interactive flex min-w-0 flex-col justify-center gap-3 p-4 text-left sm:p-5" onClick={() => onNavigate('budgets')}>
+          <span className="flex w-full items-center gap-2 font-semibold"><PiggyBank size={19}/>{month} budget<ChevronRight className="ml-auto" size={16}/></span>
+          {budget.totalLimitPaise > 0 ? <>
+            <span className="flex w-full flex-wrap justify-between gap-1 text-sm">
+              <strong>{money(Math.abs(left))} {left < 0 ? 'over budget' : 'left'}</strong>
+              <span>{budget.utilizationPct}% used</span>
+            </span>
+            <span className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
+              <span className={'block h-full rounded-full ' + (left < 0 ? 'bg-rose-500' : budget.utilizationPct >= 80 ? 'bg-amber-500' : 'bg-emerald-500')}
+                style={{width: Math.min(100,budget.utilizationPct) + '%'}}/>
+            </span>
+            <span className="text-xs text-slate-500 dark:text-slate-300">{money(budget.totalSpentPaise)} spent of {money(budget.totalLimitPaise)}</span>
+          </> : <span className="text-sm">Set a spending limit for this month →</span>}
+        </button>
+        <section className="fw-card min-w-0 p-4 sm:p-5">
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <h2 className="font-semibold">Upcoming payments</h2>
+            <button onClick={() => onNavigate('recurring')} className="py-2 text-xs font-medium text-blue-600 dark:text-blue-300">Manage bills</button>
+          </div>
+          {!payments.length && <p className="py-3 text-sm text-slate-500 dark:text-slate-300">No payments scheduled.</p>}
+          {payments.slice(0,3).map(p => (
+            <button key={p.tab + p.id} onClick={() => onNavigate(p.tab)} className="flex min-h-11 w-full items-center gap-3 py-1 text-left text-sm">
+              <span className="min-w-0 flex-1"><span className="block truncate">{p.label}</span>
+                <span className={p.date <= today ? 'text-xs text-amber-700 dark:text-amber-300' : 'text-xs text-slate-500 dark:text-slate-300'}>
+                  {p.date === today ? 'Due today' : (p.date < today ? 'Overdue · ' : '') + formatShortDate(p.date,dateFormat)}
+                </span>
+              </span>
+              <strong>{p.amount ? money(p.amount) : 'View'}</strong><ChevronRight size={14}/>
+            </button>
+          ))}
+        </section>
+      </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Spending Breakdown */}
         <motion.section

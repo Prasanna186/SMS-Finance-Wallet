@@ -250,30 +250,3 @@
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-.wallet-summary > .fw-card {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  min-width: 0;
-}
-.wallet-summary > .fw-card > * { color: #cfdee9; }
-.wallet-summary > .fw-card :is(span,svg) { color: inherit; }
-.wallet-summary > .fw-card > :nth-child(2) { color: white; }
-.wallet-summary > .fw-card:first-child > :nth-child(2) { color: #99f6d8; }
-.wallet-summary > .fw-card:nth-child(2) > :nth-child(2) { color: #fed7aa; }
-.wallet-summary > button:first-of-type { order: -1; }
-.wallet-summary > button:first-of-type > :nth-child(2) { font-size: 1.65rem; line-height: 1.2; }
-.wallet-summary > button:hover { background: #ffffff0d; }
-@media (width < 40rem) {
-  .wallet-summary > button { grid-column: span 2; }
-  .wallet-summary > button:first-of-type { border-bottom: 1px solid #ffffff26; }
-  .wallet-summary > button:last-child {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: .4rem;
-    border-top: 1px solid #ffffff26;
-  }
-  .wallet-summary > button:last-child > :nth-child(2) { margin: 0 0 0 auto; font-size: .95rem; }
-  .wallet-summary > button:last-child > :last-child { flex-basis: 100%; margin: 0; }
-}

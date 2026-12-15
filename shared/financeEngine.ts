@@ -193,16 +193,23 @@ export function computeAccountBalances(
   }));
 }
 
+export function walletDate(date = new Date()): string {
+  // The wallet uses Indian calendar dates, including on UTC servers.
+  return new Date(date.getTime() + 330 * 60000).toISOString().slice(0, 10);
+}
+
 export function resolveTimeRange(
   preset: TimeRangePreset,
   customStart?: string,
   customEnd?: string
 ): { startDate: string; endDate: string; prevStartDate: string; prevEndDate: string } {
-  const now = new Date();
+  const now = new Date(walletDate() + 'T00:00:00Z');
   const toIso = (d: Date) => d.toISOString().slice(0, 10);
   const todayIso = toIso(now);
 
-  let start = new Date(now.getFullYear(), now.getMonth(), 1);
+  const firstDay = (offset = 0, day = 1) =>
+    new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, day));
+  let start = firstDay();
   let end = new Date(now);
 
   switch (preset) {
@@ -211,43 +218,41 @@ export function resolveTimeRange(
       end = new Date(now);
       break;
     case 'week': {
-      const day = now.getDay();
+      const day = now.getUTCDay();
       const diff = day === 0 ? 6 : day - 1;
       start = new Date(now);
-      start.setDate(now.getDate() - diff);
+      start.setUTCDate(now.getUTCDate() - diff);
       break;
     }
     case 'month':
-      start = new Date(now.getFullYear(), now.getMonth(), 1);
+      start = firstDay();
       end = new Date(now);
       break;
     case 'last_month':
-      start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      end = new Date(now.getFullYear(), now.getMonth(), 0);
+      start = firstDay(-1);
+      end = firstDay(0, 0);
       break;
     case '3m':
-      start = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+      start = firstDay(-2);
       break;
     case '6m':
-      start = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+      start = firstDay(-5);
       break;
     case 'year':
-      start = new Date(now.getFullYear(), 0, 1);
+      start = firstDay(-now.getUTCMonth());
       break;
     case 'custom':
-      if (customStart && customEnd) {
-        return {
-          startDate: customStart,
-          endDate: customEnd,
-          prevStartDate: customStart,
-          prevEndDate: customEnd,
-        };
+      if (customStart && customEnd && customStart <= customEnd &&
+          /^\d{4}-\d{2}-\d{2}$/.test(customStart) && /^\d{4}-\d{2}-\d{2}$/.test(customEnd) &&
+          Number.isFinite(Date.parse(customStart)) && Number.isFinite(Date.parse(customEnd))) {
+        start = new Date(customStart);
+        end = new Date(customEnd);
       }
       break;
   }
 
   const startDate = toIso(start);
-  const endDate = end.getTime() > now.getTime() ? todayIso : toIso(end);
+  const endDate = preset !== 'custom' && end.getTime() > now.getTime() ? todayIso : toIso(end);
   const spanDays = Math.max(
     1,
     Math.round((new Date(endDate).getTime() - new Date(startDate).getTime()) / 86400000) + 1
@@ -418,9 +423,8 @@ export function buildDashboard(
     });
   }
 
-  const currentMonthKey = new Date().toISOString().slice(0, 7);
-  const budget = db.budgets.find((b) => b.userId === userId && b.monthKey === currentMonthKey)
-    ?? db.budgets.find((b) => b.userId === userId);
+  const currentMonthKey = walletDate().slice(0, 7);
+  const budget = db.budgets.find((b) => b.userId === userId && b.monthKey === currentMonthKey);
   const currentMonthTxs = allTxs.filter((t) => t.date.startsWith(currentMonthKey));
   const currentCatMap = getExpenseCategoryBreakdown(currentMonthTxs, categories);
   const currentMonthExpense = sumExpense(currentMonthTxs);
@@ -541,12 +545,11 @@ export function checkUserBudgetCategories(
     categoryIds?: string[];
   }
 ): BudgetCategoryCheckResult[] {
-  const monthKey = options?.monthKey ?? new Date().toISOString().slice(0, 7);
+  const monthKey = options?.monthKey ?? walletDate().slice(0, 7);
   const warningThresholdPct =
     options?.warningThresholdPct ?? DEFAULT_BUDGET_WARNING_THRESHOLD_PCT;
   const budget =
-    db.budgets.find((b) => b.userId === userId && b.monthKey === monthKey) ??
-    db.budgets.find((b) => b.userId === userId);
+    db.budgets.find((b) => b.userId === userId && b.monthKey === monthKey);
   if (!budget || budget.categoryLimits.length === 0) return [];
 
   const categories = db.categories.filter((c) => c.userId === userId);

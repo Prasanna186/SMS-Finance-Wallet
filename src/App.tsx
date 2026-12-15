@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import {
   checkBudgetCategoryExceeded,
+  walletDate,
   getCreditCardDueAlerts,
 } from '../shared/financeEngine.ts';
 import type {
@@ -125,8 +126,8 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [dashRange, setDashRange] = useState<TimeRangePreset>('month');
-  const [customStart, setCustomStart] = useState(new Date().toISOString().slice(0, 8) + '01');
-  const [customEnd, setCustomEnd] = useState(new Date().toISOString().slice(0, 10));
+  const [customStart, setCustomStart] = useState(() => walletDate().slice(0, 8) + '01');
+  const [customEnd, setCustomEnd] = useState(() => walletDate());
   const [analyticsRange, setAnalyticsRange] = useState<TimeRangePreset>('3m');
 
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);

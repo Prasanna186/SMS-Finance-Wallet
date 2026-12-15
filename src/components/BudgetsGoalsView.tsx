@@ -79,7 +79,7 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
   dateFormat,
   onRefresh,
 }) => {
-  const currentMonthKey = new Date().toISOString().slice(0, 7);
+  const currentMonthKey = walletDate().slice(0, 7);
   const currentMonthLabel = useMemo(() => {
     const [y, m] = currentMonthKey.split('-').map(Number);
     if (!y || !m) return currentMonthKey;
@@ -90,7 +90,7 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
   }, [currentMonthKey]);
 
   const currentBudget =
-    budgets.find((b) => b.monthKey === currentMonthKey) ?? budgets[0];
+    budgets.find((b) => b.monthKey === currentMonthKey);
 
   const [editingBudget, setEditingBudget] = useState(false);
   const [totalLimitInr, setTotalLimitInr] = useState(() =>
@@ -2313,3 +2313,4 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
     </div>
   );
 };
+import { walletDate } from '../../shared/financeEngine';

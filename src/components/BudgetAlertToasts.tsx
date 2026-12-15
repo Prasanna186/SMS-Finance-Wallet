@@ -44,7 +44,7 @@ export const BudgetAlertToasts: React.FC<BudgetAlertToastsProps> = ({
     <aside
       aria-label="Financial & Credit Card Notifications"
       aria-live="polite"
-      className="no-print pointer-events-none fixed inset-x-3 bottom-20 z-40 flex flex-col gap-2.5 sm:inset-x-auto sm:right-6 sm:w-96 lg:bottom-6"
+      className="no-print pointer-events-none fixed right-6 bottom-6 z-40 hidden w-96 flex-col gap-2.5 lg:flex"
     >
       <AnimatePresence initial={false}>
         {visibleCardAlerts.map((alert) => {
