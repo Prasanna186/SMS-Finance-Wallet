@@ -1,3 +1,4 @@
+import { SwipeRow, CategoryIcon } from './MobileControls';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
@@ -655,7 +656,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             Transaction Ledger
           </h1>
           <p className="text-sm text-[#64748B] dark:text-[#A4B1C4]">
-            Search, split, filter, audit, and export every recorded financial entry.
+            <span className="sm:hidden">Swipe right to edit or left to recycle.</span><span className="hidden sm:inline">Search, filter and export your activity.</span>
           </p>
         </div>
         <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2.5">
@@ -989,9 +990,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         : categories.find((c) => c.id === tx.categoryId)?.name ?? 'Uncategorized';
 
                 return (
-                  <div key={tx.id} className="space-y-2 p-4">
+                  <SwipeRow key={tx.id} disabled={!!busyId} edit={() => onEdit(tx)} remove={() => void handleDelete(tx.id)}>
                     <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
+                      <CategoryIcon name={catLabel} color={categories.find(c=>c.id===tx.categoryId)?.color}/>
+                      <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-medium text-[#172033] dark:text-[#F3F6FC]">
                           {tx.merchant || tx.description}
                         </div>
@@ -1017,7 +1019,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                     </div>
                     <div className="flex items-center justify-between text-xs text-[#64748B] dark:text-[#A4B1C4]">
                       <span className="truncate">{tx.paymentMethod}</span>
-                      <div className="inline-flex items-center gap-1">
+                      <div className="inline-flex items-center gap-1 [&>button]:size-10 [&>button]:grid [&>button]:place-items-center">
                         <button
                           type="button"
                           disabled={!!busyId}
@@ -1049,7 +1051,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         </button>
                       </div>
                     </div>
-                  </div>
+                  </SwipeRow>
                 );
               })}
             </div>

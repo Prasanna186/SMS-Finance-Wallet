@@ -1,3 +1,4 @@
+import { CategoryIcon } from './MobileControls';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
@@ -31,6 +32,7 @@ interface DashboardViewProps {
   range: TimeRangePreset;
   customStart: string;
   customEnd: string;
+  onToggleBalance: () => void;
   hideBalances: boolean;
   dateFormat: 'DD/MM/YYYY' | 'YYYY-MM-DD';
   onRangeChange: (next: TimeRangePreset) => void;
@@ -63,7 +65,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   range,
   customStart,
   customEnd,
-  hideBalances,
+  hideBalances, onToggleBalance,
   dateFormat,
   onRangeChange,
   onCustomDatesChange,
@@ -168,10 +170,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       <section aria-label="Balance overview" className="wallet-summary rounded-3xl p-5 text-white sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <button onClick={() => onNavigate('accounts')} className="min-w-0 text-left">
+          <div className="min-w-0"><button onClick={() => onNavigate('accounts')} className="min-w-0 text-left">
             <span className="flex items-center gap-1 text-sm text-slate-200">Net balance <ChevronRight size={15}/></span>
-            <strong className="mt-1 block text-2xl tracking-tight sm:text-4xl"><AnimatedInr paise={data.netWorthPaise} hideBalances={hideBalances}/></strong>
-          </button>
+            </button>
+          <button onClick={onToggleBalance} aria-label={hideBalances ? "Show balances" : "Hide balances"} className="block text-left"><strong className="mt-1 block text-2xl tracking-tight sm:text-4xl"><AnimatedInr paise={data.netWorthPaise} hideBalances={hideBalances}/></strong>
+          </button></div>
           <button onClick={() => onNavigate('credit-cards')} className="rounded-xl bg-white/10 px-3 py-2 text-left">
             <span className="flex items-center gap-2 text-xs text-slate-100"><CreditCard size={15}/> Card dues</span>
             <strong className="mt-1 block text-sm">{money(data.creditCardOutstandingPaise)}</strong>
@@ -218,7 +221,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span>{budget.utilizationPct}% used</span>
             </span>
             <span className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
-              <span className={'block h-full rounded-full ' + (left < 0 ? 'bg-rose-500' : budget.utilizationPct >= 80 ? 'bg-amber-500' : 'bg-emerald-500')}
+              <span role="progressbar" aria-label="Monthly budget used" aria-valuenow={Math.min(100,budget.utilizationPct)} className={'block h-full rounded-full ' + (left < 0 ? 'bg-rose-500' : budget.utilizationPct >= 80 ? 'bg-amber-500' : 'bg-emerald-500')}
                 style={{width: Math.min(100,budget.utilizationPct) + '%'}}/>
             </span>
             <span className="text-xs text-slate-500 dark:text-slate-300">{money(budget.totalSpentPaise)} spent of {money(budget.totalLimitPaise)}</span>
@@ -303,10 +306,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-[3px]"
-                            style={{ backgroundColor: cat.color }}
-                          />
+                          <CategoryIcon name={cat.categoryName} color={cat.color}/>
                           <span className="truncate text-sm font-medium text-[#172033] dark:text-[#F3F6FC]">
                             {cat.categoryName}
                           </span>
@@ -419,23 +419,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     className="flex w-full items-center justify-between gap-3 py-3 text-left transition-colors hover:bg-[#F5F7FC] dark:hover:bg-[#16243A]/60"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <span
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                          isIncome
-                            ? 'bg-[#12805C]/10 text-[#12805C] dark:bg-[#35D399]/15 dark:text-[#35D399]'
-                            : isSelfOrTransfer
-                              ? 'bg-[#2563EB]/10 text-[#2563EB] dark:bg-[#5B91FF]/15 dark:text-[#5B91FF]'
-                              : 'bg-[#DC2626]/10 text-[#DC2626] dark:bg-[#F87171]/15 dark:text-[#F87171]'
-                        }`}
-                      >
-                        {isIncome ? (
-                          <ArrowUpRight className="h-4 w-4" />
-                        ) : isSelfOrTransfer ? (
-                          <Repeat className="h-4 w-4" />
-                        ) : (
-                          <ArrowDownRight className="h-4 w-4" />
-                        )}
-                      </span>
+                      <CategoryIcon name={isSelfOrTransfer ? (tx.type==='TRANSFER'?'Transfer':'Card') : cat?.name ?? (isIncome?'Income':'Expense')} color={cat?.color}/>
                       <div className="min-w-0">
                         <div className="truncate text-sm font-medium text-[#172033] dark:text-[#F3F6FC]">
                           {tx.merchant || tx.description}

@@ -250,3 +250,5 @@
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
+
+@media (pointer: coarse) { html, body { overscroll-behavior-y: contain; } }

@@ -1,3 +1,5 @@
+import { DeviceSettings, device } from './components/DeviceSettings';
+import { PullRefresh } from './components/MobileControls';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { WalletSetup, setupKey, salaryKey, walletMonth } from './components/WalletSetup';
@@ -356,6 +358,10 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    if (androidAlerts) {
+      await device.syncDays({days:''}).catch(()=>{});
+      await device.reminders({enable:false}).catch(()=>{});
+    }
     if (androidAlerts) await bankAlerts.disable().catch(() => {});
     setSetupUser(null);
     setupChecked.current = null;
@@ -407,6 +413,15 @@ export default function App() {
       .filter((c) => c.isExceeded || c.isApproachingLimit)
       .sort((a, b) => Number(b.isExceeded) - Number(a.isExceeded) || b.utilizationPct - a.utilizationPct);
   }, [dashboard, user, currentMonthKey]);
+
+  const billDays = user && dashboard && user.preferences.notifyUpcomingBills !== false
+    ? [...new Set(dashboard.accounts.filter(a => a.type === 'CREDIT_CARD' && !a.archived && a.dueDay).map(a => a.dueDay))].join(',')
+    : '';
+  useEffect(() => {
+    if (androidAlerts && !authRestoring && (!user || dashboard)) {
+      void device.syncDays({days:billDays}).catch(()=>{});
+    }
+  },[billDays,authRestoring,user,dashboard]);
 
   const creditCardAlerts = useMemo<CreditCardScheduleAlert[]>(() => {
     if (!dashboard || !user || user.preferences.notifyUpcomingBills === false) return [];
@@ -851,7 +866,7 @@ export default function App() {
                                 </span>
                               </div>
                               <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-[#A4B1C4]">
-                                {c.message}
+                                {hideBalances ? c.nextDate : c.message}
                               </p>
                             </button>
                           ))}
@@ -963,6 +978,7 @@ export default function App() {
           </header>
 
           {/* Content Area */}
+          <PullRefresh refresh={async () => { api.refreshCloudCache(); await loadWorkspaceData(); }}>
           <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 py-4 pb-24 sm:p-8 lg:pb-8">
             {loadError && (
               <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#DC2626]/25 bg-[#DC2626]/8 px-4 py-3 text-sm text-[#DC2626] dark:border-[#F87171]/30 dark:bg-[#F87171]/10 dark:text-[#F87171]">
@@ -1007,7 +1023,7 @@ export default function App() {
                   </button>
                 )}
                 {activeTab === 'dashboard' && (
-                  <DashboardView
+                  <DashboardView onToggleBalance={handleToggleHideBalances}
                     user={user}
                     data={dashboard}
                     categories={categories}
@@ -1145,6 +1161,7 @@ export default function App() {
                   />
                 )}
 
+                {activeTab === 'settings' && androidAlerts && <DeviceSettings bills={user.preferences.notifyUpcomingBills !== false}/>}
                 {activeTab === 'profile' && (
                   <div className="fw-card mb-4 flex flex-wrap items-center justify-between gap-3 p-4">
                     <div><strong>Wallet setup</strong>
@@ -1194,7 +1211,7 @@ export default function App() {
                 </motion.div>
               </AnimatePresence>
             ) : null}
-          </main>
+          </main></PullRefresh>
         </div>
       </div>
 

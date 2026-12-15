@@ -371,7 +371,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#08111F]/60 p-0 backdrop-blur-xs sm:items-center sm:p-4">
-      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-[#E2E8F0] bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl sm:p-6 dark:border-[#26364D] dark:bg-[#101C2E]">
+      <div role="dialog" aria-label="Transaction details" aria-modal="true" className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-[#E2E8F0] bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl sm:p-6 dark:border-[#26364D] dark:bg-[#101C2E]">
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 sm:hidden" />
         <div className="mb-5 flex items-center justify-between">
           <h2 className="font-display text-lg font-semibold text-[#172033] dark:text-[#F3F6FC]">
             {editingTx ? 'Edit Transaction' : 'Record Financial Activity'}
@@ -763,7 +764,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 </div>
               </div>
 
-              <div className="flex justify-end gap-3 border-t border-[#E2E8F0] pt-4 dark:border-[#26364D]">
+              <div className="sticky bottom-0 flex justify-end gap-3 bg-white pb-2 dark:bg-[#101C2E] sm:static border-t border-[#E2E8F0] pt-4 dark:border-[#26364D]">
                 <button
                   type="button"
                   onClick={onClose}
