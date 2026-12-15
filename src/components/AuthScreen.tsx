@@ -9,7 +9,7 @@ import {
 } from 'firebase/auth';
 import {
   auth,
-  signInWithGooglePopup,
+  signInWithGoogle,
   syncUserLoginToFirestore,
 } from '../lib/firebase.ts';
 import {
@@ -25,6 +25,26 @@ interface AuthScreenProps {
   onAuthenticated: (user: UserProfile) => void;
 }
 
+function loginError(error: unknown): string {
+  const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+  switch (code) {
+    case 'auth/unauthorized-domain': return 'Google sign-in is unavailable on ' + location.hostname + '. Add this host to Firebase Authentication authorized domains.';
+    case 'auth/popup-blocked': return 'Allow pop-ups for this site and try Google again.';
+    case 'auth/operation-not-allowed': return 'This sign-in method needs to be enabled in Firebase Authentication.';
+    case 'auth/invalid-login-credentials':
+    case 'auth/invalid-credential':
+    case 'auth/user-not-found':
+    case 'auth/wrong-password': return 'Check your email and password, or reset your password.';
+    case 'auth/invalid-email': return 'Enter a valid email address.';
+    case 'auth/email-already-in-use': return 'This email already has an account. Try signing in instead.';
+    case 'auth/too-many-requests': return 'Too many attempts. Wait a few minutes before trying again.';
+    case 'auth/network-request-failed': return 'Check your connection and try again.';
+    case 'google/config': return 'Google sign-in is unavailable. Check your Google account and the Android signing configuration.';
+    case 'permission-denied': return 'Your account could not access the wallet. Check the Firestore permissions.';
+    default: return 'Could not open your wallet. Please try again.';
+  }
+}
+
 const native = Capacitor.isNativePlatform();
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
@@ -38,6 +58,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [legacy, setLegacy] = useState(false);
+  const busy = loading || googleLoading || demoLoading;
   const [notice, setNotice] = useState('');
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => getStoredThemeMode());
 
@@ -55,11 +77,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setError(null);
     setNotice('');
     setLoading(true);
     try {
-      if (native) {
+      if (mode === 'register' && name.trim().length < 2) {
+        setError('Enter a name with at least two characters.');
+        return;
+      }
+      if (!legacy) {
         const { user } = mode === 'register'
           ? await createUserWithEmailAndPassword(auth, email.trim(), password)
           : await signInWithEmailAndPassword(auth, email.trim(), password);
@@ -79,21 +106,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
         onAuthenticated(result.user);
         return;
       }
-      if (mode === 'register') {
-        const res = await api.register({
-          name,
-          email,
-          password,
-        });
-        setAuthToken(res.token);
-        onAuthenticated(res.user);
-      } else {
-        const res = await api.login({ email, password });
-        setAuthToken(res.token);
-        onAuthenticated(res.user);
-      }
+      const res = await api.login({ email: email.trim(), password });
+      setAuthToken(res.token);
+      onAuthenticated(res.user);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Authentication failed.');
+      setError(loginError(err));
     } finally {
       setLoading(false);
     }
@@ -101,9 +118,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
 
   const handleGoogleSignIn = async () => {
     setError(null);
+    setNotice('');
     setGoogleLoading(true);
     try {
-      const fbUser = await signInWithGooglePopup();
+      const fbUser = await signInWithGoogle();
+      if (!fbUser.emailVerified) throw new Error('Unverified Google email');
       const idToken = await fbUser.getIdToken();
       await syncUserLoginToFirestore(fbUser, { theme: themeMode }, true);
       const res = await api.loginWithGoogle(idToken);
@@ -117,7 +136,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         setError(null);
       } else {
-        setError(err instanceof Error ? err.message : 'Google Sign-In failed.');
+        setError(loginError(err));
       }
     } finally {
       setGoogleLoading(false);
@@ -126,6 +145,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
 
   const handleDemoSignIn = async () => {
     setError(null);
+    setNotice('');
     setDemoLoading(true);
     try {
       const res = await api.loginDemo();
@@ -174,7 +194,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className="relative flex min-h-screen flex-col items-center justify-center px-4 py-12"
+            className="relative flex min-h-screen flex-col items-center justify-center px-4 pt-16 pb-6"
           >
             <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
               <ThemeSwitcher value={themeMode} onChange={setThemeMode} compact />
@@ -185,14 +205,15 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                 <BrandLogo size="md" centered />
               </div>
 
-              <div className="fw-card p-6 sm:p-8">
+              <div className="fw-card p-5 sm:p-7">
                 <div className="mb-6 flex gap-1 rounded-[10px] border border-[#E2E8F0] bg-[#F5F7FC] p-1 dark:border-[#26364D] dark:bg-[#08111F]">
                   <button
                     type="button"
                     onClick={() => {
                       setMode('login');
-                      setError(null);
+                      setLegacy(false); setError(null); setNotice(''); setShowPassword(false);
                     }}
+                    disabled={busy}
                     className={`flex-1 rounded-[8px] py-2 text-sm font-medium transition-all duration-150 ${
                       mode === 'login'
                         ? 'bg-white text-[#0B1F4D] shadow-xs dark:bg-[#101C2E] dark:text-[#8AB4FF]'
@@ -205,8 +226,9 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                     type="button"
                     onClick={() => {
                       setMode('register');
-                      setError(null);
+                      setLegacy(false); setError(null); setNotice(''); setShowPassword(false);
                     }}
+                    disabled={busy}
                     className={`flex-1 rounded-[8px] py-2 text-sm font-medium transition-all duration-150 ${
                       mode === 'register'
                         ? 'bg-white text-[#0B1F4D] shadow-xs dark:bg-[#101C2E] dark:text-[#8AB4FF]'
@@ -217,18 +239,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                   </button>
                 </div>
 
+                {legacy && <p className="mb-4 text-sm">Older web accounts use this server only. Cloud sync is unavailable.</p>}
                 {error && (
-                  <div className="mb-4 rounded-[10px] border border-[#DC2626]/25 bg-[#DC2626]/8 px-3.5 py-2.5 text-sm text-[#DC2626] dark:border-[#F87171]/30 dark:bg-[#F87171]/10 dark:text-[#F87171]">
+                  <div role="alert" className="mb-4 rounded-[10px] border border-[#DC2626]/25 bg-[#DC2626]/8 px-3.5 py-2.5 text-sm text-[#DC2626] dark:border-[#F87171]/30 dark:bg-[#F87171]/10 dark:text-[#F87171]">
                     {error}
                   </div>
                 )}
 
                 {notice && <p role="status" className="mb-4 text-sm">{notice}</p>}
-                {!native && <>
+                {!legacy && <>
                 <button
                   type="button"
                   onClick={handleGoogleSignIn}
-                  disabled={loading || googleLoading}
+                  disabled={busy}
                   className="fw-btn-secondary inline-flex min-h-[44px] w-full items-center justify-center gap-2.5 px-4 py-2.5 text-sm disabled:opacity-50"
                 >
                   <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -262,13 +285,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                 <form onSubmit={handleSubmit} className="space-y-4">
                   {mode === 'register' && (
                     <div>
-                      <label className="mb-1.5 block text-xs font-medium text-[#172033] dark:text-[#F3F6FC]">
+                      <label htmlFor="wallet-name" className="mb-1.5 block text-xs font-medium text-[#172033] dark:text-[#F3F6FC]">
                         Full Name
                       </label>
                       <input
                         type="text"
                         required
-                        value={name}
+                        id="wallet-name" disabled={busy} autoComplete="name" value={name}
                         onChange={(e) => setName(e.target.value)}
                         placeholder="Priya Nair"
                         className="fw-input min-h-[44px] w-full px-3.5 py-2.5 text-sm"
@@ -277,13 +300,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                   )}
 
                   <div>
-                    <label className="mb-1.5 block text-xs font-medium text-[#172033] dark:text-[#F3F6FC]">
+                    <label htmlFor="wallet-email" className="mb-1.5 block text-xs font-medium text-[#172033] dark:text-[#F3F6FC]">
                       Email Address
                     </label>
                     <input
                       type="email"
                       required
-                      value={email}
+                      id="wallet-email" disabled={busy} autoComplete="email" value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@example.com"
                       className="fw-input min-h-[44px] w-full px-3.5 py-2.5 text-sm"
@@ -291,17 +314,17 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                   </div>
 
                   <div>
-                    <label className="mb-1.5 block text-xs font-medium text-[#172033] dark:text-[#F3F6FC]">
+                    <label htmlFor="wallet-password" className="mb-1.5 block text-xs font-medium text-[#172033] dark:text-[#F3F6FC]">
                       Password
                     </label>
                     <div className="relative">
                       <input
                         type={showPassword ? 'text' : 'password'}
                         required
-                        minLength={8}
-                        value={password}
+                        minLength={mode === 'register' ? 8 : 1}
+                        id="wallet-password" disabled={busy} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Minimum 8 characters"
+                        placeholder={mode === 'register' ? 'Minimum 8 characters' : 'Enter your password'}
                         className="fw-input min-h-[44px] w-full py-2.5 pr-11 pl-3.5 text-sm"
                       />
                       <button
@@ -333,12 +356,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                   </button>
                 </form>
 
-                {native ? mode === 'login' && (
-                  <button type="button" className="mt-2 min-h-11 w-full text-sm" disabled={loading}
+                {!legacy && mode === 'login' && (
+                  <button type="button" className="mt-2 min-h-11 w-full text-sm" disabled={busy}
                     onClick={async () => {
                       setNotice('');
                       setError(null);
-                      if (!email.trim()) return setError('Enter your email address first.');
+                      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('Enter a valid email address first.');
                       setLoading(true);
                       try {
                         await sendPasswordResetEmail(auth, email.trim());
@@ -349,7 +372,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                         setLoading(false);
                       }
                     }}>Forgot password?</button>
-                ) : <div className="mt-4 border-t border-[#E2E8F0] pt-4 dark:border-[#26364D]">
+                )}
+                {!native && <div className="mt-4 border-t border-[#E2E8F0] pt-4 dark:border-[#26364D]">
+                  {mode === 'login' && <button type="button" disabled={busy}
+                    className="mb-2 min-h-10 w-full text-xs underline"
+                    onClick={() => { setLegacy(!legacy); setPassword(''); setError(null); setNotice(''); }}>
+                    {legacy ? 'Return to cloud sign-in' : 'Use an older web account'}
+                  </button>}
                   <button
                     type="button"
                     onClick={handleDemoSignIn}

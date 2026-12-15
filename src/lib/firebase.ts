@@ -1,9 +1,11 @@
 import { initializeApp } from 'firebase/app';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import {
   GoogleAuthProvider,
   getAuth,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithCredential,
   signOut,
   type User as FirebaseUser,
 } from 'firebase/auth';
@@ -140,7 +142,15 @@ function sanitizeName(name: string | null | undefined, email: string): string {
   return (cleaned || 'User').slice(0, 120);
 }
 
-export async function signInWithGooglePopup(): Promise<FirebaseUser> {
+const walletGoogle = registerPlugin<{
+  signIn(options: { clientId: string }): Promise<{ idToken: string }>;
+}>('WalletGoogle');
+
+export async function signInWithGoogle(): Promise<FirebaseUser> {
+  if (Capacitor.getPlatform() === 'android') {
+    const { idToken } = await walletGoogle.signIn({ clientId: firebaseConfig.oAuthClientId });
+    return (await signInWithCredential(auth, GoogleAuthProvider.credential(idToken))).user;
+  }
   const credential = await signInWithPopup(auth, googleProvider);
   return credential.user;
 }

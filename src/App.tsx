@@ -153,8 +153,15 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    let initialSession = true;
     const unsubscribe = subscribeFirebaseAuth(async (fbUser) => {
       if (!active) return;
+      // Interactive sign-ins are completed by AuthScreen, including error handling.
+      if (!initialSession) {
+        if (!fbUser && !getAuthToken()) setUser(null);
+        return;
+      }
+      initialSession = false;
       if (fbUser && fbUser.emailVerified && !getAuthToken()) {
         try {
           const idToken = await fbUser.getIdToken();
