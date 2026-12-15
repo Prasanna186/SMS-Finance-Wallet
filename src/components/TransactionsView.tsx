@@ -197,6 +197,23 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   onEdit,
   onRefresh,
 }) => {
+  const [bin, setBin] = useState<TransactionRecord[] | null>(null);
+  const [min, setMin] = useState('');
+  const [max, setMax] = useState('');
+  const [source, setSource] = useState('');
+  const [method, setMethod] = useState('');
+  const narrowed = useMemo(() => transactions.filter(t =>
+    (!source || source === t.source) && (!method || method === t.paymentMethod) &&
+    (!min || t.amountPaise >= Math.round(Number(min) * 100)) &&
+    (!max || t.amountPaise <= Math.round(Number(max) * 100))
+  ), [transactions, min, max, method, source]);
+
+  const resetFilters = () => {
+    setMin(''); setMax(''); setSource(''); setMethod('');
+    setSearch(''); setAccountFilter(''); setCategoryFilter(''); setTypeFilter('');
+    setDateFrom(''); setDateTo(''); setUserPickedSort(false); setSortDir('date_desc');
+    onClearCategoryFilter?.(); onClearFilterIds?.();
+  };
   const [search, setSearch] = useState('');
   const [accountFilter, setAccountFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState(initialCategoryId ?? '');
@@ -230,7 +247,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const effectiveSort = hasSearchQuery && !userPickedSort ? 'relevance' : sortDir;
 
   const filtered = useMemo(() => {
-    let list = transactions;
+    let list = narrowed;
     if (initialFilterIds && initialFilterIds.length > 0) {
       const idSet = new Set(initialFilterIds);
       list = list.filter((t) => idSet.has(t.id));
@@ -292,7 +309,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
     return scored.map((entry) => entry.tx);
   }, [
-    transactions,
+    narrowed, transactions,
     initialFilterIds,
     dateFrom,
     dateTo,
@@ -305,13 +322,33 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     categoryNameById,
   ]);
 
+  const manageBin = async (id?: string, action: 'restore' | 'purge' = 'restore') => {
+    if (id && action === 'purge' && !window.confirm('Delete permanently? This cannot be undone.')) return;
+    setError(null);
+    setStatusMsg(null);
+    setBusyId(id ?? 'loading');
+    try {
+      if (id) {
+        await api.manageRecycled(id, action);
+        setStatusMsg(action === 'restore' ? 'Transaction restored.' : 'Permanently deleted.');
+        onRefresh();
+      }
+      setBin(await api.recycled());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update recycle bin.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleDelete = async (id: string) => {
     setError(null);
     setStatusMsg(null);
     setBusyId(id);
     try {
       await api.deleteTransaction(id);
-      setStatusMsg('Transaction deleted and balances recalculated.');
+      setStatusMsg('Moved to recycle bin. Balances recalculated.');
+      if (bin) setBin(await api.recycled());
       onRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to delete transaction.');
@@ -457,6 +494,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     if (isExportDateRangeInvalid) return [];
     let list = transactions;
     if (exportRespectFilters) {
+      list = narrowed;
       if (initialFilterIds && initialFilterIds.length > 0) {
         const idSet = new Set(initialFilterIds);
         list = list.filter((t) => idSet.has(t.id));
@@ -493,7 +531,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       (a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)
     );
   }, [
-    transactions,
+    narrowed, transactions,
     isExportDateRangeInvalid,
     exportRespectFilters,
     initialFilterIds,
@@ -703,6 +741,27 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         </div>
       )}
 
+      <div className="flex justify-between text-sm">
+        <button className="fw-btn-secondary px-3 py-2" disabled={!!busyId} onClick={() => bin ? setBin(null) : void manageBin()}>
+          {bin ? 'Close recycle bin' : 'Recycle bin'}
+        </button>
+        <button className="px-3 text-blue-600 dark:text-blue-400" onClick={resetFilters}>Reset filters</button>
+      </div>
+      {bin && <section className="fw-card space-y-3 p-4 text-sm">
+        <h2 className="font-semibold">Recycle bin ({bin.length})</h2>
+        <p className="text-xs">Deleted entries stay here until restored or permanently deleted. They are excluded from balances and exports.</p>
+        {bin.map(t => <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-400/20 pt-3">
+          <div className="min-w-0 break-words">
+            <strong>{t.merchant || t.description || t.type}</strong>
+            <div className="text-xs">{formatShortDate(t.date, dateFormat)} · {accounts.find(a => a.id === t.accountId)?.name} · {formatInrFromPaise(t.amountPaise, hideBalances)}</div>
+          </div>
+          <div className="flex gap-3 text-xs font-medium">
+            <button className="py-3 text-blue-600 dark:text-blue-400" disabled={!!busyId} onClick={() => manageBin(t.id)}>Restore</button>
+            <button className="py-3 text-red-600 dark:text-red-400" disabled={!!busyId} onClick={() => manageBin(t.id, 'purge')}>Delete forever</button>
+          </div>
+        </div>)}
+      </section>}
+
       {/* Filters Bar */}
       <div className="fw-card space-y-2.5 p-4">
           <div className="relative">
@@ -736,7 +795,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           </div>
         <details>
           <summary className="cursor-pointer py-3 text-sm font-semibold">
-            Filters &amp; sorting {Boolean(accountFilter || categoryFilter || typeFilter || dateFrom || dateTo) && '· Active'}
+            Filters &amp; sorting {Boolean(min || max || source || method || accountFilter || categoryFilter || typeFilter || dateFrom || dateTo) && '· Active'}
           </summary>
           <div className="mb-3 grid gap-3 lg:grid-cols-3">
           <select
@@ -847,6 +906,19 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             Showing {filtered.length} of {transactions.length} entries
           </span>
         </div>
+        <div className="grid grid-cols-2 gap-2 pt-3 sm:grid-cols-4">
+          <input className="fw-input min-w-0 text-xs" type="number" step="0.01" min="0" placeholder="Min INR" aria-label="Minimum INR" value={min} onChange={e => setMin(e.target.value)} />
+          <input className="fw-input min-w-0 text-xs" type="number" step="0.01" min="0" placeholder="Max INR" aria-label="Maximum INR" value={max} onChange={e => setMax(e.target.value)} />
+          <select className="fw-input min-w-0 text-xs" aria-label="Source" value={source} onChange={e => setSource(e.target.value)}>
+            <option value="">All sources</option>
+            {[...new Set(transactions.map(t => t.source))].sort().map(v => <option key={v} value={v}>{v.replaceAll('_', ' ')}</option>)}
+          </select>
+          <select className="fw-input min-w-0 text-xs" aria-label="Payment method" value={method} onChange={e => setMethod(e.target.value)}>
+            <option value="">All methods</option>
+            {[...new Set(transactions.map(t => t.paymentMethod))].sort().map(v => <option key={v}>{v}</option>)}
+          </select>
+        </div>
+        {min && max && Number(min) > Number(max) && <p role="alert" className="text-xs text-red-500">Minimum exceeds maximum.</p>}
         </details>
         {hasSearchQuery && (
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B] dark:text-[#A4B1C4]">
@@ -879,16 +951,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             {(hasSearchQuery || accountFilter || categoryFilter || typeFilter || dateFrom || dateTo) && (
               <button
                 type="button"
-                onClick={() => {
-                  setSearch('');
-                  setUserPickedSort(false);
-                  setAccountFilter('');
-                  setCategoryFilter('');
-                  setTypeFilter('');
-                  setDateFrom('');
-                  setDateTo('');
-                  onClearCategoryFilter?.();
-                }}
+                onClick={resetFilters}
                 className="text-xs font-medium text-[#2563EB] hover:underline dark:text-[#5B91FF]"
               >
                 Reset Search &amp; Filters
@@ -957,7 +1020,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
-                          disabled={busyId === tx.id}
+                          disabled={!!busyId}
                           onClick={() => onEdit(tx)}
                           title="Edit transaction"
                           className="rounded-[8px] p-1.5 text-[#64748B] hover:bg-[#EEF2F9] hover:text-[#172033] disabled:opacity-40 dark:text-[#A4B1C4] dark:hover:bg-[#16243A] dark:hover:text-[#F3F6FC]"
@@ -967,7 +1030,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         {tx.type !== 'ADJUSTMENT' && (
                           <button
                             type="button"
-                            disabled={busyId === tx.id}
+                            disabled={!!busyId}
                             onClick={() => handleDuplicate(tx)}
                             title="Duplicate transaction"
                             className="rounded-[8px] p-1.5 text-[#64748B] hover:bg-[#EEF2F9] hover:text-[#172033] disabled:opacity-40 dark:text-[#A4B1C4] dark:hover:bg-[#16243A] dark:hover:text-[#F3F6FC]"
@@ -977,9 +1040,9 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         )}
                         <button
                           type="button"
-                          disabled={busyId === tx.id}
+                          disabled={!!busyId}
                           onClick={() => handleDelete(tx.id)}
-                          title="Delete transaction"
+                          title="Move to recycle bin"
                           className="rounded-[8px] p-1.5 text-[#64748B] hover:bg-[#DC2626]/10 hover:text-[#DC2626] disabled:opacity-40 dark:text-[#A4B1C4] dark:hover:bg-[#F87171]/15 dark:hover:text-[#F87171]"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -1080,7 +1143,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                           <div className="inline-flex items-center gap-1">
                             <button
                               type="button"
-                              disabled={busyId === tx.id}
+                              disabled={!!busyId}
                               onClick={() => onEdit(tx)}
                               title="Edit transaction"
                               className="rounded-[8px] p-1.5 text-[#64748B] hover:bg-[#EEF2F9] hover:text-[#172033] disabled:opacity-40 dark:text-[#A4B1C4] dark:hover:bg-[#16243A] dark:hover:text-[#F3F6FC]"
@@ -1090,7 +1153,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                             {tx.type !== 'ADJUSTMENT' && (
                               <button
                                 type="button"
-                                disabled={busyId === tx.id}
+                                disabled={!!busyId}
                                 onClick={() => handleDuplicate(tx)}
                                 title="Duplicate transaction"
                                 className="rounded-[8px] p-1.5 text-[#64748B] hover:bg-[#EEF2F9] hover:text-[#172033] disabled:opacity-40 dark:text-[#A4B1C4] dark:hover:bg-[#16243A] dark:hover:text-[#F3F6FC]"
@@ -1100,9 +1163,9 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                             )}
                             <button
                               type="button"
-                              disabled={busyId === tx.id}
+                              disabled={!!busyId}
                               onClick={() => handleDelete(tx.id)}
-                              title="Delete transaction"
+                              title="Move to recycle bin"
                               className="rounded-[8px] p-1.5 text-[#64748B] hover:bg-[#DC2626]/10 hover:text-[#DC2626] disabled:opacity-40 dark:text-[#A4B1C4] dark:hover:bg-[#F87171]/15 dark:hover:text-[#F87171]"
                             >
                               <Trash2 className="h-3.5 w-3.5" />

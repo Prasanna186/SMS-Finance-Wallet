@@ -34,6 +34,7 @@ export interface WalletDataStore {
   users: UserProfile[];
   accounts: AccountRecord[];
   categories: CategoryRecord[];
+  recycled?: TransactionRecord[];
   transactions: TransactionRecord[];
   ledgerEntries: LedgerEntry[];
   budgets: BudgetRecord[];

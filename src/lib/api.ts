@@ -355,6 +355,11 @@ export const api = {
           body: JSON.stringify(payload),
         }),
 
+  recycled: () => isFirestoreSession() ? firestoreDb.recycled() : request<TransactionRecord[]>('/api/v1/recycled'),
+  manageRecycled: (id: string, action: 'restore' | 'purge') => isFirestoreSession()
+    ? firestoreDb.manageRecycled(id, action)
+    : request('/api/v1/recycled/' + encodeURIComponent(id), { method: 'POST', body: JSON.stringify({ action }) }),
+
   deleteTransaction: (id: string) =>
     isFirestoreSession()
       ? firestoreDb.deleteTransaction(id)

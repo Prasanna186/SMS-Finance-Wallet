@@ -466,6 +466,7 @@ export function registerApiRoutes(app: Express): void {
     db.sessions = db.sessions.filter((s) => s.userId !== uid);
     db.accounts = db.accounts.filter((a) => a.userId !== uid);
     db.categories = db.categories.filter((c) => c.userId !== uid);
+    db.recycled = db.recycled?.filter(t => t.userId !== uid);
     db.transactions = db.transactions.filter((t) => t.userId !== uid);
     db.ledgerEntries = db.ledgerEntries.filter((l) => l.userId !== uid);
     db.budgets = db.budgets.filter((b) => b.userId !== uid);
@@ -1241,7 +1242,7 @@ export function registerApiRoutes(app: Express): void {
     }
 
     // Rebuild ledger entries for this transaction cleanly
-    db.ledgerEntries = db.ledgerEntries.filter((l) => l.transactionId !== tx.id);
+    db.ledgerEntries = db.ledgerEntries.filter((l) => l.userId !== tx.userId || l.transactionId !== tx.id);
     db.ledgerEntries.push(...buildLedgerForTransaction(tx));
 
     if (tx.type === 'EXPENSE') {
@@ -1264,10 +1265,34 @@ export function registerApiRoutes(app: Express): void {
       res.status(404).json({ error: 'Transaction not found.' });
       return;
     }
-    db.transactions = db.transactions.filter((t) => t.id !== tx.id);
-    db.ledgerEntries = db.ledgerEntries.filter((l) => l.transactionId !== tx.id);
+    (db.recycled ??= []).push(tx);
+    db.transactions = db.transactions.filter(t => t !== tx);
+    db.ledgerEntries = db.ledgerEntries.filter((l) => l.userId !== tx.userId || l.transactionId !== tx.id);
     await saveDb(db);
     res.json({ deleted: true });
+  });
+
+  app.get('/api/v1/recycled', requireAuth, (req: AuthedRequest, res) => {
+    res.json((loadDb().recycled ?? []).filter(t => t.userId === req.userId));
+  });
+
+  app.post('/api/v1/recycled/:id', requireAuth, async (req: AuthedRequest, res) => {
+    const db = loadDb();
+    const tx = db.recycled?.find(t => t.userId === req.userId && t.id === req.params.id);
+    if (!tx) return void res.status(404).json({ error: 'Entry no longer in bin.' });
+    if (req.body.action === 'restore') {
+      if (db.transactions.some(t => t.id === tx.id) ||
+          [tx.accountId, tx.toAccountId].some(id => id && !db.accounts.some(a => a.id === id && a.userId === req.userId))) {
+        return void res.status(409).json({ error: 'Transaction already exists or account unavailable.' });
+      }
+      db.transactions.push(tx);
+      db.ledgerEntries.push(...buildLedgerForTransaction(tx));
+    } else if (req.body.action !== 'purge') {
+      return void res.status(400).json({ error: 'Invalid action.' });
+    }
+    db.recycled = db.recycled?.filter(t => t !== tx);
+    await saveDb(db);
+    res.json({ ok: true });
   });
 
   // --- Module 05: SMS Parser & CSV Bank Statement Import ---
@@ -2202,7 +2227,7 @@ export function registerApiRoutes(app: Express): void {
       const clean = sanitizeWorkspaceBackupBundle(req.body, uid);
       const existingCatIds = new Set(db.categories.filter((c) => c.userId === uid).map((c) => c.id));
       const existingAccIds = new Set(db.accounts.filter((a) => a.userId === uid).map((a) => a.id));
-      const existingTxIds = new Set(db.transactions.filter((t) => t.userId === uid).map((t) => t.id));
+      const existingTxIds = new Set([...db.transactions, ...(db.recycled ?? [])].filter(t => t.userId === uid).map(t => t.id));
       const existingBudIds = new Set(db.budgets.filter((b) => b.userId === uid).map((b) => b.id));
       const existingGoalIds = new Set(db.goals.filter((g) => g.userId === uid).map((g) => g.id));
       const existingRecIds = new Set(
@@ -2214,7 +2239,7 @@ export function registerApiRoutes(app: Express): void {
       const validAccountIds = new Set([...existingAccIds, ...newAccs.map((a) => a.id)]);
       const newTxs = clean.transactions.filter(
         (t) =>
-          !existingTxIds.has(t.id) &&
+          !t.id.startsWith('recycle_') && !existingTxIds.has(t.id) &&
           validAccountIds.has(t.accountId) &&
           (!t.toAccountId || validAccountIds.has(t.toAccountId))
       );

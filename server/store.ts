@@ -34,6 +34,7 @@ export interface WalletDatabase {
   sessions: SessionRecord[];
   accounts: AccountRecord[];
   categories: CategoryRecord[];
+  recycled?: TransactionRecord[];
   transactions: TransactionRecord[];
   ledgerEntries: LedgerEntry[];
   budgets: BudgetRecord[];
@@ -76,6 +77,7 @@ function normalizeParsedDb(parsed: Partial<WalletDatabase>): WalletDatabase {
     sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
     accounts: Array.isArray(parsed.accounts) ? parsed.accounts : [],
     categories: Array.isArray(parsed.categories) ? parsed.categories : [],
+    recycled: Array.isArray(parsed.recycled) ? parsed.recycled : [],
     transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
     ledgerEntries: Array.isArray(parsed.ledgerEntries) ? parsed.ledgerEntries : [],
     budgets: Array.isArray(parsed.budgets) ? parsed.budgets : [],

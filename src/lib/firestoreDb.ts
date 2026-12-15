@@ -8,6 +8,7 @@ import {
   getDocs,
   onSnapshot,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -719,7 +720,9 @@ async function ensureStoreLoaded(): Promise<{ uid: string; store: WalletDataStor
       users: [userProfile],
       accounts,
       categories,
-      transactions,
+      // Keep archived records under the same per-user collection rules.
+      recycled: transactions.filter(t => t.id.startsWith('recycle_')).map(t => ({ ...t, id: t.id.slice(8) })),
+      transactions: transactions.filter(t => !t.id.startsWith('recycle_')),
       ledgerEntries,
       budgets,
       goals,
@@ -1840,18 +1843,48 @@ export const firestoreDb = {
     const linkedLedgers = store.ledgerEntries.filter(
       (l) => l.transactionId === id && l.userId === uid
     );
-    const ops: Array<(batch: WriteBatch) => void> = [
-      (b) => b.delete(doc(db, 'users', uid, 'transactions', id)),
-      ...linkedLedgers.map(
-        (l) => (b: WriteBatch) => b.delete(doc(db, 'users', uid, 'ledgerEntries', l.id))
-      ),
-    ];
-
-    await commitOperationsInChunks(uid, ops, `transactions/${id}`);
-
+    const active = doc(db, 'users', uid, 'transactions', id);
+    const archived = doc(db, 'users', uid, 'transactions', 'recycle_' + id);
+    await runTransaction(db, async batch => {
+      const current = await batch.get(active);
+      if (!current.exists() || (await batch.get(archived)).exists()) throw new Error('Refresh the ledger before deleting.');
+      batch.set(archived, { ...current.data(), id: archived.id, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      batch.delete(active);
+      for (const entry of linkedLedgers) batch.delete(doc(db, 'users', uid, 'ledgerEntries', entry.id));
+    });
+    (store.recycled ??= []).push(tx);
     store.transactions = store.transactions.filter((t) => t.id !== id);
     store.ledgerEntries = store.ledgerEntries.filter((l) => l.transactionId !== id);
     return { deleted: true };
+  },
+
+  async recycled() {
+    return (await ensureStoreLoaded()).store.recycled ?? [];
+  },
+
+  async manageRecycled(id: string, action: 'restore' | 'purge') {
+    const { uid, store } = await ensureStoreLoaded();
+    const tx = store.recycled?.find(t => t.id === id);
+    if (!tx) throw new Error('Entry no longer in bin.');
+    const active = doc(db, 'users', uid, 'transactions', id);
+    const archived = doc(db, 'users', uid, 'transactions', 'recycle_' + id);
+    await runTransaction(db, async batch => {
+      const saved = await batch.get(archived);
+      if (!saved.exists()) throw new Error('Entry no longer in bin.');
+      if (action === 'restore') {
+        if ((await batch.get(active)).exists()) throw new Error('Already in the ledger.');
+        const record = { ...saved.data(), id } as TransactionRecord;
+        for (const key of [record.accountId, record.toAccountId]) {
+          if (key && !(await batch.get(doc(db, 'users', uid, 'accounts', key))).exists()) throw new Error('Original account unavailable.');
+        }
+        batch.set(active, { ...saved.data(), id, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+        for (const entry of buildLedgerForTransaction(record)) {
+          batch.set(doc(db, 'users', uid, 'ledgerEntries', entry.id), toLedgerEntryDoc(entry));
+        }
+      }
+      batch.delete(archived);
+    });
+    clearFirestoreCache();
   },
 
   // --- Categories ---
@@ -2791,7 +2824,7 @@ export const firestoreDb = {
 
     const existingCatIds = new Set(store.categories.map((c) => c.id));
     const existingAccIds = new Set(store.accounts.map((a) => a.id));
-    const existingTxIds = new Set(store.transactions.map((t) => t.id));
+    const existingTxIds = new Set([...store.transactions, ...(store.recycled ?? [])].map(t => t.id));
     const existingBudIds = new Set(store.budgets.map((b) => b.id));
     const existingGoalIds = new Set(store.goals.map((g) => g.id));
     const existingRecIds = new Set(store.recurringPayments.map((r) => r.id));
@@ -2801,7 +2834,7 @@ export const firestoreDb = {
     const validAccountIds = new Set([...existingAccIds, ...newAccs.map((a) => a.id)]);
     const newTxs = clean.transactions.filter(
       (t) =>
-        !existingTxIds.has(t.id) &&
+        !t.id.startsWith('recycle_') && !existingTxIds.has(t.id) &&
         validAccountIds.has(t.accountId) &&
         (!t.toAccountId || validAccountIds.has(t.toAccountId))
     );
