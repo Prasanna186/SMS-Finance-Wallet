@@ -16,12 +16,13 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.0
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
       - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
       - run: bun install --frozen-lockfile
+      - run: node --import tsx --test tests/*.test.mjs
       - name: Prepare Firebase web configuration
         env:
           FIREBASE_CONFIG: ${{ secrets.FIREBASE_WEB_CONFIG }}
@@ -31,10 +32,20 @@ jobs:
       - run: bun run android:sync
         env:
           VITE_API_ORIGIN: ${{ vars.VITE_API_ORIGIN }}
+      - name: Install wallet test signing key
+        env:
+          TEST_KEY: ${{ secrets.ANDROID_TEST_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$TEST_KEY" || { echo "Missing Android test key"; exit 1; }
+          umask 077
+          mkdir -p "$HOME/.android"
+          printf '%s' "$TEST_KEY" | base64 --decode > "$HOME/.android/debug.keystore"
       - run: bash gradlew assembleDebug
         working-directory: android
       - name: Verify APK and show Android OAuth signing fingerprints
-        run: '"$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk'
+        run: |
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | tee "$RUNNER_TEMP/signers.txt"
+          grep -Fi 'Signer #1 certificate SHA-256 digest: 5c6fffd4220de6852a26506846e38f201f376ba52f9b65f8c2c26c30c692a188' "$RUNNER_TEMP/signers.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: SMS-Finance-Wallet-debug

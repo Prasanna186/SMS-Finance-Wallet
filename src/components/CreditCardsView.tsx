@@ -1,3 +1,5 @@
+import { cardBilling } from '../../shared/cardBilling.ts';
+import { walletDate } from '../../shared/financeEngine.ts';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -187,128 +189,6 @@ function getDefaultValidWindow(): { from: string; thru: string } {
     from: `${mm}/${String(yy).padStart(2, '0')}`,
     thru: `${mm}/${String((yy + 5) % 100).padStart(2, '0')}`,
   };
-}
-
-export interface CardStatementCycle {
-  cycleKey: string;
-  cycleTitle: string;
-  rangeLabel: string;
-  chargesPaise: number;
-  settledPaise: number;
-  netBilledPaise: number;
-  txCount: number;
-  status: 'Current' | 'Settled' | 'Billed';
-}
-
-const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-function getClosingYearMonth(year: number, month: number, day: number, statementDay: number): {
-  closingYear: number;
-  closingMonth: number;
-} {
-  if (day > statementDay) {
-    return month === 12
-      ? { closingYear: year + 1, closingMonth: 1 }
-      : { closingYear: year, closingMonth: month + 1 };
-  }
-  return { closingYear: year, closingMonth: month };
-}
-
-export function computeCardStatementHistory(
-  card: Pick<AccountRecord, 'id' | 'statementDay'>,
-  transactions: TransactionRecord[],
-  maxCycles = 3,
-  referenceDate: Date = new Date()
-): CardStatementCycle[] {
-  const stmtDay = Math.min(28, Math.max(1, card.statementDay ?? 15));
-  const { closingYear: curYear, closingMonth: curMonth } = getClosingYearMonth(
-    referenceDate.getFullYear(),
-    referenceDate.getMonth() + 1,
-    referenceDate.getDate(),
-    stmtDay
-  );
-  const currentCycleKey = `${curYear}-${String(curMonth).padStart(2, '0')}`;
-
-  const buckets = new Map<
-    string,
-    {
-      closingYear: number;
-      closingMonth: number;
-      chargesPaise: number;
-      settledPaise: number;
-      txCount: number;
-    }
-  >();
-
-  for (const tx of transactions) {
-    const involvesCard = tx.accountId === card.id || tx.toAccountId === card.id;
-    if (!involvesCard) continue;
-
-    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(tx.date);
-    if (!match) continue;
-    const year = Number(match[1]);
-    const month = Number(match[2]);
-    const day = Number(match[3]);
-    if (!year || !month || !day) continue;
-
-    const { closingYear, closingMonth } = getClosingYearMonth(year, month, day, stmtDay);
-    const cycleKey = `${closingYear}-${String(closingMonth).padStart(2, '0')}`;
-
-    const existing = buckets.get(cycleKey) ?? {
-      closingYear,
-      closingMonth,
-      chargesPaise: 0,
-      settledPaise: 0,
-      txCount: 0,
-    };
-
-    if (tx.type === 'CREDIT_CARD_PAYMENT' && tx.toAccountId === card.id) {
-      existing.settledPaise += tx.amountPaise;
-    } else if (tx.type === 'REFUND' && tx.accountId === card.id) {
-      existing.settledPaise += tx.amountPaise;
-    } else if (tx.type === 'EXPENSE' && tx.accountId === card.id) {
-      existing.chargesPaise += tx.amountPaise;
-    } else if (tx.type === 'TRANSFER') {
-      if (tx.toAccountId === card.id) {
-        existing.settledPaise += tx.amountPaise;
-      } else if (tx.accountId === card.id) {
-        existing.chargesPaise += tx.amountPaise;
-      }
-    }
-    existing.txCount += 1;
-    buckets.set(cycleKey, existing);
-  }
-
-  return Array.from(buckets.entries())
-    .sort((a, b) => b[0].localeCompare(a[0]))
-    .slice(0, maxCycles)
-    .map(([cycleKey, item]) => {
-      const prevMonth = item.closingMonth === 1 ? 12 : item.closingMonth - 1;
-      const startDay = Math.min(28, stmtDay + 1);
-      const startMonthLabel =
-        stmtDay >= 28 ? MONTH_SHORT[item.closingMonth - 1] : MONTH_SHORT[prevMonth - 1];
-      const rangeStartDay = stmtDay >= 28 ? 1 : startDay;
-      const endMonthLabel = MONTH_SHORT[item.closingMonth - 1];
-      const netBilledPaise = Math.max(0, item.chargesPaise - item.settledPaise);
-
-      let status: CardStatementCycle['status'] = 'Billed';
-      if (cycleKey >= currentCycleKey) {
-        status = 'Current';
-      } else if (netBilledPaise === 0) {
-        status = 'Settled';
-      }
-
-      return {
-        cycleKey,
-        cycleTitle: `${endMonthLabel} ${item.closingYear}`,
-        rangeLabel: `${rangeStartDay} ${startMonthLabel} – ${stmtDay} ${endMonthLabel}`,
-        chargesPaise: item.chargesPaise,
-        settledPaise: item.settledPaise,
-        netBilledPaise,
-        txCount: item.txCount,
-        status,
-      };
-    });
 }
 
 const GoldEmvChip: React.FC<{ chipId: string; className?: string }> = ({
@@ -801,7 +681,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
   const defaultValid = useMemo(() => getDefaultValidWindow(), []);
 
   // Show Add Credit Card form cleanly when opening the Credit Cards section
-  const [showAdd, setShowAdd] = useState(true);
+  const [showAdd, setShowAdd] = useState(creditCards.length === 0);
   const [name, setName] = useState('');
   const [institution, setInstitution] = useState('');
   const bankCardMatches = useMemo(() => getCreditCardTypesForBank(institution), [institution]);
@@ -842,13 +722,13 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
 
   const [payFromId, setPayFromId] = useState(fundingAccounts[0]?.id ?? '');
   const [payAmountInr, setPayAmountInr] = useState('');
-  const [payDate, setPayDate] = useState(new Date().toISOString().slice(0, 10));
+  const [payDate, setPayDate] = useState(walletDate);
   const [payMemo, setPayMemo] = useState('Credit card bill payment');
 
   const [spendAmountInr, setSpendAmountInr] = useState('');
   const [spendMerchant, setSpendMerchant] = useState('');
   const [spendCategoryId, setSpendCategoryId] = useState(expenseCategories[0]?.id ?? '');
-  const [spendDate, setSpendDate] = useState(new Date().toISOString().slice(0, 10));
+  const [spendDate, setSpendDate] = useState(walletDate);
 
   const [editName, setEditName] = useState('');
   const [editInstitution, setEditInstitution] = useState('');
@@ -1155,6 +1035,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
 
   const handlePayBill = async (e: React.FormEvent, card: AccountRecord) => {
     e.preventDefault();
+    if (busy) return;
     setError(null);
     setStatusMsg(null);
     const sourceId = payFromId || fundingAccounts[0]?.id;
@@ -1180,8 +1061,9 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
       });
       setActiveCardPanel(null);
       setPayAmountInr('');
-      setStatusMsg(`Recorded ₹${amt.toLocaleString('en-IN')} bill payment for ${card.name}.`);
-      onRefresh();
+      setStatusMsg(`Recorded ${formatInrFromPaise(Math.round(amt * 100),hideBalances)} for ${card.name}. No money was sent.`);
+      await onRefresh();
+      window.scrollTo(0,0);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to record bill payment.');
     } finally {
@@ -1294,13 +1176,14 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
     const limitPaise = card.creditLimitPaise ?? 0;
     const availablePaise = Math.max(0, limitPaise - outstandingPaise + advanceCreditPaise);
     const utilPct =
-      limitPaise > 0 ? Math.min(100, Math.round((outstandingPaise / limitPaise) * 100)) : 0;
+      limitPaise > 0 ? Math.round((outstandingPaise / limitPaise) * 100) : 0;
     const nextDueIso = getNextDueIsoDate(card.dueDay);
     const gaugeTone: 'emerald' | 'amber' | 'red' =
       utilPct >= 60 ? 'red' : utilPct >= 30 ? 'amber' : 'emerald';
     const utilStatusLabel =
       utilPct >= 60 ? 'High usage' : utilPct >= 30 ? 'Moderate usage' : 'Healthy usage';
-    const statementHistory = computeCardStatementHistory(card, transactions, 3);
+    const billing = cardBilling(card, transactions);
+    const statementHistory = billing.history.slice(0, 3);
     const nextEmi = card.emiDay ? getNextMonthlyOccurrence(card.emiDay) : null;
     const scheduleAlerts = getCreditCardDueAlerts([card], new Date(), 5);
     const validDates = deriveCardValidDates(card);
@@ -1314,11 +1197,27 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
       scheduleAlerts,
       gaugeTone,
       utilStatusLabel,
-      statementHistory,
+      statementHistory, billing,
       validFrom: validDates.validFrom,
       validThru: validDates.validThru,
     };
   };
+
+  const money = (paise: number) => formatInrFromPaise(paise,hideBalances);
+  const openPayment = (card: AccountRecord, billed: number) => {
+    setError(null);
+    setStatusMsg(null);
+    setPayFromId(fundingAccounts[0]?.id ?? '');
+    setPayAmountInr(!hideBalances && billed > 0 ? String(billed / 100) : '');
+    setPayDate(walletDate());
+    setPayMemo(card.name + ' bill settlement');
+    setActiveCardPanel({cardId:card.id, mode:'pay'});
+  };
+  useEffect(() => {
+    if (activeCardPanel?.mode !== 'pay') return;
+    const timer = window.setTimeout(() => document.getElementById('card-payment')?.scrollIntoView({block:'center'}),220);
+    return () => window.clearTimeout(timer);
+  }, [activeCardPanel]);
 
   return (
     <div className="space-y-6">
@@ -1326,10 +1225,10 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-xl font-semibold text-[#172033] dark:text-[#F3F6FC]">
-            Credit Cards &amp; Billing Schedule
+            Credit cards
           </h1>
           <p className="text-sm text-[#64748B] dark:text-[#A4B1C4]">
-            Add cards by issuing bank and variant, customize card color, and double-tap any card to reveal protected balances and dates.
+            Track purchases, billing dates and payments.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -1368,7 +1267,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
       {statusMsg && (
         <div className="flex items-center gap-2 rounded-[10px] border border-[#12805C]/30 bg-[#12805C]/10 px-4 py-3 text-sm text-[#12805C] dark:border-[#35D399]/30 dark:bg-[#35D399]/10 dark:text-[#35D399]">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{statusMsg}</span>
+          <span>{hideBalances ? 'Card updated.' : statusMsg}</span>
         </div>
       )}
 
@@ -1378,6 +1277,43 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
         </div>
       )}
 
+      {creditCards.length > 0 && !showAdd && (
+        <section aria-label="Card balances" className="fw-card overflow-hidden">
+          <div className="wallet-summary p-5 text-white">
+            <p className="text-sm text-emerald-100">Total outstanding · {creditCards.length} cards</p>
+            <p className="mt-1 text-3xl font-semibold">{money(creditCards.reduce((sum,c)=>sum+Math.max(0,-(c.currentBalancePaise ?? c.openingBalancePaise)),0))}</p>
+          </div>
+          <div className="divide-y divide-slate-200 dark:divide-slate-700">
+            {creditCards.map(card=>{
+              const {billing,nextDueIso,outstandingPaise} = computeCardMetrics(card);
+              return <div key={card.id} className="space-y-3 p-4 sm:p-5">
+                <button type="button" className="flex w-full flex-wrap items-center justify-between gap-2 text-left"
+                  onClick={()=>cardSectionRefs.current[card.id]?.scrollIntoView({block:'start'})}>
+                  <span className="font-semibold">{card.name} · ••{card.accountMask.slice(-4)} ›</span>
+                  <strong>{money(outstandingPaise)}</strong>
+                </button>
+                <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+                  <div><p className="text-xs text-slate-500 dark:text-slate-300">Estimated billed</p><strong>{card.statementDay ? money(billing.billed) : 'Set bill date'}</strong></div>
+                  <div><p className="text-xs text-slate-500 dark:text-slate-300">Unbilled</p><strong>{card.statementDay ? money(billing.unbilled) : '—'}</strong></div>
+                  <div className="col-span-2 sm:col-span-1"><p className="text-xs text-slate-500 dark:text-slate-300">Next payment date</p><strong>{nextDueIso ? formatShortDate(nextDueIso,dateFormat) : 'Not configured'}</strong></div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button className="fw-btn-secondary min-h-10 px-3 text-sm" onClick={()=>cardSectionRefs.current[card.id]?.scrollIntoView({block:'start'})}>Card details</button>
+                  <button className="fw-btn-primary min-h-10 px-3 text-sm" onClick={()=>openPayment(card,card.statementDay ? billing.billed : 0)}>Record payment</button>
+                </div>
+                {card.statementDay && billing.history.length > 0 && <details>
+                  <summary className="cursor-pointer py-2 text-sm font-medium">Billing history</summary>
+                  {billing.history.map(cycle=><div key={cycle.cycleKey} className="flex flex-wrap justify-between gap-2 border-t border-slate-400/25 py-2 text-sm">
+                    <span>{cycle.cycleTitle} · {cycle.status}<small className="block">{cycle.rangeLabel}</small></span>
+                    <span className="text-right">{money(cycle.netBilledPaise)} remaining<small className="block">{money(cycle.chargesPaise)} charged</small></span>
+                  </div>)}
+                </details>}
+              </div>;
+            })}
+          </div>
+          <p className="px-4 pb-4 text-xs text-slate-500 dark:text-slate-300">Estimates apply payments and refunds to the oldest debt first. Opening debt counts as billed. Check the issuer’s statement for the exact amount due.</p>
+        </section>
+      )}
       {/* Add Credit Card Form — Clean Structured Row Order */}
       <AnimatePresence>
         {showAdd && (
@@ -1758,7 +1694,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                   cardSectionRefs.current[card.id] = el as HTMLDivElement | null;
                 }}
                 aria-label={`${card.name} credit card`}
-                className="fw-card p-4 sm:p-6"
+                className="fw-card scroll-mt-20 p-4 sm:p-6"
               >
                 <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
                   {/* Left Column: Standalone Realistic 3D Physical Card */}
@@ -2184,7 +2120,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                             animate={{ scaleX: 1 }}
                             transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
                             style={{
-                              width: `${metrics.utilPct}%`,
+                              width: `${Math.min(100, metrics.utilPct)}%`,
                               transformOrigin: 'left',
                             }}
                             className={`h-full rounded-full ${
@@ -2253,19 +2189,12 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                             if (panelMode === 'pay') {
                               setActiveCardPanel(null);
                             } else {
-                              setPayFromId(fundingAccounts[0]?.id ?? '');
-                              setPayAmountInr(
-                                metrics.outstandingPaise > 0
-                                  ? String(metrics.outstandingPaise / 100)
-                                  : ''
-                              );
-                              setPayMemo(`${card.name} bill settlement`);
-                              setActiveCardPanel({ cardId: card.id, mode: 'pay' });
+                              openPayment(card,card.statementDay ? metrics.billing.billed : 0);
                             }
                           }}
                           className="fw-btn-primary inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 whitespace-nowrap"
                         >
-                          <ReceiptIndianRupee className="h-3.5 w-3.5" /> Pay Card Bill
+                          <ReceiptIndianRupee className="h-3.5 w-3.5" /> Record payment
                         </button>
 
                         <button
@@ -2335,8 +2264,11 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                             exit={{ opacity: 0, y: 6 }}
                             transition={{ duration: 0.16 }}
                             onSubmit={(e) => handlePayBill(e, card)}
+                            id="card-payment"
                             className="mt-4 space-y-3 border-t border-[#E2E8F0] pt-4 dark:border-[#26364D]"
                           >
+                            <p className="text-sm">Record a payment already made to {card.name}. This will not send money.</p>
+                            {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
                             {fundingAccounts.length === 0 ? (
                               <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-[#64748B] dark:text-[#A4B1C4]">
                                 <span>Add a bank, savings, or UPI account to pay this bill.</span>
@@ -2356,6 +2288,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                                       Pay From
                                     </label>
                                     <select
+                                      aria-label="Payment account"
                                       value={payFromId || fundingAccounts[0]?.id}
                                       onChange={(e) => setPayFromId(e.target.value)}
                                       className="fw-input w-full px-2.5 py-1.5 text-xs"
@@ -2375,8 +2308,9 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                                     <input
                                       type="number"
                                       step="0.01"
-                                      min="1"
+                                      min="0.01"
                                       required
+                                      aria-label="Payment amount"
                                       value={payAmountInr}
                                       onChange={(e) => setPayAmountInr(e.target.value)}
                                       placeholder="5000"
@@ -2390,12 +2324,24 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                                     <input
                                       type="date"
                                       required
+                                      aria-label="Payment date"
+                                      max={walletDate()}
                                       value={payDate}
                                       onChange={(e) => setPayDate(e.target.value)}
                                       className="fw-input w-full px-2.5 py-1.5 text-xs"
                                     />
                                   </div>
                                 </div>
+                                {!hideBalances && <div className="flex flex-wrap gap-2">
+                                  {card.statementDay && metrics.billing.billed > 0 && <button type="button" className="fw-btn-secondary min-h-10 px-3 text-xs"
+                                    onClick={()=>setPayAmountInr(String(metrics.billing.billed/100))}>Billed {money(metrics.billing.billed)}</button>}
+                                  {metrics.outstandingPaise > 0 && <button type="button" className="fw-btn-secondary min-h-10 px-3 text-xs"
+                                    onClick={()=>setPayAmountInr(String(metrics.outstandingPaise/100))}>Full balance {money(metrics.outstandingPaise)}</button>}
+                                </div>}
+                                {Number(payAmountInr)>0 && <p className="rounded-xl bg-emerald-500/10 p-3 text-sm" role="status">
+                                  {(card.currentBalancePaise ?? card.openingBalancePaise) + Math.round(Number(payAmountInr)*100) > 0 ? 'Credit after payment' : 'Remaining outstanding'}
+                                  {' · '}{money(Math.abs((card.currentBalancePaise ?? card.openingBalancePaise) + Math.round(Number(payAmountInr)*100)))}
+                                </p>}
                                 <div className="flex justify-end gap-2">
                                   <button
                                     type="button"
@@ -2409,7 +2355,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                                     disabled={busy}
                                     className="fw-btn-primary px-3.5 py-1.5 text-xs disabled:opacity-50"
                                   >
-                                    Confirm Bill Payment
+                                    Save payment
                                   </button>
                                 </div>
                               </>

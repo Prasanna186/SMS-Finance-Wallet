@@ -123,6 +123,7 @@ export default function App() {
   const [setupUser, setSetupUser] = useState<string | null>(null);
   const setupChecked = useRef<string | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
+  useEffect(() => { window.scrollTo(0, 0); }, [activeTab]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [dashRange, setDashRange] = useState<TimeRangePreset>('month');

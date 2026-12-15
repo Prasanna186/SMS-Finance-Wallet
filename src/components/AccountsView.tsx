@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { AccountRecord, AccountType, TransactionRecord } from '../../shared/types.ts';
 import { api } from '../lib/api.ts';
+import { walletDate } from '../../shared/financeEngine.ts';
 import {
   formatAccountOptionLabel,
   formatAccountTypeLabel,
@@ -55,12 +56,14 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   const [creditLimitInr, setCreditLimitInr] = useState('');
   const [includeInTotals, setIncludeInTotals] = useState(true);
 
-  const [entryMode, setEntryMode] = useState<TransferEntryMode>('SELF');
+  const [entryMode, setEntryMode] = useState<TransferEntryMode>('TRANSFER');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [transferNotice, setTransferNotice] = useState('');
   const [fromId, setFromId] = useState(accounts[0]?.id ?? '');
   const [toId, setToId] = useState(accounts[1]?.id ?? accounts[0]?.id ?? '');
   const [transferAmountInr, setTransferAmountInr] = useState('');
-  const [transferDesc, setTransferDesc] = useState('Self transaction');
-  const [transferDate, setTransferDate] = useState(new Date().toISOString().slice(0, 10));
+  const [transferDesc, setTransferDesc] = useState('Internal account transfer');
+  const [transferDate, setTransferDate] = useState(walletDate);
 
   const [accountTypeFilter, setAccountTypeFilter] = useState<'ALL' | AccountType>('ALL');
   const [reconcileId, setReconcileId] = useState<string | null>(null);
@@ -112,6 +115,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
   const handleModeChange = (mode: TransferEntryMode) => {
     setEntryMode(mode);
+    setTransferNotice('');
     setError(null);
     if (mode === 'SELF') {
       if (transferDesc.trim() === 'Internal account transfer' || !transferDesc.trim()) {
@@ -156,8 +160,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   const totalAssetsPaise = useMemo(
     () =>
       accounts.reduce((sum, acc) => {
-        const bal = acc.currentBalancePaise ?? 0;
-        return bal > 0 ? sum + bal : sum;
+        return acc.includeInTotals && acc.type !== 'CREDIT_CARD'
+          ? sum + (acc.currentBalancePaise ?? acc.openingBalancePaise) : sum;
       }, 0),
     [accounts]
   );
@@ -192,7 +196,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
         institution,
         type,
         accountMask: accountMask || '0000',
-        openingBalanceInr: parsedOpening,
+        openingBalanceInr: type === 'CREDIT_CARD' ? -Math.abs(parsedOpening) : parsedOpening,
         creditLimitInr:
           type === 'CREDIT_CARD' && Number(creditLimitInr) > 0
             ? Number(creditLimitInr)
@@ -216,10 +220,12 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
   const handleTransfer = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    setTransferNotice('');
     setError(null);
     setStatusMsg(null);
     const src = fromId || accounts[0]?.id;
-    const dst = toId || accounts[0]?.id;
+    const dst = entryMode === 'SELF' ? src : toId;
     if (!src || !dst) {
       setError('Please select source and destination accounts.');
       return;
@@ -246,18 +252,41 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
         isSelfTransaction: entryMode === 'SELF' || src === dst,
       });
       setTransferAmountInr('');
-      setStatusMsg(
-        entryMode === 'SELF' || src === dst
-          ? 'Self transaction recorded cleanly without inflating income or expenses.'
-          : 'Balanced double-entry transfer recorded without inflating income or expenses.'
-      );
-      onRefresh();
+      setTransferNotice(entryMode === 'SELF' ? 'Self transaction saved. Balance unchanged.' : 'Transfer recorded. No funds were sent.');
+      await onRefresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Transaction failed.');
+      setTransferNotice('Could not record this transfer. Check your connection and try again.');
     } finally {
       setBusy(false);
     }
   };
+
+  const editAccount = async (e: React.FormEvent<HTMLFormElement>, acc: AccountRecord) => {
+    e.preventDefault();
+    const fields = new FormData(e.currentTarget);
+    const name = String(fields.get('name')).trim();
+    const institution = String(fields.get('institution')).trim();
+    if (!name || !institution) return setError('Enter an account name and institution.');
+    setBusy(true);
+    setError(null);
+    try {
+      await api.updateAccount(acc.id, { name, institution, accountMask: String(fields.get('mask')) });
+      setEditingId(null);
+      await onRefresh();
+    } catch {
+      setError('Could not update this account. Please try again.');
+    } finally { setBusy(false); }
+  };
+
+  const startTransfer = (id?: string) => {
+    handleModeChange('TRANSFER');
+    setTransferNotice('');
+    if (id) setFromId(id);
+    document.getElementById('record-transfer')?.scrollIntoView({block:'start'});
+  };
+  const source = accounts.find(a => a.id === fromId);
+  const destination = accounts.find(a => a.id === toId);
+  const delta = Math.round(Number(transferAmountInr) * 100);
 
   const handleToggleInclude = async (acc: AccountRecord) => {
     setError(null);
@@ -340,17 +369,20 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             Accounts & Transfers
           </h1>
           <p className="text-sm text-[#64748B] dark:text-[#A4B1C4]">
-            View all available accounts, record self transactions, and manage internal transfers.
+            Manage balances and record transfers between your accounts.
           </p>
         </div>
+        <div className="flex gap-2">
+        {accounts.length > 1 && <button className="fw-btn-secondary px-4 text-sm" onClick={() => startTransfer()}>Transfer</button>}
         <button
           type="button"
           onClick={() => setShowAdd(!showAdd)}
           className="fw-btn-primary inline-flex min-h-[40px] items-center gap-2 px-4 py-2 text-sm"
         >
           <Plus className="h-4 w-4" />
-          Add Account
+          {showAdd ? 'Close form' : 'Add account'}
         </button>
+        </div>
       </div>
 
       {statusMsg && (
@@ -419,7 +451,10 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               </label>
               <input
                 type="text"
-                maxLength={6}
+                maxLength={4}
+                inputMode="numeric"
+                pattern="[0-9]{4}"
+                required={type !== 'CASH'}
                 value={accountMask}
                 onChange={(e) => setAccountMask(e.target.value)}
                 placeholder="4821"
@@ -429,7 +464,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             <div>
               <label className="mb-1 block text-xs font-medium text-[#172033] dark:text-[#F3F6FC]">
                 {type === 'CREDIT_CARD'
-                  ? 'Current Balance (negative if due)'
+                  ? 'Amount owed (₹)'
                   : 'Opening Balance (INR ₹)'}
               </label>
               <input
@@ -507,7 +542,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           </div>
         </div>
         <div className="text-right">
-          <div className="text-xs text-[#64748B] dark:text-[#A4B1C4]">Positive Account Balances</div>
+          <div className="text-xs text-[#64748B] dark:text-[#A4B1C4]">Included balances · excluding cards</div>
           <div className="font-mono-num text-lg font-bold text-[#172033] dark:text-[#F3F6FC]">
             {formatInrFromPaise(totalAssetsPaise, hideBalances)}
           </div>
@@ -553,6 +588,14 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           ) : (
             displayedAccounts.map((acc) => (
               <div key={acc.id} className="fw-card fw-card-glow p-5">
+                {editingId === acc.id && <form className="mb-4 grid gap-3 text-sm" onSubmit={e => editAccount(e,acc)}>
+                  <label>Account name<input name="name" className="fw-input mt-1 min-h-11 w-full px-3" defaultValue={acc.name} required maxLength={80}/></label>
+                  <label>Institution<input name="institution" className="fw-input mt-1 min-h-11 w-full px-3" defaultValue={acc.institution} required maxLength={80}/></label>
+                  <label>Last four digits<input name="mask" className="fw-input mt-1 min-h-11 w-full px-3" defaultValue={acc.accountMask.slice(-4)} required inputMode="numeric" pattern="[0-9]{4}" maxLength={4}/></label>
+                  {error && <p role="alert">{error}</p>}
+                  <div className="flex gap-3"><button disabled={busy} className="fw-btn-primary min-h-11 px-4">Save changes</button>
+                    <button type="button" onClick={()=>setEditingId(null)}>Cancel</button></div>
+                </form>}
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <h3 className="font-display text-base font-semibold text-[#172033] dark:text-[#F3F6FC]">
@@ -609,7 +652,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     </button>
                   </div>
                 ) : (
-                  <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-[#E2E8F0] pt-3 text-xs dark:border-[#26364D]">
+                  <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[#E2E8F0] pt-2 text-xs dark:border-[#26364D] [&_button]:min-h-10">
+                    {acc.type !== 'CREDIT_CARD' && <>
+                      <button disabled={busy} onClick={()=>{setEditingId(acc.id);setError(null)}}>Edit account</button>
+                      {accounts.length > 1 && <button disabled={busy} onClick={()=>startTransfer(acc.id)}>Transfer from here</button>}
+                    </>}
                     <button
                       type="button"
                       disabled={busy}
@@ -646,7 +693,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
         {/* Self Transactions & Account Transfers Panel */}
         <div className="space-y-5 lg:col-span-5">
-          <form onSubmit={handleTransfer} className="fw-card p-4 sm:p-6">
+          <form id="record-transfer" onSubmit={handleTransfer} className="fw-card scroll-mt-20 p-4 sm:p-6">
             <div className="mb-3 flex items-center gap-2">
               {entryMode === 'SELF' ? (
                 <Repeat className="fw-text-transfer h-4 w-4" />
@@ -654,7 +701,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 <ArrowLeftRight className="fw-text-transfer h-4 w-4" />
               )}
               <h2 className="font-display text-base font-semibold text-[#172033] dark:text-[#F3F6FC]">
-                Self Transactions & Transfers
+                Record a transfer
               </h2>
             </div>
 
@@ -685,8 +732,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
             <p className="mb-4 text-xs text-[#64748B] dark:text-[#A4B1C4]">
               {entryMode === 'SELF'
-                ? 'Log a self transaction within the same account (ATM, FD, contra) or between any two of your own accounts.'
-                : 'Transfer funds between two different accounts without inflating income or expenses.'}
+                ? 'Record a note within one account. Its balance will stay the same.'
+                : 'Log a transfer you already made. This does not move money or count as spending.'}
             </p>
 
             {accounts.length === 0 ? (
@@ -711,8 +758,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     From Account
                   </label>
                   <select
+                    aria-label="From account"
                     value={fromId || accounts[0]?.id}
-                    onChange={(e) => setFromId(e.target.value)}
+                    onChange={(e) => { setFromId(e.target.value); setTransferNotice(''); }}
                     className="fw-input w-full px-3 py-2 text-sm"
                   >
                     {accounts.map((a) => (
@@ -728,12 +776,14 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     To Account
                   </label>
                   <select
-                    value={toId || accounts[0]?.id}
-                    onChange={(e) => setToId(e.target.value)}
+                    aria-label="To account"
+                    disabled={entryMode === 'SELF'}
+                    value={entryMode === 'SELF' ? fromId : toId}
+                    onChange={(e) => { setToId(e.target.value); setTransferNotice(''); }}
                     className="fw-input w-full px-3 py-2 text-sm"
                   >
                     {accounts.map((a) => (
-                      <option key={a.id} value={a.id}>
+                      <option key={a.id} value={a.id} disabled={entryMode === 'TRANSFER' && a.id === fromId}>
                         {formatAccountOptionLabel(a, { includeBalance: true, hideBalances })}
                         {entryMode === 'SELF' && a.id === (fromId || accounts[0]?.id)
                           ? ' · Same Account'
@@ -751,10 +801,11 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     <input
                       type="number"
                       step="0.01"
-                      min="1"
+                      min="0.01"
+                      aria-label="Transfer amount"
                       required
                       value={transferAmountInr}
-                      onChange={(e) => setTransferAmountInr(e.target.value)}
+                      onChange={(e) => { setTransferAmountInr(e.target.value); setTransferNotice(''); }}
                       placeholder="5000"
                       className="fw-input font-mono-num w-full px-3 py-2 text-sm"
                     />
@@ -765,6 +816,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     </label>
                     <input
                       type="date"
+                      required max={walletDate()} aria-label="Transfer date"
                       value={transferDate}
                       onChange={(e) => setTransferDate(e.target.value)}
                       className="fw-input w-full px-3 py-2 text-sm"
@@ -789,6 +841,15 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   />
                 </div>
 
+                {entryMode === 'TRANSFER' && source && destination && source.id !== destination.id && delta > 0 &&
+                  <div className="space-y-2 rounded-xl bg-emerald-500/10 p-3 text-sm" aria-live="polite">
+                    <strong>Balances after recording</strong>
+                    {([ [source,-delta], [destination,delta] ] as const).map(([a,change]) => {
+                      const value = (a.currentBalancePaise ?? a.openingBalancePaise) + change;
+                      return <div key={a.id} className="flex flex-wrap justify-between gap-2"><span>{a.name}</span><strong>{formatInrFromPaise(value,hideBalances)}</strong></div>;
+                    })}
+                  </div>}
+                {transferNotice && <p role="status" className="text-sm">{transferNotice}</p>}
                 <button
                   type="submit"
                   disabled={busy}
@@ -798,7 +859,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     ? 'Saving...'
                     : entryMode === 'SELF'
                       ? 'Add Self Transaction'
-                      : 'Execute Balanced Transfer'}
+                      : destination?.type === 'CREDIT_CARD' ? 'Record card payment' : 'Record transfer'}
                 </button>
               </div>
             )}
