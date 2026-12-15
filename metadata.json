@@ -1,0 +1,6 @@
+{
+  "name": "SMS Finance Wallet",
+  "description": "Intelligent personal finance management platform with double-entry ledger, SMS & statement import, forecasting, future simulator, and explainable AI financial insights.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

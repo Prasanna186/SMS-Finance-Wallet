@@ -1,0 +1,602 @@
+{
+  "entities": {
+    "UserLoginProfile": {
+      "title": "UserLoginProfile",
+      "description": "Authenticated user profile, regional preferences, privacy/alert settings, and latest login details stored privately per user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified user email address.",
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the user.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Profile avatar URL.",
+          "minLength": 0,
+          "maxLength": 1024
+        },
+        "authProvider": {
+          "type": "string",
+          "description": "Authentication provider used for sign-in.",
+          "enum": ["google", "password"],
+          "maxLength": 32
+        },
+        "country": {
+          "type": "string",
+          "description": "Regional country setting.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "currency": {
+          "type": "string",
+          "description": "Primary wallet currency code.",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "timezone": {
+          "type": "string",
+          "description": "Preferred IANA timezone identifier.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "dateFormat": {
+          "type": "string",
+          "description": "Preferred display format for dates.",
+          "enum": ["DD/MM/YYYY", "YYYY-MM-DD"],
+          "maxLength": 16
+        },
+        "theme": {
+          "type": "string",
+          "description": "Preferred UI appearance mode.",
+          "enum": ["light", "dark", "system"],
+          "maxLength": 16
+        },
+        "monthlyIncomeTargetPaise": {
+          "type": "number",
+          "description": "Optional monthly income target in paise."
+        },
+        "privacyHideBalances": {
+          "type": "boolean",
+          "description": "Whether sensitive balances are masked in the UI."
+        },
+        "smsDetectionConsent": {
+          "type": "boolean",
+          "description": "Whether the user consents to SMS transaction parsing."
+        },
+        "smsAutoSaveHighConfidence": {
+          "type": "boolean",
+          "description": "Whether high-confidence parsed SMS alerts auto-save."
+        },
+        "notifyBudgetAlerts": {
+          "type": "boolean",
+          "description": "Whether budget threshold alerts are enabled."
+        },
+        "notifyUpcomingBills": {
+          "type": "boolean",
+          "description": "Whether upcoming recurring bill reminders are enabled."
+        },
+        "notifyLowBalance": {
+          "type": "boolean",
+          "description": "Whether low balance alerts are enabled."
+        },
+        "categoriesSeeded": {
+          "type": "boolean",
+          "description": "Sentinel flag confirming default INR categories were initialized once."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user profile was created."
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the most recent sign-in."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest profile update."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "name",
+        "photoUrl",
+        "authProvider",
+        "theme",
+        "privacyHideBalances",
+        "smsDetectionConsent",
+        "createdAt",
+        "lastLoginAt",
+        "updatedAt"
+      ]
+    },
+    "LoginEvent": {
+      "title": "LoginEvent",
+      "description": "Immutable sign-in audit record saved under the user's private loginHistory subcollection.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the parent user document.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email address used during sign-in.",
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "provider": {
+          "type": "string",
+          "description": "Sign-in provider for this session.",
+          "enum": ["google", "password"],
+          "maxLength": 32
+        },
+        "userAgent": {
+          "type": "string",
+          "description": "Truncated browser user-agent string for login audit visibility.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "loggedInAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the login event occurred."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "provider",
+        "userAgent",
+        "loggedInAt"
+      ]
+    },
+    "Account": {
+      "title": "Account",
+      "description": "Bank, savings, cash, UPI, digital wallet, or credit card account belonging to a user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "institution": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "type": {
+          "type": "string",
+          "enum": ["BANK", "SAVINGS", "CASH", "UPI", "CREDIT_CARD", "DIGITAL_WALLET", "OTHER"],
+          "maxLength": 32
+        },
+        "accountMask": { "type": "string", "minLength": 0, "maxLength": 8 },
+        "openingBalancePaise": { "type": "number" },
+        "creditLimitPaise": { "type": "number" },
+        "cardNetwork": {
+          "type": "string",
+          "enum": ["Visa", "Mastercard", "RuPay", "Amex", "Other"],
+          "maxLength": 32
+        },
+        "cardVariant": {
+          "type": "string",
+          "description": "Specific credit card product/tier offered by the issuing bank.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "cardColor": {
+          "type": "string",
+          "description": "Hex color chosen for the credit card surface.",
+          "minLength": 7,
+          "maxLength": 16,
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "validFrom": {
+          "type": "string",
+          "description": "Card validity start month and year (MM/YY).",
+          "minLength": 5,
+          "maxLength": 10,
+          "pattern": "^(0[1-9]|1[0-2])/[0-9]{2}$"
+        },
+        "validThru": {
+          "type": "string",
+          "description": "Card expiry month and year (MM/YY).",
+          "minLength": 5,
+          "maxLength": 10,
+          "pattern": "^(0[1-9]|1[0-2])/[0-9]{2}$"
+        },
+        "statementDay": { "type": "number" },
+        "dueDay": { "type": "number" },
+        "emiDay": { "type": "number" },
+        "emiAmountPaise": { "type": "number" },
+        "includeInTotals": { "type": "boolean" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "name",
+        "institution",
+        "type",
+        "accountMask",
+        "openingBalancePaise",
+        "includeInTotals",
+        "archived",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Income or expense category with merchant auto-tagging keywords.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "kind": { "type": "string", "enum": ["INCOME", "EXPENSE"], "maxLength": 16 },
+        "color": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "icon": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "merchantKeywords": { "type": "array" },
+        "isDefault": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "name", "kind", "color", "icon", "merchantKeywords", "isDefault", "createdAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Recorded income, expense, transfer, refund, credit card settlement, or adjustment transaction.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accountId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "toAccountId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "transferGroupId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": {
+          "type": "string",
+          "enum": ["INCOME", "EXPENSE", "TRANSFER", "REFUND", "CREDIT_CARD_PAYMENT", "ADJUSTMENT"],
+          "maxLength": 32
+        },
+        "amountPaise": { "type": "number" },
+        "currency": { "type": "string", "enum": ["INR"], "maxLength": 8 },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "categoryId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "splits": { "type": "array" },
+        "description": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "merchant": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "paymentMethod": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "referenceNumber": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "tags": { "type": "array" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "source": {
+          "type": "string",
+          "enum": ["MANUAL", "SMS_IMPORT", "CSV_IMPORT", "RECURRING", "RECONCILIATION"],
+          "maxLength": 32
+        },
+        "isDuplicateWarning": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "accountId",
+        "type",
+        "amountPaise",
+        "currency",
+        "date",
+        "description",
+        "merchant",
+        "paymentMethod",
+        "tags",
+        "notes",
+        "source",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LedgerEntry": {
+      "title": "LedgerEntry",
+      "description": "Double-entry debit/credit accounting line tied to a transaction.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "transactionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accountId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "debitPaise": { "type": "number" },
+        "creditPaise": { "type": "number" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "entryKind": {
+          "type": "string",
+          "enum": ["INCOME", "EXPENSE", "TRANSFER", "REFUND", "CREDIT_CARD_PAYMENT", "ADJUSTMENT"],
+          "maxLength": 32
+        },
+        "memo": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "transactionId",
+        "accountId",
+        "debitPaise",
+        "creditPaise",
+        "date",
+        "entryKind",
+        "memo",
+        "createdAt"
+      ]
+    },
+    "Budget": {
+      "title": "Budget",
+      "description": "Monthly spending budget and per-category limits.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "period": { "type": "string", "enum": ["MONTHLY", "WEEKLY", "CUSTOM"], "maxLength": 16 },
+        "monthKey": { "type": "string", "minLength": 7, "maxLength": 10 },
+        "totalLimitPaise": { "type": "number" },
+        "carryOverUnused": { "type": "boolean" },
+        "categoryLimits": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "name",
+        "period",
+        "monthKey",
+        "totalLimitPaise",
+        "carryOverUnused",
+        "categoryLimits",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavingsGoal": {
+      "title": "SavingsGoal",
+      "description": "User savings goal target and recorded contributions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "goalType": {
+          "type": "string",
+          "enum": ["EMERGENCY_FUND", "LAPTOP", "VACATION", "VEHICLE", "EDUCATION", "HOME", "GENERAL"],
+          "maxLength": 32
+        },
+        "targetAmountPaise": { "type": "number" },
+        "savedAmountPaise": { "type": "number" },
+        "targetDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "contributions": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "name",
+        "goalType",
+        "targetAmountPaise",
+        "savedAmountPaise",
+        "targetDate",
+        "contributions",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RecurringPayment": {
+      "title": "RecurringPayment",
+      "description": "Subscription, utility bill, or loan EMI recurring schedule.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "merchant": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "categoryId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "accountId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amountPaise": { "type": "number" },
+        "previousAmountPaise": { "type": "number" },
+        "frequency": {
+          "type": "string",
+          "enum": ["DAILY", "WEEKLY", "MONTHLY", "QUARTERLY", "HALF_YEARLY", "YEARLY"],
+          "maxLength": 24
+        },
+        "nextDueDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "isEssential": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "lastPaidDate": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "paymentMethod": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "name",
+        "merchant",
+        "categoryId",
+        "accountId",
+        "amountPaise",
+        "frequency",
+        "nextDueDate",
+        "isEssential",
+        "active",
+        "paymentMethod",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Scenario": {
+      "title": "Scenario",
+      "description": "Saved what-if financial future simulation scenario.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "input": { "type": "object" },
+        "baselineMonthEndPaise": { "type": "number" },
+        "simulatedMonthEndPaise": { "type": "number" },
+        "impactDeltaPaise": { "type": "number" },
+        "monthsToRebuildSavings": { "type": "number" },
+        "affordableNow": { "type": "boolean" },
+        "recommendedPurchaseDate": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "summaryPoints": { "type": "array" },
+        "trajectory": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "input",
+        "baselineMonthEndPaise",
+        "simulatedMonthEndPaise",
+        "impactDeltaPaise",
+        "monthsToRebuildSavings",
+        "affordableNow",
+        "recommendedPurchaseDate",
+        "summaryPoints",
+        "trajectory",
+        "createdAt"
+      ]
+    },
+    "ImportBatch": {
+      "title": "ImportBatch",
+      "description": "Audit log of an SMS or CSV statement import batch.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "source": { "type": "string", "enum": ["SMS", "CSV"], "maxLength": 16 },
+        "fileName": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "totalParsed": { "type": "number" },
+        "importedCount": { "type": "number" },
+        "duplicatesSkipped": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "source",
+        "totalParsed",
+        "importedCount",
+        "duplicatesSkipped",
+        "createdAt"
+      ]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User financial alert or milestone notification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": {
+          "type": "string",
+          "enum": ["TRANSACTION", "BUDGET", "PAYMENT", "SAVINGS", "INTELLIGENCE"],
+          "maxLength": 24
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["INFO", "WARNING", "ALERT", "SUCCESS"],
+          "maxLength": 24
+        },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "userId",
+        "category",
+        "severity",
+        "title",
+        "message",
+        "read",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserLoginProfile" },
+      "description": "Private user profile, full preferences, and login details keyed by Firebase UID."
+    },
+    "/users/{userId}/loginHistory/{eventId}": {
+      "schema": { "$ref": "#/entities/LoginEvent" },
+      "description": "Per-user sign-in history events recording login timestamps and provider metadata."
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/Account" },
+      "description": "User financial accounts and credit cards."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "User income and expense categories with merchant keywords."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "User ledger transactions and split allocations."
+    },
+    "/users/{userId}/ledgerEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/LedgerEntry" },
+      "description": "Double-entry debit and credit accounting entries."
+    },
+    "/users/{userId}/budgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/Budget" },
+      "description": "Monthly spending budgets and category limits."
+    },
+    "/users/{userId}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/SavingsGoal" },
+      "description": "User savings goals and contribution history."
+    },
+    "/users/{userId}/recurringPayments/{recurringId}": {
+      "schema": { "$ref": "#/entities/RecurringPayment" },
+      "description": "Subscriptions, recurring bills, and EMI schedules."
+    },
+    "/users/{userId}/scenarios/{scenarioId}": {
+      "schema": { "$ref": "#/entities/Scenario" },
+      "description": "Saved financial future simulator projections."
+    },
+    "/users/{userId}/importBatches/{batchId}": {
+      "schema": { "$ref": "#/entities/ImportBatch" },
+      "description": "SMS and CSV statement import history records."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Financial alerts and goal notifications."
+    }
+  }
+}

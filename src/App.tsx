@@ -1,0 +1,1202 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  Activity,
+  ArrowLeftRight,
+  Bell,
+  Compass,
+  CreditCard,
+  Eye,
+  EyeOff,
+  FileText,
+  LayoutDashboard,
+  ListOrdered,
+  LogOut,
+  Menu,
+  MessageSquareText,
+  Monitor,
+  Moon,
+  PiggyBank,
+  Plus,
+  RefreshCw,
+  Repeat,
+  Settings,
+  Sun,
+  User,
+  X,
+} from 'lucide-react';
+import {
+  checkBudgetCategoryExceeded,
+  getCreditCardDueAlerts,
+} from '../shared/financeEngine.ts';
+import type {
+  AnalyticsResponse,
+  BudgetCategoryCheckResult,
+  BudgetRecommendation,
+  BudgetRecord,
+  CategoryRecord,
+  CreditCardScheduleAlert,
+  DashboardResponse,
+  FinancialInsight,
+  ImportBatchRecord,
+  NotificationItem,
+  RecurringPaymentRecord,
+  SavingsGoalRecord,
+  ScenarioResult,
+  TimeRangePreset,
+  TransactionRecord,
+  TransactionType,
+  UserProfile,
+} from '../shared/types.ts';
+import { AccountsView } from './components/AccountsView.tsx';
+import { AnalyticsHealthView } from './components/AnalyticsHealthView.tsx';
+import { AuthScreen } from './components/AuthScreen.tsx';
+import { BrandLogo } from './components/BrandLogo.tsx';
+import { BudgetAlertToasts, getBudgetAlertKey } from './components/BudgetAlertToasts.tsx';
+import { BudgetsGoalsView } from './components/BudgetsGoalsView.tsx';
+import { CreditCardsView } from './components/CreditCardsView.tsx';
+import { DashboardView } from './components/DashboardView.tsx';
+import { IntelligenceSimulatorView } from './components/IntelligenceSimulatorView.tsx';
+import { ProfileView } from './components/ProfileView.tsx';
+import { RecurringReportsSettingsView } from './components/RecurringReportsSettingsView.tsx';
+import { SmsImportView } from './components/SmsImportView.tsx';
+import { TransactionModal } from './components/TransactionModal.tsx';
+import { TransactionsView } from './components/TransactionsView.tsx';
+import { api, getAuthToken, setAuthToken } from './lib/api.ts';
+import { formatInrFromPaise } from './lib/format.ts';
+import {
+  signOutFirebase,
+  subscribeFirebaseAuth,
+  syncUserLoginToFirestore,
+} from './lib/firebase.ts';
+import {
+  applyThemeMode,
+  getStoredThemeMode,
+  type ThemeMode,
+} from './lib/theme.ts';
+
+type NavTab =
+  | 'dashboard'
+  | 'accounts'
+  | 'credit-cards'
+  | 'transactions'
+  | 'imports'
+  | 'budgets'
+  | 'analytics'
+  | 'intelligence'
+  | 'recurring'
+  | 'reports'
+  | 'profile'
+  | 'settings';
+
+const NAV_ITEMS: Array<{
+  id: NavTab;
+  label: string;
+  section: 'Overview' | 'Money & Cards' | 'Planning & Insights' | 'Account';
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'dashboard', label: 'Dashboard', section: 'Overview', icon: LayoutDashboard },
+  { id: 'transactions', label: 'Transactions', section: 'Overview', icon: ListOrdered },
+  { id: 'accounts', label: 'Accounts & Transfers', section: 'Money & Cards', icon: ArrowLeftRight },
+  { id: 'credit-cards', label: 'Credit Cards', section: 'Money & Cards', icon: CreditCard },
+  { id: 'imports', label: 'SMS & Imports', section: 'Money & Cards', icon: MessageSquareText },
+  { id: 'budgets', label: 'Budgets & Goals', section: 'Planning & Insights', icon: PiggyBank },
+  { id: 'recurring', label: 'Subscriptions & EMIs', section: 'Planning & Insights', icon: Repeat },
+  { id: 'analytics', label: 'Analytics & Health', section: 'Planning & Insights', icon: Activity },
+  { id: 'intelligence', label: 'AI & Simulator', section: 'Planning & Insights', icon: Compass },
+  { id: 'reports', label: 'Reports & Export', section: 'Planning & Insights', icon: FileText },
+  { id: 'profile', label: 'Profile', section: 'Account', icon: User },
+  { id: 'settings', label: 'Settings & Alerts', section: 'Account', icon: Settings },
+];
+
+const NAV_SECTIONS: Array<'Overview' | 'Money & Cards' | 'Planning & Insights' | 'Account'> = [
+  'Overview',
+  'Money & Cards',
+  'Planning & Insights',
+  'Account',
+];
+
+export default function App() {
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const [dashRange, setDashRange] = useState<TimeRangePreset>('month');
+  const [customStart, setCustomStart] = useState(new Date().toISOString().slice(0, 8) + '01');
+  const [customEnd, setCustomEnd] = useState(new Date().toISOString().slice(0, 10));
+  const [analyticsRange, setAnalyticsRange] = useState<TimeRangePreset>('3m');
+
+  const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
+  const [categories, setCategories] = useState<CategoryRecord[]>([]);
+  const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
+  const [budgets, setBudgets] = useState<BudgetRecord[]>([]);
+  const [recommendations, setRecommendations] = useState<BudgetRecommendation[]>([]);
+  const [goals, setGoals] = useState<SavingsGoalRecord[]>([]);
+  const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null);
+  const [recurringPayments, setRecurringPayments] = useState<RecurringPaymentRecord[]>([]);
+  const [scenarios, setScenarios] = useState<ScenarioResult[]>([]);
+  const [importBatches, setImportBatches] = useState<ImportBatchRecord[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+
+  const [authRestoring, setAuthRestoring] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [showTxModal, setShowTxModal] = useState(false);
+  const [txModalInitialType, setTxModalInitialType] = useState<TransactionType>('EXPENSE');
+  const [editingTx, setEditingTx] = useState<TransactionRecord | null>(null);
+  const [insightFilterIds, setInsightFilterIds] = useState<string[] | null>(null);
+  const [txCategoryFilter, setTxCategoryFilter] = useState<string | null>(null);
+  const [dismissedBudgetAlerts, setDismissedBudgetAlerts] = useState<Set<string>>(() => new Set());
+  const [dismissedCardAlerts, setDismissedCardAlerts] = useState<Set<string>>(() => new Set());
+  const [alertsMenuOpen, setAlertsMenuOpen] = useState(false);
+  const alertsMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = subscribeFirebaseAuth(async (fbUser) => {
+      if (!active) return;
+      if (fbUser && fbUser.emailVerified && !getAuthToken()) {
+        try {
+          const idToken = await fbUser.getIdToken();
+          await syncUserLoginToFirestore(fbUser, undefined, true);
+          const res = await api.loginWithGoogle(idToken);
+          if (active) {
+            if (res.token) setAuthToken(res.token);
+            setUser(res.user);
+          }
+        } catch {
+          // Leave on AuthScreen if session exchange fails
+        }
+      } else if (!fbUser && !getAuthToken()) {
+        try {
+          const res = await api.getMe();
+          if (active) {
+            setUser(res.user);
+          }
+        } catch {
+          // No active HttpOnly session cookie
+        }
+      }
+      if (active) {
+        setAuthRestoring(false);
+      }
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
+  // Sync HTML .dark class with user preference (Light / Dark / System) + OS media listener
+  const activeThemeMode: ThemeMode = user?.preferences.theme ?? getStoredThemeMode();
+
+  useEffect(() => {
+    applyThemeMode(activeThemeMode, Boolean(user));
+    if (activeThemeMode !== 'system' || typeof window === 'undefined' || !window.matchMedia) {
+      return;
+    }
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleChange = () => {
+      applyThemeMode('system', false);
+    };
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, [activeThemeMode, user]);
+
+  const loadWorkspaceData = useCallback(async () => {
+    if (!user) return;
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const [
+        dashRes,
+        catRes,
+        txRes,
+        budRes,
+        goalRes,
+        anaRes,
+        recRes,
+        scnRes,
+        impRes,
+        ntfRes,
+      ] = await Promise.all([
+        api.getDashboard(
+          dashRange,
+          dashRange === 'custom' ? customStart : undefined,
+          dashRange === 'custom' ? customEnd : undefined
+        ),
+        api.getCategories(),
+        api.getTransactions(),
+        api.getBudgets(),
+        api.getGoals(),
+        api.getAnalytics(analyticsRange),
+        api.getRecurring(),
+        api.getScenarios(),
+        api.getImportBatches(),
+        api.getNotifications(),
+      ]);
+
+      setDashboard(dashRes);
+      setCategories(catRes.categories);
+      setTransactions(txRes.transactions);
+      setBudgets(budRes.budgets);
+      setRecommendations(budRes.recommendations);
+      setGoals(goalRes.goals);
+      setAnalytics(anaRes);
+      setRecurringPayments(recRes.recurringPayments);
+      setScenarios(scnRes.scenarios);
+      setImportBatches(impRes.batches);
+      setNotifications(ntfRes.notifications);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Unable to load financial data.');
+    } finally {
+      setLoading(false);
+    }
+  }, [user, dashRange, customStart, customEnd, analyticsRange]);
+
+  const loadWorkspaceRef = useRef(loadWorkspaceData);
+  useEffect(() => {
+    loadWorkspaceRef.current = loadWorkspaceData;
+  }, [loadWorkspaceData]);
+
+  useEffect(() => {
+    loadWorkspaceData();
+  }, [loadWorkspaceData]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    return api.subscribeRealtimeSync(() => {
+      void loadWorkspaceRef.current();
+    });
+  }, [user?.id]);
+
+  const handleToggleHideBalances = async () => {
+    if (!user) return;
+    const nextHide = !user.preferences.privacyHideBalances;
+    setUser({
+      ...user,
+      preferences: { ...user.preferences, privacyHideBalances: nextHide },
+    });
+    try {
+      const res = await api.updateMe({ preferences: { privacyHideBalances: nextHide } });
+      setUser(res.user);
+    } catch {
+      // keep optimistic UI state
+    }
+  };
+
+  const handleCycleTheme = async () => {
+    if (!user) return;
+    const order: ThemeMode[] = ['light', 'dark', 'system'];
+    const current = user.preferences.theme;
+    const nextMode = order[(order.indexOf(current) + 1) % order.length];
+    setUser({
+      ...user,
+      preferences: { ...user.preferences, theme: nextMode },
+    });
+    try {
+      const res = await api.updateMe({ preferences: { theme: nextMode } });
+      setUser(res.user);
+    } catch {
+      // keep optimistic UI state
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await api.logout();
+    } catch {
+      // ignore logout transport error
+    }
+    try {
+      await signOutFirebase();
+    } catch {
+      // ignore Firebase signOut error
+    }
+    setAuthToken(null);
+    setUser(null);
+    setDashboard(null);
+    applyThemeMode(getStoredThemeMode(), false);
+  };
+
+  const handleInspectInsight = (insight: FinancialInsight) => {
+    setInsightFilterIds(insight.relatedTransactionIds);
+    setActiveTab('transactions');
+  };
+
+  useEffect(() => {
+    if (!alertsMenuOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (alertsMenuRef.current && !alertsMenuRef.current.contains(e.target as Node)) {
+        setAlertsMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [alertsMenuOpen]);
+
+  const currentMonthKey = new Date().toISOString().slice(0, 7);
+  const budgetCategoryAlerts = useMemo<BudgetCategoryCheckResult[]>(() => {
+    if (!dashboard || !user || !user.preferences.notifyBudgetAlerts) return [];
+    return dashboard.budgetUtilization.categoryBreakdown
+      .map((b) =>
+        checkBudgetCategoryExceeded({
+          categoryId: b.categoryId,
+          categoryName: b.categoryName,
+          limitPaise: b.limitPaise,
+          spentPaise: b.spentPaise,
+          monthKey: currentMonthKey,
+        })
+      )
+      .filter((c) => c.isExceeded || c.isApproachingLimit)
+      .sort((a, b) => Number(b.isExceeded) - Number(a.isExceeded) || b.utilizationPct - a.utilizationPct);
+  }, [dashboard, user, currentMonthKey]);
+
+  const creditCardAlerts = useMemo<CreditCardScheduleAlert[]>(() => {
+    if (!dashboard || !user || user.preferences.notifyUpcomingBills === false) return [];
+    return getCreditCardDueAlerts(dashboard.accounts, new Date(), 5);
+  }, [dashboard, user]);
+
+  const activeToastAlerts = useMemo(
+    () =>
+      budgetCategoryAlerts.filter((item) => !dismissedBudgetAlerts.has(getBudgetAlertKey(item))),
+    [budgetCategoryAlerts, dismissedBudgetAlerts]
+  );
+
+  const activeCardToastAlerts = useMemo(
+    () => creditCardAlerts.filter((item) => !dismissedCardAlerts.has(item.key)),
+    [creditCardAlerts, dismissedCardAlerts]
+  );
+
+  const handleDismissBudgetAlert = (alertKey: string) => {
+    setDismissedBudgetAlerts((prev) => {
+      const next = new Set(prev);
+      next.add(alertKey);
+      return next;
+    });
+  };
+
+  const handleDismissCardAlert = (alertKey: string) => {
+    setDismissedCardAlerts((prev) => {
+      const next = new Set(prev);
+      next.add(alertKey);
+      return next;
+    });
+  };
+
+  const handleDismissAllBudgetAlerts = () => {
+    setDismissedBudgetAlerts((prev) => {
+      const next = new Set(prev);
+      for (const item of budgetCategoryAlerts) {
+        next.add(getBudgetAlertKey(item));
+      }
+      return next;
+    });
+    setDismissedCardAlerts((prev) => {
+      const next = new Set(prev);
+      for (const item of creditCardAlerts) {
+        next.add(item.key);
+      }
+      return next;
+    });
+  };
+
+  const handleMarkAllAlertsRead = async () => {
+    try {
+      await api.markNotificationsRead();
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    } catch {
+      // ignore transient error
+    }
+  };
+
+  if (authRestoring && !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F5F7FC] dark:bg-[#08111F]">
+        <BrandLogo size="xl" showWordmark centered />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthScreen onAuthenticated={(u) => setUser(u)} />;
+  }
+
+  const hideBalances = user.preferences.privacyHideBalances;
+  const unreadCount = notifications.filter((n) => !n.read).length;
+  const totalAlertBadgeCount = Math.max(
+    unreadCount,
+    activeToastAlerts.length + activeCardToastAlerts.length
+  );
+  const activeNavLabel = NAV_ITEMS.find((i) => i.id === activeTab)?.label ?? 'Dashboard';
+  const ThemeIcon =
+    user.preferences.theme === 'dark'
+      ? Moon
+      : user.preferences.theme === 'light'
+        ? Sun
+        : Monitor;
+  const themeLabel =
+    user.preferences.theme === 'dark'
+      ? 'Dark'
+      : user.preferences.theme === 'light'
+        ? 'Light'
+        : 'System';
+
+  return (
+    <div className="min-h-screen overflow-x-clip bg-[#F5F7FC] text-[#172033] dark:bg-[#08111F] dark:text-[#F3F6FC]">
+      <div className="flex min-h-screen">
+        {/* Desktop Sidebar */}
+        <aside className="no-print hidden w-64 shrink-0 flex-col border-r border-[#E2E8F0] bg-white lg:flex dark:border-[#26364D] dark:bg-[#101C2E]">
+          <div className="flex h-16 items-center border-b border-[#E2E8F0] px-5 dark:border-[#26364D]">
+            <BrandLogo size="sm" />
+          </div>
+
+          <nav className="flex-1 space-y-1 p-3">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    if (item.id !== 'transactions') {
+                      setInsightFilterIds(null);
+                      setTxCategoryFilter(null);
+                    }
+                    setActiveTab(item.id);
+                  }}
+                  className={`relative flex w-full items-center justify-between rounded-[10px] px-3 py-2 text-left text-sm font-medium transition-colors duration-150 whitespace-nowrap ${
+                    isActive
+                      ? 'text-[#0B1F4D] dark:text-[#8AB4FF]'
+                      : 'text-[#64748B] hover:bg-[#F5F7FC] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:bg-[#16243A] dark:hover:text-[#F3F6FC]'
+                  }`}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="activeNavIndicator"
+                      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                      className="absolute inset-0 rounded-[10px] border border-[#2563EB]/20 bg-[#EEF2F9] dark:border-[#5B91FF]/25 dark:bg-[#16243A]"
+                    />
+                  )}
+                  <span className="relative z-10 inline-flex items-center gap-2.5">
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${
+                        isActive ? 'text-[#2563EB] dark:text-[#5B91FF]' : ''
+                      }`}
+                    />
+                    <span>{item.label}</span>
+                  </span>
+                  {item.id === 'settings' && unreadCount > 0 && (
+                    <span className="font-mono-num relative z-10 text-xs font-semibold text-[#D97706] dark:text-[#FBBF24]">
+                      {unreadCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="border-t border-[#E2E8F0] p-4 dark:border-[#26364D]">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveTab('profile')}
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-[10px] p-1 text-left transition-colors hover:bg-[#F5F7FC] dark:hover:bg-[#16243A]"
+                title="Open Profile"
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#E2E8F0] bg-[#EEF2F9] dark:border-[#26364D] dark:bg-[#16243A]">
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.name}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-medium text-[#172033] dark:text-[#F3F6FC]">
+                    {user.name}
+                  </div>
+                  <div className="truncate text-xs text-[#64748B] dark:text-[#A4B1C4]">
+                    {user.preferences.currency} · {user.preferences.country}
+                  </div>
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="Sign out"
+                className="rounded-[10px] p-2 text-[#64748B] transition-colors hover:bg-[#F5F7FC] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:bg-[#16243A] dark:hover:text-[#F3F6FC]"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        {/* Mobile Drawer */}
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <div className="fixed inset-0 z-50 flex lg:hidden">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 bg-[#08111F]/55 backdrop-blur-xs"
+                onClick={() => setMobileMenuOpen(false)}
+              />
+              <motion.div
+                initial={{ x: '-100%' }}
+                animate={{ x: 0 }}
+                exit={{ x: '-100%' }}
+                transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+                className="relative z-10 flex w-72 max-w-[85vw] flex-col border-r border-[#E2E8F0] bg-white p-4 shadow-xl dark:border-[#26364D] dark:bg-[#101C2E]"
+              >
+                <div className="mb-4 flex items-center justify-between border-b border-[#E2E8F0] pb-3 dark:border-[#26364D]">
+                  <BrandLogo size="sm" />
+                  <button
+                    type="button"
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-label="Close navigation"
+                    className="flex h-9 w-9 items-center justify-center rounded-[10px] text-[#64748B] hover:bg-[#F5F7FC] dark:text-[#A4B1C4] dark:hover:bg-[#16243A]"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+                <nav className="no-scrollbar flex-1 space-y-4 overflow-y-auto pr-1">
+                  {NAV_SECTIONS.map((section) => {
+                    const sectionItems = NAV_ITEMS.filter((item) => item.section === section);
+                    return (
+                      <div key={section}>
+                        <div className="mb-1.5 px-3 text-[11px] font-semibold tracking-wider uppercase text-[#64748B] dark:text-[#A4B1C4]">
+                          {section}
+                        </div>
+                        <div className="space-y-0.5">
+                          {sectionItems.map((item) => {
+                            const Icon = item.icon;
+                            const isCurrent = activeTab === item.id;
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => {
+                                  if (item.id !== 'transactions') {
+                                    setInsightFilterIds(null);
+                                    setTxCategoryFilter(null);
+                                  }
+                                  setActiveTab(item.id);
+                                  setMobileMenuOpen(false);
+                                }}
+                                className={`flex min-h-[44px] w-full items-center justify-between rounded-[10px] px-3 py-2 text-sm font-medium transition-colors ${
+                                  isCurrent
+                                    ? 'border border-[#2563EB]/20 bg-[#EEF2F9] text-[#0B1F4D] dark:border-[#5B91FF]/25 dark:bg-[#16243A] dark:text-[#8AB4FF]'
+                                    : 'text-[#64748B] hover:bg-[#F5F7FC] dark:text-[#A4B1C4] dark:hover:bg-[#16243A]/60'
+                                }`}
+                              >
+                                <span className="inline-flex items-center gap-2.5">
+                                  <Icon
+                                    className={`h-4 w-4 shrink-0 ${
+                                      isCurrent ? 'text-[#2563EB] dark:text-[#5B91FF]' : ''
+                                    }`}
+                                  />
+                                  <span>{item.label}</span>
+                                </span>
+                                {item.id === 'settings' && unreadCount > 0 && (
+                                  <span className="font-mono-num text-xs font-semibold text-[#D97706] dark:text-[#FBBF24]">
+                                    {unreadCount}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </nav>
+                <div className="mt-3 space-y-2 border-t border-[#E2E8F0] pt-3 dark:border-[#26364D]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('profile');
+                      setMobileMenuOpen(false);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-[10px] px-2 py-1.5 text-left hover:bg-[#F5F7FC] dark:hover:bg-[#16243A]"
+                  >
+                    <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-[#E2E8F0] bg-[#EEF2F9] dark:border-[#26364D] dark:bg-[#16243A]">
+                      <img
+                        src={user.avatarUrl}
+                        alt={user.name}
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-xs font-semibold text-[#172033] dark:text-[#F3F6FC]">
+                        {user.name}
+                      </div>
+                      <div className="truncate text-[11px] text-[#64748B] dark:text-[#A4B1C4]">
+                        View Profile
+                      </div>
+                    </div>
+                  </button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCycleTheme}
+                      className="fw-btn-secondary flex min-h-[40px] items-center justify-center gap-1.5 px-3 py-2 text-xs"
+                    >
+                      <ThemeIcon className="h-3.5 w-3.5 text-[#2563EB] dark:text-[#5B91FF]" />
+                      {themeLabel}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="fw-btn-secondary flex min-h-[40px] items-center justify-center gap-1.5 px-3 py-2 text-xs"
+                    >
+                      <LogOut className="h-3.5 w-3.5" /> Sign Out
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
+
+        {/* Main Viewport */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* Top Bar */}
+          <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white/95 px-3 backdrop-blur-xs sm:h-16 sm:gap-4 sm:px-8 dark:border-[#26364D] dark:bg-[#101C2E]/95">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] text-[#64748B] hover:bg-[#F5F7FC] lg:hidden dark:text-[#A4B1C4] dark:hover:bg-[#16243A]"
+                aria-label="Open navigation"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+              <div className="truncate text-base font-medium text-[#64748B] sm:text-sm dark:text-[#A4B1C4]">
+                <span className="hidden sm:inline">
+                  Workspace <span className="mx-1.5">/</span>{' '}
+                </span>
+                <span className="font-semibold text-[#172033] dark:text-[#F3F6FC]">
+                  {activeNavLabel}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+              <div ref={alertsMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setAlertsMenuOpen((prev) => !prev)}
+                  aria-label={`Notifications (${totalAlertBadgeCount} active)`}
+                  aria-expanded={alertsMenuOpen}
+                  title="Budget & Financial Alerts"
+                  className="fw-btn-secondary relative inline-flex h-10 min-w-[40px] items-center justify-center px-2.5 text-xs sm:min-h-[38px] sm:px-3"
+                >
+                  <Bell className="h-4 w-4 text-[#0B1F4D] sm:h-3.5 sm:w-3.5 dark:text-[#8AB4FF]" />
+                  {totalAlertBadgeCount > 0 && (
+                    <span className="font-mono-num ml-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#D97706] px-1 text-[10px] font-semibold text-white dark:bg-[#FBBF24] dark:text-[#08111F]">
+                      {totalAlertBadgeCount}
+                    </span>
+                  )}
+                </button>
+
+                <AnimatePresence>
+                  {alertsMenuOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                      transition={{ duration: 0.15 }}
+                      className="fixed inset-x-3 top-16 z-50 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-96 dark:border-[#26364D] dark:bg-[#101C2E]"
+                    >
+                      <div className="mb-3 flex items-center justify-between border-b border-[#E2E8F0] pb-2.5 dark:border-[#26364D]">
+                        <span className="text-xs font-semibold text-[#172033] dark:text-[#F3F6FC]">
+                          Budget & Financial Alerts
+                        </span>
+                        <div className="flex items-center gap-3">
+                          {unreadCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={handleMarkAllAlertsRead}
+                              className="text-[11px] font-medium text-[#2563EB] hover:underline dark:text-[#5B91FF]"
+                            >
+                              Mark all read
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAlertsMenuOpen(false);
+                              setActiveTab('budgets');
+                            }}
+                            className="text-[11px] font-medium text-[#64748B] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:text-[#F3F6FC]"
+                          >
+                            Budgets
+                          </button>
+                        </div>
+                      </div>
+
+                      {notifications.length === 0 &&
+                      budgetCategoryAlerts.length === 0 &&
+                      creditCardAlerts.length === 0 ? (
+                        <p className="py-4 text-center text-xs text-[#64748B] dark:text-[#A4B1C4]">
+                          All budgets, bills, and card EMI dates are clear right now.
+                        </p>
+                      ) : (
+                        <div className="max-h-72 space-y-2.5 overflow-y-auto pr-1">
+                          {creditCardAlerts.map((c) => (
+                            <button
+                              key={c.key}
+                              type="button"
+                              onClick={() => {
+                                setAlertsMenuOpen(false);
+                                setActiveTab('credit-cards');
+                              }}
+                              className={`w-full rounded-[10px] border p-2.5 text-left text-xs transition-colors ${
+                                c.severity === 'ALERT'
+                                  ? 'border-[#DC2626]/25 bg-[#DC2626]/6 hover:bg-[#DC2626]/10 dark:border-[#F87171]/30 dark:bg-[#F87171]/10'
+                                  : 'border-[#D97706]/25 bg-[#D97706]/6 hover:bg-[#D97706]/10 dark:border-[#FBBF24]/30 dark:bg-[#FBBF24]/10'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-semibold text-[#172033] dark:text-[#F3F6FC]">
+                                  {c.title}
+                                </span>
+                                <span
+                                  className={`font-mono-num text-[11px] font-semibold ${
+                                    c.severity === 'ALERT'
+                                      ? 'text-[#DC2626] dark:text-[#F87171]'
+                                      : 'text-[#D97706] dark:text-[#FBBF24]'
+                                  }`}
+                                >
+                                  {c.daysUntil === 0
+                                    ? 'Today'
+                                    : c.daysUntil === 1
+                                      ? 'Tomorrow'
+                                      : `In ${c.daysUntil}d`}
+                                </span>
+                              </div>
+                              <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-[#A4B1C4]">
+                                {c.message}
+                              </p>
+                            </button>
+                          ))}
+
+                          {budgetCategoryAlerts.map((b) => (
+                            <div
+                              key={getBudgetAlertKey(b)}
+                              className={`rounded-[10px] border p-2.5 text-xs ${
+                                b.isExceeded
+                                  ? 'border-[#DC2626]/25 bg-[#DC2626]/6 dark:border-[#F87171]/30 dark:bg-[#F87171]/10'
+                                  : 'border-[#D97706]/25 bg-[#D97706]/6 dark:border-[#FBBF24]/30 dark:bg-[#FBBF24]/10'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-semibold text-[#172033] dark:text-[#F3F6FC]">
+                                  {b.categoryName}
+                                </span>
+                                <span
+                                  className={`font-mono-num text-[11px] font-semibold ${
+                                    b.isExceeded
+                                      ? 'text-[#DC2626] dark:text-[#F87171]'
+                                      : 'text-[#D97706] dark:text-[#FBBF24]'
+                                  }`}
+                                >
+                                  {b.isExceeded ? 'Exceeded' : 'Approaching'} · {b.utilizationPct}%
+                                </span>
+                              </div>
+                              <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-[#A4B1C4]">
+                                {b.isExceeded
+                                  ? `Limit exceeded by ${formatInrFromPaise(b.overagePaise, hideBalances)}.`
+                                  : `Approaching your ${b.monthKey} budget limit (${b.utilizationPct}% used).`}
+                              </p>
+                            </div>
+                          ))}
+
+                          {notifications.slice(0, 6).map((n) => (
+                            <div
+                              key={n.id}
+                              className="rounded-[10px] border border-[#E2E8F0] p-2.5 text-xs dark:border-[#26364D]"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span
+                                  className={`font-medium ${
+                                    n.read
+                                      ? 'text-[#64748B] dark:text-[#A4B1C4]'
+                                      : 'text-[#172033] dark:text-[#F3F6FC]'
+                                  }`}
+                                >
+                                  {n.title}
+                                </span>
+                                {!n.read && (
+                                  <span className="text-[10px] font-semibold text-[#D97706] dark:text-[#FBBF24]">
+                                    Unread
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-[#A4B1C4]">
+                                {n.message}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCycleTheme}
+                aria-label={`Appearance: ${themeLabel}. Click to switch.`}
+                title={`Theme: ${themeLabel} (click to switch Light / Dark / System)`}
+                className="fw-btn-secondary hidden min-h-[38px] items-center gap-1.5 px-3 py-2 text-xs whitespace-nowrap sm:inline-flex"
+              >
+                <ThemeIcon className="h-3.5 w-3.5 text-[#2563EB] dark:text-[#5B91FF]" />
+                <span className="hidden md:inline">{themeLabel}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleToggleHideBalances}
+                aria-label={hideBalances ? 'Show Balances' : 'Hide Balances'}
+                className="fw-btn-secondary inline-flex h-10 min-w-[40px] items-center justify-center gap-1.5 px-2.5 text-xs whitespace-nowrap sm:min-h-[38px] sm:px-3"
+              >
+                {hideBalances ? (
+                  <Eye className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+                ) : (
+                  <EyeOff className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+                )}
+                <span className="hidden sm:inline">
+                  {hideBalances ? 'Show Balances' : 'Hide Balances'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingTx(null);
+                  setTxModalInitialType('EXPENSE');
+                  setShowTxModal(true);
+                }}
+                className="fw-btn-primary hidden min-h-[38px] shrink-0 items-center gap-1.5 px-4 py-2 text-xs whitespace-nowrap sm:inline-flex"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Add Transaction</span>
+              </button>
+            </div>
+          </header>
+
+          {/* Content Area */}
+          <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 py-4 pb-24 sm:p-8 lg:pb-8">
+            {loadError && (
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#DC2626]/25 bg-[#DC2626]/8 px-4 py-3 text-sm text-[#DC2626] dark:border-[#F87171]/30 dark:bg-[#F87171]/10 dark:text-[#F87171]">
+                <span>{loadError}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    api.refreshCloudCache();
+                    void loadWorkspaceData();
+                  }}
+                  disabled={loading}
+                  className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#DC2626]/30 bg-white/80 px-3 py-1.5 text-xs font-medium text-[#DC2626] transition-colors hover:bg-white disabled:opacity-50 dark:border-[#F87171]/35 dark:bg-[#101C2E] dark:text-[#F87171] dark:hover:bg-[#16243A]"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+                  Retry Sync
+                </button>
+              </div>
+            )}
+
+            {!dashboard && loading ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+                {[1, 2, 3, 4].map((i) => (
+                  <div
+                    key={i}
+                    className="fw-card h-28 animate-pulse"
+                  />
+                ))}
+              </div>
+            ) : dashboard ? (
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeTab}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                >
+                {activeTab === 'dashboard' && (
+                  <DashboardView
+                    user={user}
+                    data={dashboard}
+                    categories={categories}
+                    transactions={transactions}
+                    range={dashRange}
+                    customStart={customStart}
+                    customEnd={customEnd}
+                    hideBalances={hideBalances}
+                    dateFormat={user.preferences.dateFormat}
+                    onRangeChange={setDashRange}
+                    onCustomDatesChange={(s, e) => {
+                      setCustomStart(s);
+                      setCustomEnd(e);
+                    }}
+                    onNavigate={(tab) => setActiveTab(tab as NavTab)}
+                    onOpenAddTransaction={(initialType = 'EXPENSE') => {
+                      setEditingTx(null);
+                      setTxModalInitialType(initialType);
+                      setShowTxModal(true);
+                    }}
+                    onInspectInsight={handleInspectInsight}
+                    onInspectTransaction={(tx) => {
+                      setEditingTx(tx);
+                      setShowTxModal(true);
+                    }}
+                    onOpenCategoryTransactions={(categoryId) => {
+                      setInsightFilterIds(null);
+                      setTxCategoryFilter(categoryId);
+                      setActiveTab('transactions');
+                    }}
+                    onUserUpdated={setUser}
+                    onRefresh={loadWorkspaceData}
+                  />
+                )}
+
+                {activeTab === 'accounts' && (
+                  <AccountsView
+                    accounts={dashboard.accounts}
+                    transactions={transactions}
+                    hideBalances={hideBalances}
+                    dateFormat={user.preferences.dateFormat}
+                    onRefresh={loadWorkspaceData}
+                  />
+                )}
+
+                {activeTab === 'credit-cards' && (
+                  <CreditCardsView
+                    accounts={dashboard.accounts}
+                    transactions={transactions}
+                    categories={categories}
+                    hideBalances={hideBalances}
+                    dateFormat={user.preferences.dateFormat}
+                    onGoToAccounts={() => setActiveTab('accounts')}
+                    onRefresh={loadWorkspaceData}
+                  />
+                )}
+
+                {activeTab === 'transactions' && (
+                  <TransactionsView
+                    transactions={transactions}
+                    accounts={dashboard.accounts}
+                    categories={categories}
+                    hideBalances={hideBalances}
+                    dateFormat={user.preferences.dateFormat}
+                    initialFilterIds={insightFilterIds}
+                    initialCategoryId={txCategoryFilter}
+                    onClearFilterIds={() => setInsightFilterIds(null)}
+                    onClearCategoryFilter={() => setTxCategoryFilter(null)}
+                    onAddNew={(initialType = 'EXPENSE') => {
+                      setEditingTx(null);
+                      setTxModalInitialType(initialType);
+                      setShowTxModal(true);
+                    }}
+                    onEdit={(tx) => {
+                      setEditingTx(tx);
+                      setShowTxModal(true);
+                    }}
+                    onRefresh={loadWorkspaceData}
+                  />
+                )}
+
+                {activeTab === 'imports' && (
+                  <SmsImportView
+                    accounts={dashboard.accounts}
+                    categories={categories}
+                    batches={importBatches}
+                    smsConsent={user.preferences.smsDetectionConsent}
+                    onRefresh={loadWorkspaceData}
+                  />
+                )}
+
+                {activeTab === 'budgets' && (
+                  <BudgetsGoalsView
+                    dashboard={dashboard}
+                    budgets={budgets}
+                    recommendations={recommendations}
+                    goals={goals}
+                    categories={categories}
+                    accounts={dashboard.accounts}
+                    transactions={transactions}
+                    hideBalances={hideBalances}
+                    dateFormat={user.preferences.dateFormat}
+                    onRefresh={loadWorkspaceData}
+                  />
+                )}
+
+                {activeTab === 'analytics' && analytics && (
+                  <AnalyticsHealthView
+                    analytics={analytics}
+                    healthScore={dashboard.healthScore}
+                    range={analyticsRange}
+                    hideBalances={hideBalances}
+                    dateFormat={user.preferences.dateFormat}
+                    onRangeChange={setAnalyticsRange}
+                  />
+                )}
+
+                {activeTab === 'intelligence' && (
+                  <IntelligenceSimulatorView
+                    insights={dashboard.insights}
+                    forecast={dashboard.forecast}
+                    recurringPayments={recurringPayments}
+                    monthlySeries={dashboard.monthlySeries}
+                    monthlyIncomeTargetPaise={user.preferences.monthlyIncomeTargetPaise}
+                    savedScenarios={scenarios}
+                    hideBalances={hideBalances}
+                    dateFormat={user.preferences.dateFormat}
+                    onInspectInsight={handleInspectInsight}
+                    onRefreshScenarios={loadWorkspaceData}
+                  />
+                )}
+
+                {activeTab === 'profile' && (
+                  <ProfileView
+                    user={user}
+                    dashboard={dashboard}
+                    accounts={dashboard.accounts}
+                    transactions={transactions}
+                    goals={goals}
+                    recurringPayments={recurringPayments}
+                    hideBalances={hideBalances}
+                    onUserUpdated={setUser}
+                    onNavigate={(tab) => setActiveTab(tab)}
+                    onLoggedOut={handleLogout}
+                    onRefresh={loadWorkspaceData}
+                  />
+                )}
+
+                {(activeTab === 'recurring' ||
+                  activeTab === 'reports' ||
+                  activeTab === 'settings') && (
+                  <RecurringReportsSettingsView
+                    activeSection={activeTab}
+                    user={user}
+                    dashboard={dashboard}
+                    recurringPayments={recurringPayments}
+                    notifications={notifications}
+                    accounts={dashboard.accounts}
+                    categories={categories}
+                    transactions={transactions}
+                    hideBalances={hideBalances}
+                    onUserUpdated={setUser}
+                    onLoggedOut={handleLogout}
+                    onRefresh={loadWorkspaceData}
+                  />
+                )}
+                </motion.div>
+              </AnimatePresence>
+            ) : null}
+          </main>
+        </div>
+      </div>
+
+      {/* Classic Mobile Bottom Navigation Dock */}
+      <nav
+        aria-label="Quick navigation"
+        className="no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 items-end border-t border-[#E2E8F0] bg-white/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(11,31,77,0.06)] backdrop-blur-md lg:hidden dark:border-[#26364D] dark:bg-[#101C2E]/95 dark:shadow-[0_-4px_20px_rgba(0,0,0,0.35)]"
+      >
+        {(
+          [
+            { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
+            { id: 'transactions', label: 'Activity', icon: ListOrdered },
+            null,
+            { id: 'analytics', label: 'Insights', icon: Activity },
+            { id: 'more', label: 'More', icon: Menu },
+          ] as const
+        ).map((item, idx) => {
+          if (!item) {
+            return (
+              <button
+                key={`add-${idx}`}
+                type="button"
+                aria-label="Add Transaction"
+                onClick={() => {
+                  setEditingTx(null);
+                  setTxModalInitialType('EXPENSE');
+                  setShowTxModal(true);
+                }}
+                className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-[#0B1F4D] dark:text-[#8AB4FF]"
+              >
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#0B1F4D] text-white shadow-md transition-transform active:scale-95 dark:bg-[#8AB4FF] dark:text-[#08111F]">
+                  <Plus className="h-5 w-5" />
+                </span>
+              </button>
+            );
+          }
+          const Icon = item.icon;
+          const isCurrent = item.id === 'more' ? !['dashboard','transactions','analytics'].includes(activeTab) : activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                if (item.id === 'more') return setMobileMenuOpen(true);
+                if (item.id !== 'transactions') {
+                  setInsightFilterIds(null);
+                  setTxCategoryFilter(null);
+                }
+                setActiveTab(item.id);
+              }}
+              className={`relative flex min-h-[48px] flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors ${
+                isCurrent
+                  ? 'text-[#0B1F4D] dark:text-[#8AB4FF]'
+                  : 'text-[#64748B] dark:text-[#A4B1C4]'
+              }`}
+            >
+              {isCurrent && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 h-0.5 w-6 rounded-full bg-[#2563EB] dark:bg-[#5B91FF]"
+                />
+              )}
+              <Icon className="h-[18px] w-[18px]" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      <BudgetAlertToasts
+        alerts={activeToastAlerts}
+        cardAlerts={activeCardToastAlerts}
+        hideBalances={hideBalances}
+        onDismiss={handleDismissBudgetAlert}
+        onDismissCardAlert={handleDismissCardAlert}
+        onDismissAll={handleDismissAllBudgetAlerts}
+        onViewBudgets={() => setActiveTab('budgets')}
+        onViewCards={() => setActiveTab('credit-cards')}
+      />
+
+      {showTxModal && dashboard && (
+        <TransactionModal
+          accounts={dashboard.accounts}
+          categories={categories}
+          editingTx={editingTx}
+          initialType={txModalInitialType}
+          onClose={() => {
+            setShowTxModal(false);
+            setEditingTx(null);
+            setTxModalInitialType('EXPENSE');
+          }}
+          onSaved={loadWorkspaceData}
+          onGoToAccounts={() => setActiveTab('accounts')}
+        />
+      )}
+    </div>
+  );
+}

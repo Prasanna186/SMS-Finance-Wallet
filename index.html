@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SMS Finance Wallet — Smarter Money. Better Decisions.</title>
+    <meta
+      name="description"
+      content="Intelligent personal finance management platform with double-entry ledger, SMS & statement import, forecasting, future simulator, and explainable AI financial insights."
+    />
+    <link rel="icon" type="image/png" href="/assets/aistudio/SMS_Finance_Wallet_Logo_1f22a09b.png" />
+    <link rel="apple-touch-icon" href="/assets/aistudio/SMS_Finance_Wallet_Logo_1f22a09b.png" />
+    <meta property="og:title" content="SMS Finance Wallet — Smarter Money. Better Decisions." />
+    <meta
+      property="og:description"
+      content="Intelligent personal finance management platform with double-entry ledger, SMS & statement import, forecasting, future simulator, and explainable AI financial insights."
+    />
+    <meta property="og:image" content="/assets/aistudio/SMS_Finance_Wallet_Logo_1f22a09b.png" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#F5F7FC" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#08111F" media="(prefers-color-scheme: dark)" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var mode = localStorage.getItem('fw-theme') || 'system';
+          var isDark =
+            mode === 'dark' ||
+            (mode === 'system' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F5F7FC] text-[#172033] antialiased dark:bg-[#08111F] dark:text-[#F3F6FC]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

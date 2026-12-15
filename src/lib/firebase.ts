@@ -1,0 +1,477 @@
+import { initializeApp } from 'firebase/app';
+import {
+  GoogleAuthProvider,
+  getAuth,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type User as FirebaseUser,
+} from 'firebase/auth';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocFromServer,
+  getDocs,
+  getFirestore,
+  initializeFirestore,
+  limit,
+  orderBy,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  type Firestore,
+  type Timestamp,
+} from 'firebase/firestore';
+import firebaseConfig from '../../firebase-applet-config.json';
+import type { UserProfile } from '../../shared/types.ts';
+
+const app = initializeApp(firebaseConfig);
+
+function createFirestoreInstance(): Firestore {
+  try {
+    return initializeFirestore(
+      app,
+      {
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+}
+
+export const db = createFirestoreInstance();
+export const auth = getAuth(app);
+
+const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): never {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo:
+        auth.currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
+    },
+    operationType,
+    path,
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+async function testConnection(): Promise<void> {
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error('Please check your Firebase configuration.');
+    }
+  }
+}
+void testConnection();
+
+export interface FirestoreLoginHistoryItem {
+  id: string;
+  uid: string;
+  email: string;
+  provider: 'google' | 'password';
+  userAgent: string;
+  loggedInAt: string;
+}
+
+const recordedLoginSessionUids = new Set<string>();
+const pendingLoginSyncs = new Map<string, Promise<void>>();
+
+function sanitizeUid(uid: string): string {
+  return uid.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+}
+
+function sanitizeName(name: string | null | undefined, email: string): string {
+  const fallback = email.split('@')[0] || 'User';
+  const cleaned = (name || fallback).trim();
+  return (cleaned || 'User').slice(0, 120);
+}
+
+export async function signInWithGooglePopup(): Promise<FirebaseUser> {
+  const credential = await signInWithPopup(auth, googleProvider);
+  return credential.user;
+}
+
+export async function signOutFirebase(): Promise<void> {
+  recordedLoginSessionUids.clear();
+  pendingLoginSyncs.clear();
+  await signOut(auth);
+}
+
+export function subscribeFirebaseAuth(
+  callback: (user: FirebaseUser | null) => void
+): () => void {
+  return onAuthStateChanged(auth, callback);
+}
+
+function extractFullPreferences(
+  data: Record<string, unknown> | undefined
+): UserProfile['preferences'] {
+  return {
+    country:
+      typeof data?.country === 'string' && data.country.trim() ? data.country : 'India',
+    currency:
+      typeof data?.currency === 'string' && data.currency.trim() ? data.currency : 'INR',
+    timezone:
+      typeof data?.timezone === 'string' && data.timezone.trim()
+        ? data.timezone
+        : 'Asia/Kolkata',
+    dateFormat: data?.dateFormat === 'YYYY-MM-DD' ? 'YYYY-MM-DD' : 'DD/MM/YYYY',
+    theme:
+      data?.theme === 'dark' || data?.theme === 'light' || data?.theme === 'system'
+        ? data.theme
+        : 'system',
+    monthlyIncomeTargetPaise:
+      typeof data?.monthlyIncomeTargetPaise === 'number' &&
+      Number.isFinite(data.monthlyIncomeTargetPaise) &&
+      data.monthlyIncomeTargetPaise >= 0
+        ? Math.round(data.monthlyIncomeTargetPaise)
+        : 0,
+    privacyHideBalances: Boolean(data?.privacyHideBalances ?? false),
+    smsDetectionConsent: Boolean(data?.smsDetectionConsent ?? true),
+    smsAutoSaveHighConfidence: Boolean(data?.smsAutoSaveHighConfidence ?? false),
+    notifyBudgetAlerts: Boolean(data?.notifyBudgetAlerts ?? true),
+    notifyUpcomingBills: Boolean(data?.notifyUpcomingBills ?? true),
+    notifyLowBalance: Boolean(data?.notifyLowBalance ?? true),
+  };
+}
+
+export async function syncUserLoginToFirestore(
+  fbUser: FirebaseUser,
+  preferences?: Partial<UserProfile['preferences']>,
+  recordLoginEvent = true
+): Promise<void> {
+  if (!fbUser.uid || !fbUser.email || !fbUser.emailVerified) return;
+
+  const uid = sanitizeUid(fbUser.uid);
+  const existingPromise = pendingLoginSyncs.get(uid);
+  if (existingPromise) {
+    return existingPromise;
+  }
+
+  const run = (async () => {
+    const email = fbUser.email!.trim().slice(0, 254);
+    const name = sanitizeName(fbUser.displayName, email);
+    const photoUrl = (fbUser.photoURL ?? '').slice(0, 1024);
+    const userPath = `users/${uid}`;
+    const userRef = doc(db, 'users', uid);
+
+    let existingData: Record<string, unknown> | undefined;
+    let existsInFirestore = false;
+    try {
+      const snap = await getDoc(userRef);
+      existsInFirestore = snap.exists();
+      existingData = snap.data() as Record<string, unknown> | undefined;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.GET, userPath);
+    }
+
+    if (!existsInFirestore) {
+      try {
+        await setDoc(userRef, {
+          uid,
+          email,
+          name,
+          photoUrl,
+          authProvider: 'google',
+          country: (preferences?.country ?? 'India').slice(0, 64),
+          currency: (preferences?.currency ?? 'INR').slice(0, 16),
+          timezone: (preferences?.timezone ?? 'Asia/Kolkata').slice(0, 64),
+          dateFormat: preferences?.dateFormat === 'YYYY-MM-DD' ? 'YYYY-MM-DD' : 'DD/MM/YYYY',
+          theme:
+            preferences?.theme === 'dark' ||
+            preferences?.theme === 'light' ||
+            preferences?.theme === 'system'
+              ? preferences.theme
+              : 'system',
+          monthlyIncomeTargetPaise: Math.max(
+            0,
+            Math.round(preferences?.monthlyIncomeTargetPaise ?? 0)
+          ),
+          privacyHideBalances: Boolean(preferences?.privacyHideBalances ?? false),
+          smsDetectionConsent: Boolean(preferences?.smsDetectionConsent ?? true),
+          smsAutoSaveHighConfidence: Boolean(preferences?.smsAutoSaveHighConfidence ?? false),
+          notifyBudgetAlerts: Boolean(preferences?.notifyBudgetAlerts ?? true),
+          notifyUpcomingBills: Boolean(preferences?.notifyUpcomingBills ?? true),
+          notifyLowBalance: Boolean(preferences?.notifyLowBalance ?? true),
+          categoriesSeeded: false,
+          createdAt: serverTimestamp(),
+          lastLoginAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, userPath);
+      }
+    } else if (recordLoginEvent && !recordedLoginSessionUids.has(uid)) {
+      const patch: Record<string, unknown> = {
+        name: typeof existingData?.name === 'string' && existingData.name.trim() ? existingData.name : name,
+        email,
+        photoUrl,
+        lastLoginAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      if (typeof existingData?.country !== 'string') patch.country = 'India';
+      if (typeof existingData?.currency !== 'string') patch.currency = 'INR';
+      if (typeof existingData?.timezone !== 'string') patch.timezone = 'Asia/Kolkata';
+      if (typeof existingData?.dateFormat !== 'string') patch.dateFormat = 'DD/MM/YYYY';
+      if (typeof existingData?.monthlyIncomeTargetPaise !== 'number') {
+        patch.monthlyIncomeTargetPaise = 0;
+      }
+      if (typeof existingData?.smsAutoSaveHighConfidence !== 'boolean') {
+        patch.smsAutoSaveHighConfidence = false;
+      }
+      if (typeof existingData?.notifyBudgetAlerts !== 'boolean') {
+        patch.notifyBudgetAlerts = true;
+      }
+      if (typeof existingData?.notifyUpcomingBills !== 'boolean') {
+        patch.notifyUpcomingBills = true;
+      }
+      if (typeof existingData?.notifyLowBalance !== 'boolean') {
+        patch.notifyLowBalance = true;
+      }
+      if (typeof existingData?.categoriesSeeded !== 'boolean') {
+        patch.categoriesSeeded = false;
+      }
+
+      try {
+        await updateDoc(userRef, patch);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, userPath);
+      }
+    }
+
+    if (recordLoginEvent && !recordedLoginSessionUids.has(uid)) {
+      recordedLoginSessionUids.add(uid);
+      const eventId = `evt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const eventPath = `users/${uid}/loginHistory/${eventId}`;
+      const userAgent =
+        typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 300) : 'Web Browser';
+      try {
+        await setDoc(doc(db, 'users', uid, 'loginHistory', eventId), {
+          uid,
+          email,
+          provider: 'google',
+          userAgent,
+          loggedInAt: serverTimestamp(),
+        });
+      } catch (error) {
+        recordedLoginSessionUids.delete(uid);
+        handleFirestoreError(error, OperationType.CREATE, eventPath);
+      }
+    }
+  })();
+
+  pendingLoginSyncs.set(uid, run);
+  try {
+    await run;
+  } finally {
+    pendingLoginSyncs.delete(uid);
+  }
+}
+
+export async function getUserProfileFromFirestore(): Promise<UserProfile | null> {
+  const fbUser = auth.currentUser;
+  if (!fbUser || !fbUser.emailVerified || !fbUser.email) return null;
+
+  const uid = sanitizeUid(fbUser.uid);
+  const userPath = `users/${uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'users', uid));
+    if (!snap.exists()) return null;
+    const data = snap.data() as Record<string, unknown>;
+    const createdAtTs = data.createdAt as Timestamp | undefined;
+    const email = typeof data.email === 'string' ? data.email : fbUser.email.trim();
+    return {
+      id: uid,
+      name: sanitizeName(typeof data.name === 'string' ? data.name : fbUser.displayName, email),
+      email,
+      isDemo: false,
+      authProvider: 'google',
+      avatarUrl:
+        (typeof data.photoUrl === 'string' && data.photoUrl) ||
+        fbUser.photoURL ||
+        '/src/assets/images/avatar_indian_professional_1796641853566.jpg',
+      createdAt: createdAtTs?.toDate ? createdAtTs.toDate().toISOString() : new Date().toISOString(),
+      preferences: extractFullPreferences(data),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, userPath);
+  }
+}
+
+export async function syncUserPreferencesToFirestore(user: UserProfile): Promise<void> {
+  const fbUser = auth.currentUser;
+  if (!fbUser || !fbUser.emailVerified) return;
+
+  const uid = sanitizeUid(fbUser.uid);
+  const userPath = `users/${uid}`;
+  const userRef = doc(db, 'users', uid);
+
+  try {
+    await updateDoc(userRef, {
+      name: sanitizeName(user.name, user.email),
+      country: (user.preferences.country || 'India').slice(0, 64),
+      currency: (user.preferences.currency || 'INR').slice(0, 16),
+      timezone: (user.preferences.timezone || 'Asia/Kolkata').slice(0, 64),
+      dateFormat: user.preferences.dateFormat === 'YYYY-MM-DD' ? 'YYYY-MM-DD' : 'DD/MM/YYYY',
+      theme:
+        user.preferences.theme === 'dark' ||
+        user.preferences.theme === 'light' ||
+        user.preferences.theme === 'system'
+          ? user.preferences.theme
+          : 'system',
+      monthlyIncomeTargetPaise: Math.max(
+        0,
+        Math.round(user.preferences.monthlyIncomeTargetPaise || 0)
+      ),
+      privacyHideBalances: Boolean(user.preferences.privacyHideBalances),
+      smsDetectionConsent: Boolean(user.preferences.smsDetectionConsent),
+      smsAutoSaveHighConfidence: Boolean(user.preferences.smsAutoSaveHighConfidence),
+      notifyBudgetAlerts: Boolean(user.preferences.notifyBudgetAlerts),
+      notifyUpcomingBills: Boolean(user.preferences.notifyUpcomingBills),
+      notifyLowBalance: Boolean(user.preferences.notifyLowBalance),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, userPath);
+  }
+}
+
+export async function fetchRecentLoginHistoryFromFirestore(): Promise<FirestoreLoginHistoryItem[]> {
+  const fbUser = auth.currentUser;
+  if (!fbUser || !fbUser.emailVerified) return [];
+
+  const uid = sanitizeUid(fbUser.uid);
+  const historyPath = `users/${uid}/loginHistory`;
+
+  try {
+    const q = query(
+      collection(db, 'users', uid, 'loginHistory'),
+      where('uid', '==', uid),
+      orderBy('loggedInAt', 'desc'),
+      limit(5)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => {
+      const data = d.data() as {
+        uid: string;
+        email: string;
+        provider: 'google' | 'password';
+        userAgent: string;
+        loggedInAt?: Timestamp;
+      };
+      return {
+        id: d.id,
+        uid: data.uid,
+        email: data.email,
+        provider: data.provider,
+        userAgent: data.userAgent,
+        loggedInAt: data.loggedInAt?.toDate ? data.loggedInAt.toDate().toISOString() : '',
+      };
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, historyPath);
+  }
+}
+
+const USER_SUBCOLLECTIONS = [
+  { name: 'loginHistory', ownerField: 'uid' },
+  { name: 'accounts', ownerField: 'userId' },
+  { name: 'categories', ownerField: 'userId' },
+  { name: 'transactions', ownerField: 'userId' },
+  { name: 'ledgerEntries', ownerField: 'userId' },
+  { name: 'budgets', ownerField: 'userId' },
+  { name: 'goals', ownerField: 'userId' },
+  { name: 'recurringPayments', ownerField: 'userId' },
+  { name: 'scenarios', ownerField: 'userId' },
+  { name: 'importBatches', ownerField: 'userId' },
+  { name: 'notifications', ownerField: 'userId' },
+] as const;
+
+export async function deleteUserFromFirestore(): Promise<void> {
+  const fbUser = auth.currentUser;
+  if (!fbUser || !fbUser.emailVerified) return;
+
+  const uid = sanitizeUid(fbUser.uid);
+
+  for (const sub of USER_SUBCOLLECTIONS) {
+    const subPath = `users/${uid}/${sub.name}`;
+    try {
+      while (true) {
+        const q = query(
+          collection(db, 'users', uid, sub.name),
+          where(sub.ownerField, '==', uid),
+          limit(200)
+        );
+        const snap = await getDocs(q);
+        if (snap.empty) break;
+        await Promise.all(
+          snap.docs.map((d) => deleteDoc(doc(db, 'users', uid, sub.name, d.id)))
+        );
+        if (snap.docs.length < 200) break;
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, subPath);
+    }
+  }
+
+  const userPath = `users/${uid}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, userPath);
+  }
+}
