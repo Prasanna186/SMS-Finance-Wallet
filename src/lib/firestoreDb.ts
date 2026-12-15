@@ -2136,37 +2136,21 @@ export const firestoreDb = {
 
     const existing = store.budgets.find((b) => b.userId === uid && b.monthKey === monthKey);
     if (existing) {
-      existing.name = name;
-      existing.totalLimitPaise = totalLimitPaise;
-      existing.carryOverUnused = Boolean(payload.carryOverUnused);
-      existing.categoryLimits = categoryLimits;
-
-      const budgetNotifs = evaluateBudgetLimitNotifications(store, uid, { monthKey });
-      const path = `users/${uid}/budgets/${existing.id}`;
+      const budget = { ...existing, name, totalLimitPaise, carryOverUnused: Boolean(payload.carryOverUnused), categoryLimits };
+      const budgets = store.budgets.map(b => b === existing ? budget : b);
+      const alerts = evaluateBudgetLimitNotifications({ ...store, budgets }, uid, { monthKey });
+      const batch = writeBatch(db);
+      batch.update(doc(db,'users',uid,'budgets',budget.id), {
+        name, totalLimitPaise, carryOverUnused: budget.carryOverUnused, categoryLimits, updatedAt: serverTimestamp(),
+      });
+      for (const alert of alerts) {
+        batch.set(doc(db,'users',uid,'notifications',alert.id),toNotificationDoc(alert,true));
+      }
       markLocalFirestoreWrite();
-      try {
-        await updateDoc(doc(db, 'users', uid, 'budgets', existing.id), {
-          name: existing.name,
-          totalLimitPaise: existing.totalLimitPaise,
-          carryOverUnused: existing.carryOverUnused,
-          categoryLimits: existing.categoryLimits,
-          updatedAt: serverTimestamp(),
-        });
-      } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, path);
-      }
-      if (budgetNotifs.length > 0) {
-        await commitOperationsInChunks(
-          uid,
-          budgetNotifs.map(
-            (bn) => (b: WriteBatch) =>
-              b.set(doc(db, 'users', uid, 'notifications', bn.id), toNotificationDoc(bn, true))
-          ),
-          'notifications'
-        );
-        store.notifications.unshift(...budgetNotifs);
-      }
-      return { budget: existing };
+      await batch.commit();
+      store.budgets = budgets;
+      store.notifications.unshift(...alerts);
+      return { budget };
     }
 
     const budget: BudgetRecord = {

@@ -1,3 +1,5 @@
+import { budgetPercent } from '../../shared/monthlyBudget.ts';
+import { BudgetHistory } from './BudgetHistory';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertOctagon,
@@ -336,7 +338,8 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
         limitInr: limitPaise / 100,
       })
     );
-    const nextOverallInr = Math.round(allocatedPaise) / 100;
+    const rollover = Math.max(0,dashboard.budgetUtilization.totalLimitPaise - (currentBudget?.totalLimitPaise ?? 0));
+    const nextOverallInr = (allocatedPaise - rollover) / 100;
 
     setBusy(true);
     try {
@@ -347,7 +350,7 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
         carryOverUnused: carryOver,
         categoryLimits,
       });
-      setTotalLimitInr(toLiveInrText(allocatedPaise));
+      setTotalLimitInr(toLiveInrText(allocatedPaise - rollover));
       setStatusMsg(
         `Matched overall monthly cap to ${formatInrFromPaise(allocatedPaise)}.`
       );
@@ -721,11 +724,10 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-xl font-semibold text-[#172033] dark:text-[#F3F6FC]">
-            Smart Budgets, Categories & Savings Goals
+            Budgets & goals
           </h1>
           <p className="text-sm text-[#64748B] dark:text-[#A4B1C4]">
-            Set custom monthly spending limits per category, track live progress meters, and
-            manage savings velocity.
+            Manage limits for {currentMonthLabel}.
           </p>
         </div>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:gap-2.5">
@@ -741,7 +743,7 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
             onClick={() => setEditingBudget(!editingBudget)}
             className="fw-btn-secondary min-h-[40px] flex-1 px-3 py-2 text-xs sm:flex-initial sm:px-3.5"
           >
-            {editingBudget ? 'Close Bulk Editor' : 'Edit All Limits'}
+            {editingBudget ? 'Close editor' : currentBudget ? 'Edit limits' : 'Set budget'}
           </button>
           <button
             type="button"
@@ -752,6 +754,8 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
           </button>
         </div>
       </div>
+
+      {!editingBudget && !showAddCat && <BudgetHistory categories={categories} budgets={budgets} transactions={transactions ?? []} today={walletDate()} hidden={hideBalances}/>}
 
       {statusMsg && (
         <div className="flex items-center gap-2 rounded-[10px] border border-[#12805C]/30 bg-[#12805C]/10 px-4 py-3 text-sm text-[#12805C] dark:border-[#35D399]/30 dark:bg-[#35D399]/10 dark:text-[#35D399]">
@@ -825,7 +829,7 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
           <div className="mb-5 grid grid-cols-1 gap-4 border-b border-[var(--fw-border)] pb-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-medium text-[#172033] dark:text-[#F3F6FC]">
-                Overall Monthly Spending Limit (INR)
+                Base monthly limit before rollover (INR)
               </label>
               <div className="relative">
                 <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm font-medium text-[var(--fw-text-muted)]">
@@ -850,7 +854,7 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
                   onChange={(e) => setCarryOver(e.target.checked)}
                   className="h-4 w-4 accent-[#0B1F4D] dark:accent-[#8AB4FF]"
                 />
-                Carry over unused category budget
+                Roll unused overall funds into next month. Category limits stay fixed.
               </label>
             </div>
           </div>
@@ -863,7 +867,7 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
                 Number.isFinite(draftInr) && draftInr > 0 ? Math.round(draftInr * 100) : 0;
               const draftPct =
                 draftLimitPaise > 0
-                  ? Math.round((spentPaise / draftLimitPaise) * 100)
+                  ? budgetPercent(spentPaise,draftLimitPaise)
                   : null;
 
               return (
@@ -906,9 +910,9 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
                     {draftPct !== null && (
                       <span
                         className={`font-mono-num shrink-0 text-[11px] font-semibold ${
-                          draftPct > 100
+                          draftPct >= 90
                             ? 'text-[var(--fw-expense)]'
-                            : draftPct >= 80
+                            : draftPct >= 70
                               ? 'text-[var(--fw-warning)]'
                               : 'text-[var(--fw-income)]'
                         }`}
@@ -978,15 +982,15 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
           {(() => {
             const totalLimit = dashboard.budgetUtilization.totalLimitPaise;
             const totalSpent = dashboard.budgetUtilization.totalSpentPaise;
-            const totalPct = Math.round(dashboard.budgetUtilization.utilizationPct);
+            const totalPct = dashboard.budgetUtilization.utilizationPct;
             const isOverallOver = totalLimit > 0 && totalSpent > totalLimit;
-            const isOverallNear = !isOverallOver && totalLimit > 0 && totalPct >= 80;
+            const isOverallNear = !isOverallOver && totalLimit > 0 && totalPct >= 70;
             const overallStatusText =
               totalLimit === 0
                 ? 'No overall cap set'
                 : isOverallOver
                   ? 'Over budget'
-                  : isOverallNear
+                  : totalPct === 100 ? 'Limit reached' : isOverallNear
                     ? 'Near limit'
                     : 'On track';
 
@@ -995,7 +999,7 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h2 className="font-display text-base font-semibold text-[var(--fw-text)]">
-                      Category Spending Limits & Meters
+                      {currentMonthLabel} category limits
                     </h2>
                     <p className="mt-0.5 text-xs text-[var(--fw-text-muted)]">
                       {currentMonthLabel} overall spent:{' '}
@@ -1015,7 +1019,7 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
                       className={`font-mono-num text-xs font-semibold ${
                         totalLimit === 0
                           ? 'text-[var(--fw-text-muted)]'
-                          : isOverallOver
+                          : totalPct >= 90
                             ? 'text-[var(--fw-expense)]'
                             : isOverallNear
                               ? 'text-[var(--fw-warning)]'
@@ -1046,7 +1050,7 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
                   >
                     <div
                       className={`h-full rounded-full transition-all duration-300 ease-out ${
-                        isOverallOver
+                        totalPct >= 90
                           ? 'bg-[var(--fw-expense)]'
                           : isOverallNear
                             ? 'bg-[var(--fw-warning)]'
@@ -1056,7 +1060,7 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
                     />
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute top-0 bottom-0 left-[80%] w-px bg-[var(--fw-text-muted)]/35"
+                      className="pointer-events-none absolute top-0 bottom-0 left-[90%] w-px bg-[var(--fw-text-muted)]/35"
                     />
                   </div>
                 )}
@@ -1109,7 +1113,7 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
                       })}
                     </div>
                     <span className="text-[11px] text-[var(--fw-text-muted)]">
-                      Warning threshold at 80%
+                      Alerts at 50%, 80%, 90% and 100%
                     </span>
                   </div>
                 )}
@@ -1203,13 +1207,13 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
                     const statusText = effectiveCheck
                       ? effectiveCheck.isExceeded
                         ? 'Over budget'
-                        : effectiveCheck.isApproachingLimit
+                        : effectiveCheck.utilizationPct === 100 ? 'Limit reached' : effectiveCheck.isApproachingLimit
                           ? 'Near limit'
                           : 'On track'
                       : 'No limit set';
 
                     const statusToneClass = effectiveCheck
-                      ? effectiveCheck.isExceeded
+                      ? effectiveCheck.utilizationPct >= 90
                         ? 'text-[var(--fw-expense)]'
                         : effectiveCheck.isApproachingLimit
                           ? 'text-[var(--fw-warning)]'
@@ -1217,7 +1221,7 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
                       : 'text-[var(--fw-text-muted)]';
 
                     const barFillClass = effectiveCheck
-                      ? effectiveCheck.isExceeded
+                      ? effectiveCheck.utilizationPct >= 90
                         ? 'bg-[var(--fw-expense)]'
                         : effectiveCheck.isApproachingLimit
                           ? 'bg-[var(--fw-warning)]'
@@ -1320,7 +1324,7 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
                           {effectiveCheck && (
                             <span
                               aria-hidden="true"
-                              className="pointer-events-none absolute top-0 bottom-0 left-[80%] w-px bg-[var(--fw-text-muted)]/35"
+                              className="pointer-events-none absolute top-0 bottom-0 left-[90%] w-px bg-[var(--fw-text-muted)]/35"
                             />
                           )}
                         </div>

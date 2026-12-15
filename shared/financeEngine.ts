@@ -1,3 +1,4 @@
+import { budgetTimeline, budgetPercent, budgetTier } from './monthlyBudget.ts';
 import type {
   AccountRecord,
   AnalyticsResponse,
@@ -429,15 +430,12 @@ export function buildDashboard(
   const budget = db.budgets.find((b) => b.userId === userId && b.monthKey === currentMonthKey);
   const currentMonthTxs = allTxs.filter((t) => t.date.startsWith(currentMonthKey));
   const currentCatMap = getExpenseCategoryBreakdown(currentMonthTxs, categories);
-  const currentMonthExpense = sumExpense(currentMonthTxs);
+  const monthly = budgetTimeline(db.budgets.filter(b=>b.userId===userId),allTxs,currentMonthKey+'-01')[0];
 
   const budgetUtilization = {
-    totalLimitPaise: budget?.totalLimitPaise ?? 0,
-    totalSpentPaise: currentMonthExpense,
-    utilizationPct:
-      budget && budget.totalLimitPaise > 0
-        ? Math.round((currentMonthExpense / budget.totalLimitPaise) * 1000) / 10
-        : 0,
+    totalLimitPaise: monthly.limit,
+    totalSpentPaise: monthly.spent,
+    utilizationPct: monthly.pct,
     categoryBreakdown: (budget?.categoryLimits ?? []).map((cl) => {
       const cat = categories.find((c) => c.id === cl.categoryId);
       const spent = currentCatMap.get(cl.categoryId) ?? 0;
@@ -486,7 +484,7 @@ export function buildDashboard(
   };
 }
 
-export const DEFAULT_BUDGET_WARNING_THRESHOLD_PCT = 80;
+export const DEFAULT_BUDGET_WARNING_THRESHOLD_PCT = 70;
 
 /**
  * Checks whether a budget category has exceeded its limit or is approaching it
@@ -507,7 +505,7 @@ export function checkBudgetCategoryExceeded(params: {
   const remainingPaise = limitPaise - spentPaise;
   const overagePaise = Math.max(0, spentPaise - limitPaise);
   const utilizationPct =
-    limitPaise > 0 ? Math.round((spentPaise / limitPaise) * 100) : 0;
+    budgetPercent(spentPaise,limitPaise);
 
   const isExceeded = limitPaise > 0 && spentPaise > limitPaise;
   const isApproachingLimit =
@@ -596,41 +594,25 @@ export function evaluateBudgetLimitNotifications(
     return [];
   }
 
-  const monthKey = options?.monthKey ?? new Date().toISOString().slice(0, 7);
-  const checks = checkUserBudgetCategories(db, userId, options);
-  if (checks.length === 0) return [];
-
-  const existingBudgetNotifs = db.notifications.filter(
-    (n) => n.userId === userId && n.category === 'BUDGET'
-  );
+  const monthKey = options?.monthKey ?? walletDate().slice(0,7);
+  const checks = checkUserBudgetCategories(db,userId,{...options,monthKey});
+  const monthly = budgetTimeline(db.budgets.filter(b=>b.userId===userId),
+    db.transactions.filter(t=>t.userId===userId),monthKey+'-01')[0];
+  if (monthly?.limit) checks.push(checkBudgetCategoryExceeded({
+    categoryId:'__monthly__',categoryName:'Monthly budget',monthKey,
+    limitPaise:monthly.limit,spentPaise:monthly.spent,
+  }));
+  const existing = db.notifications.filter(n=>n.userId===userId && n.category==='BUDGET');
   const nowIso = new Date().toISOString();
   const created: NotificationItem[] = [];
-
   for (const check of checks) {
-    if (!check.isExceeded && !check.isApproachingLimit) continue;
-
-    const severity: NotificationItem['severity'] = check.isExceeded ? 'ALERT' : 'WARNING';
-    const titlePrefix = check.isExceeded
-      ? `Budget exceeded: ${check.categoryName}`
-      : `Approaching budget limit: ${check.categoryName}`;
-
-    // Avoid duplicate notifications for the same category, month, and severity tier
-    const alreadyNotified = existingBudgetNotifs.some(
-      (n) =>
-        n.severity === severity &&
-        n.title.startsWith(titlePrefix) &&
-        n.message.includes(monthKey)
-    );
-    if (alreadyNotified) continue;
-
-    const title = check.isExceeded
-      ? `${titlePrefix} (+${formatInr(check.overagePaise)} over)`
-      : `${titlePrefix} (${check.utilizationPct}% used)`;
-
-    const message = check.isExceeded
-      ? `${check.categoryName} spending reached ${formatInr(check.spentPaise)} against your ${formatInr(check.limitPaise)} limit for ${monthKey} (${check.utilizationPct}% used).`
-      : `${check.categoryName} is at ${check.utilizationPct}% of your ${formatInr(check.limitPaise)} limit for ${monthKey}. ${formatInr(Math.max(0, check.remainingPaise))} remaining.`;
-
+    const tier = budgetTier(check.utilizationPct);
+    if (!tier || check.utilizationPct < (options?.warningThresholdPct ?? 0)) continue;
+    const title = check.categoryName.slice(0,140) + ' · ' + tier + '% budget milestone';
+    if (existing.some(n=>n.title===title && n.message.includes(monthKey))) continue;
+    const severity: NotificationItem['severity'] = tier===100 ? 'ALERT' : tier>=80 ? 'WARNING' : 'INFO';
+    const message = monthKey + ' · ' + check.utilizationPct + '% used. ' +
+      (check.isExceeded ? 'Spending exceeds the limit.' : 'Review spending in Budgets.');
     created.push({
       id: generateId('ntf'),
       userId,
@@ -834,9 +816,8 @@ export function buildBudgetRecommendations(
 ): BudgetRecommendation[] {
   const categories = db.categories.filter((c) => c.userId === userId && c.kind === 'EXPENSE');
   const allTxs = db.transactions.filter((t) => t.userId === userId && t.type === 'EXPENSE');
-  const currentMonthKey = new Date().toISOString().slice(0, 7);
-  const budget = db.budgets.find((b) => b.userId === userId && b.monthKey === currentMonthKey)
-    ?? db.budgets.find((b) => b.userId === userId);
+  const currentMonthKey = walletDate().slice(0, 7);
+  const budget = db.budgets.find((b) => b.userId === userId && b.monthKey === currentMonthKey);
 
   const now = new Date();
   const prevMonthKeys: string[] = [];
@@ -1153,8 +1134,7 @@ export function buildExplainableInsights(
     });
   }
 
-  const budget = db.budgets.find((b) => b.userId === userId && b.monthKey === curMonth)
-    ?? db.budgets.find((b) => b.userId === userId);
+  const budget = db.budgets.find((b) => b.userId === userId && b.monthKey === curMonth);
   if (budget) {
     for (const cl of budget.categoryLimits) {
       const spent = curCatMap.get(cl.categoryId) ?? 0;
@@ -1556,9 +1536,8 @@ export function buildHealthScore(
   const forecast = buildForecast(db, userId);
   const recurring = db.recurringPayments.filter((r) => r.userId === userId && r.active);
   const categories = db.categories.filter((c) => c.userId === userId);
-  const currentMonthKey = new Date().toISOString().slice(0, 7);
-  const budget = db.budgets.find((b) => b.userId === userId && b.monthKey === currentMonthKey)
-    ?? db.budgets.find((b) => b.userId === userId);
+  const monthly = budgetTimeline(db.budgets.filter(b=>b.userId===userId),
+    db.transactions.filter(t=>t.userId===userId),walletDate())[0];
 
   const missingSignals: string[] = [];
   let completeness = 100;
@@ -1574,7 +1553,7 @@ export function buildHealthScore(
     missingSignals.push('No expenses recorded in the last 3 months');
     completeness -= 25;
   }
-  if (!budget) {
+  if (!monthly.limit) {
     missingSignals.push('No monthly budget configured');
     completeness -= 20;
   }
@@ -1633,11 +1612,8 @@ export function buildHealthScore(
   const stabilityScore = Math.round((positiveMonths / activeMonths) * 90 + (forecast.projectedMonthEndPaise > 500000 ? 10 : 0));
 
   let budgetScore = 65;
-  if (budget && budget.totalLimitPaise > 0) {
-    const curExp = db.transactions
-      .filter((t) => t.userId === userId && t.type === 'EXPENSE' && t.date.startsWith(currentMonthKey))
-      .reduce((s, t) => s + t.amountPaise, 0);
-    const util = curExp / budget.totalLimitPaise;
+  if (monthly.limit > 0) {
+    const util = monthly.spent / monthly.limit;
     budgetScore = util <= 0.85 ? 95 : util <= 1.0 ? 80 : util <= 1.15 ? 55 : 35;
   }
 
@@ -1688,8 +1664,8 @@ export function buildHealthScore(
       score: budgetScore,
       weightedPoints: Math.round(budgetScore * 0.15),
       status: budgetScore >= 75 ? 'STRONG' : budgetScore >= 50 ? 'MODERATE' : 'NEEDS_ATTENTION',
-      detail: budget
-        ? `Tracking against ${formatInr(budget.totalLimitPaise)} monthly budget.`
+      detail: monthly.limit
+        ? `Tracking against ${formatInr(monthly.limit)} monthly budget.`
         : 'Set a monthly budget for accurate tracking.',
     },
   ];
@@ -2201,10 +2177,9 @@ export function buildBudgetAdvisorContextPayload(
   const categories = db.categories.filter((c) => c.userId === userId && c.kind === 'EXPENSE');
   const allTxs = db.transactions.filter((t) => t.userId === userId);
   const now = new Date();
-  const currentMonthKey = now.toISOString().slice(0, 7);
+  const currentMonthKey = walletDate(now).slice(0, 7);
   const budget =
-    db.budgets.find((b) => b.userId === userId && b.monthKey === currentMonthKey) ??
-    db.budgets.find((b) => b.userId === userId);
+    db.budgets.find((b) => b.userId === userId && b.monthKey === currentMonthKey);
 
   const prevMonthKeys: string[] = [];
   for (let i = 3; i >= 1; i--) {

@@ -1,3 +1,4 @@
+import { budgetTier } from '../../shared/monthlyBudget.ts';
 import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertOctagon, AlertTriangle, ArrowRight, CalendarClock, X } from 'lucide-react';
@@ -16,7 +17,7 @@ interface BudgetAlertToastsProps {
 }
 
 export function getBudgetAlertKey(item: BudgetCategoryCheckResult): string {
-  return `${item.monthKey}:${item.categoryId}:${item.status}`;
+  return `${item.monthKey}:${item.categoryId}:${budgetTier(item.utilizationPct)}`;
 }
 
 export const BudgetAlertToasts: React.FC<BudgetAlertToastsProps> = ({
@@ -177,7 +178,7 @@ export const BudgetAlertToasts: React.FC<BudgetAlertToastsProps> = ({
                           : 'text-[#D97706] dark:text-[#FBBF24]'
                       }`}
                     >
-                      {isExceeded ? 'Budget Exceeded' : 'Approaching Limit'}
+                      {isExceeded ? 'Budget Exceeded' : 'Budget progress'}
                     </span>
                     <button
                       type="button"

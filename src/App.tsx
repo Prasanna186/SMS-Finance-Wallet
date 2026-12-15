@@ -397,10 +397,11 @@ export default function App() {
     return () => document.removeEventListener('mousedown', onDocClick);
   }, [alertsMenuOpen]);
 
-  const currentMonthKey = new Date().toISOString().slice(0, 7);
+  const currentMonthKey = walletDate().slice(0, 7);
   const budgetCategoryAlerts = useMemo<BudgetCategoryCheckResult[]>(() => {
     if (!dashboard || !user || !user.preferences.notifyBudgetAlerts) return [];
-    return dashboard.budgetUtilization.categoryBreakdown
+    const usage = dashboard.budgetUtilization;
+    return [{categoryId:'__monthly__',categoryName:'Monthly budget',limitPaise:usage.totalLimitPaise,spentPaise:usage.totalSpentPaise}, ...usage.categoryBreakdown]
       .map((b) =>
         checkBudgetCategoryExceeded({
           categoryId: b.categoryId,
@@ -410,7 +411,7 @@ export default function App() {
           monthKey: currentMonthKey,
         })
       )
-      .filter((c) => c.isExceeded || c.isApproachingLimit)
+      .filter((c) => c.utilizationPct >= 50)
       .sort((a, b) => Number(b.isExceeded) - Number(a.isExceeded) || b.utilizationPct - a.utilizationPct);
   }, [dashboard, user, currentMonthKey]);
 
@@ -891,13 +892,13 @@ export default function App() {
                                       : 'text-[#D97706] dark:text-[#FBBF24]'
                                   }`}
                                 >
-                                  {b.isExceeded ? 'Exceeded' : 'Approaching'} · {b.utilizationPct}%
+                                  {b.isExceeded ? 'Exceeded' : 'Used'} · {b.utilizationPct}%
                                 </span>
                               </div>
                               <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-[#A4B1C4]">
                                 {b.isExceeded
                                   ? `Limit exceeded by ${formatInrFromPaise(b.overagePaise, hideBalances)}.`
-                                  : `Approaching your ${b.monthKey} budget limit (${b.utilizationPct}% used).`}
+                                  : `${b.monthKey} · ${formatInrFromPaise(b.remainingPaise,hideBalances)} remaining.`}
                               </p>
                             </div>
                           ))}

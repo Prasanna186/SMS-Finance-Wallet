@@ -234,7 +234,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span>{budget.utilizationPct}% used</span>
             </span>
             <span className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
-              <span role="progressbar" aria-label="Monthly budget used" aria-valuenow={Math.min(100,budget.utilizationPct)} className={'block h-full rounded-full ' + (left < 0 ? 'bg-rose-500' : budget.utilizationPct >= 80 ? 'bg-amber-500' : 'bg-emerald-500')}
+              <span role="progressbar" aria-label="Monthly budget used" aria-valuenow={Math.min(100,budget.utilizationPct)} className={'block h-full rounded-full ' + (budget.utilizationPct >= 90 ? 'bg-rose-500' : budget.utilizationPct >= 70 ? 'bg-amber-500' : 'bg-emerald-500')}
                 style={{width: Math.min(100,budget.utilizationPct) + '%'}}/>
             </span>
             <span className="text-xs text-slate-500 dark:text-slate-300">{money(budget.totalSpentPaise)} spent of {money(budget.totalLimitPaise)}</span>
