@@ -6,7 +6,6 @@ import {
   doc,
   getDoc,
   getDocs,
-  limit,
   onSnapshot,
   query,
   serverTimestamp,
@@ -439,14 +438,9 @@ export function subscribeToUserWorkspace(onRemoteChange: () => void): () => void
     return () => {};
   }
   const uid = sanitizeUid(fbUser.uid);
-  const subscriptions: Array<{ subName: string; maxDocs: number }> = [
-    { subName: 'accounts', maxDocs: 100 },
-    { subName: 'categories', maxDocs: 100 },
-    { subName: 'transactions', maxDocs: 1500 },
-    { subName: 'budgets', maxDocs: 100 },
-    { subName: 'goals', maxDocs: 100 },
-    { subName: 'recurringPayments', maxDocs: 100 },
-    { subName: 'notifications', maxDocs: 200 },
+  const subscriptions = [
+    'accounts', 'categories', 'transactions', 'ledgerEntries', 'budgets', 'goals',
+    'recurringPayments', 'scenarios', 'importBatches', 'notifications',
   ];
 
   let debounceTimer: number | null = null;
@@ -466,13 +460,12 @@ export function subscribeToUserWorkspace(onRemoteChange: () => void): () => void
     }
   };
 
-  const unsubs: Unsubscribe[] = subscriptions.map(({ subName, maxDocs }) => {
+  const unsubs: Unsubscribe[] = subscriptions.map((subName) => {
     let isInitial = true;
     const subPath = `users/${uid}/${subName}`;
     const q = query(
       collection(db, 'users', uid, subName),
-      where('userId', '==', uid),
-      limit(maxDocs)
+      where('userId', '==', uid)
     );
     return onSnapshot(
       q,
@@ -509,15 +502,13 @@ export function subscribeToUserWorkspace(onRemoteChange: () => void): () => void
 async function fetchSubcollectionDocs<T>(
   uid: string,
   subName: string,
-  maxDocs: number,
   mapper: (raw: Record<string, unknown>, id: string) => T
 ): Promise<T[]> {
   const path = `users/${uid}/${subName}`;
   try {
     const q = query(
       collection(db, 'users', uid, subName),
-      where('userId', '==', uid),
-      limit(maxDocs)
+      where('userId', '==', uid)
     );
     const snap = await getDocs(q);
     return snap.docs.map((d) => mapper(d.data() as Record<string, unknown>, d.id));
@@ -569,7 +560,7 @@ async function ensureStoreLoaded(): Promise<{ uid: string; store: WalletDataStor
       importBatches,
       notifications,
     ] = await Promise.all([
-      fetchSubcollectionDocs<AccountRecord>(uid, 'accounts', 100, (d, id) => ({
+      fetchSubcollectionDocs<AccountRecord>(uid, 'accounts', (d, id) => ({
         id: String(d.id ?? id),
         userId: uid,
         name: String(d.name ?? 'Account'),
@@ -597,7 +588,7 @@ async function ensureStoreLoaded(): Promise<{ uid: string; store: WalletDataStor
         archived: Boolean(d.archived),
         createdAt: tsToIso(d.createdAt),
       })),
-      fetchSubcollectionDocs<CategoryRecord>(uid, 'categories', 100, (d, id) => ({
+      fetchSubcollectionDocs<CategoryRecord>(uid, 'categories', (d, id) => ({
         id: String(d.id ?? id),
         userId: uid,
         name: String(d.name ?? 'Category'),
@@ -609,7 +600,7 @@ async function ensureStoreLoaded(): Promise<{ uid: string; store: WalletDataStor
           : [],
         isDefault: Boolean(d.isDefault),
       })),
-      fetchSubcollectionDocs<TransactionRecord>(uid, 'transactions', 1500, (d, id) => ({
+      fetchSubcollectionDocs<TransactionRecord>(uid, 'transactions', (d, id) => ({
         id: String(d.id ?? id),
         userId: uid,
         accountId: String(d.accountId ?? ''),
@@ -632,7 +623,7 @@ async function ensureStoreLoaded(): Promise<{ uid: string; store: WalletDataStor
           typeof d.isDuplicateWarning === 'boolean' ? d.isDuplicateWarning : undefined,
         createdAt: tsToIso(d.createdAt),
       })),
-      fetchSubcollectionDocs<LedgerEntry>(uid, 'ledgerEntries', 1500, (d, id) => ({
+      fetchSubcollectionDocs<LedgerEntry>(uid, 'ledgerEntries', (d, id) => ({
         id: String(d.id ?? id),
         userId: uid,
         transactionId: String(d.transactionId ?? ''),
@@ -643,7 +634,7 @@ async function ensureStoreLoaded(): Promise<{ uid: string; store: WalletDataStor
         entryKind: (d.entryKind as LedgerEntry['entryKind']) ?? 'EXPENSE',
         memo: String(d.memo ?? ''),
       })),
-      fetchSubcollectionDocs<BudgetRecord>(uid, 'budgets', 100, (d, id) => ({
+      fetchSubcollectionDocs<BudgetRecord>(uid, 'budgets', (d, id) => ({
         id: String(d.id ?? id),
         userId: uid,
         name: String(d.name ?? 'Monthly Core Budget'),
@@ -656,7 +647,7 @@ async function ensureStoreLoaded(): Promise<{ uid: string; store: WalletDataStor
           : [],
         createdAt: tsToIso(d.createdAt),
       })),
-      fetchSubcollectionDocs<SavingsGoalRecord>(uid, 'goals', 100, (d, id) => ({
+      fetchSubcollectionDocs<SavingsGoalRecord>(uid, 'goals', (d, id) => ({
         id: String(d.id ?? id),
         userId: uid,
         name: String(d.name ?? 'Savings Goal'),
@@ -669,7 +660,7 @@ async function ensureStoreLoaded(): Promise<{ uid: string; store: WalletDataStor
           : [],
         createdAt: tsToIso(d.createdAt),
       })),
-      fetchSubcollectionDocs<RecurringPaymentRecord>(uid, 'recurringPayments', 100, (d, id) => ({
+      fetchSubcollectionDocs<RecurringPaymentRecord>(uid, 'recurringPayments', (d, id) => ({
         id: String(d.id ?? id),
         userId: uid,
         name: String(d.name ?? ''),
@@ -686,7 +677,7 @@ async function ensureStoreLoaded(): Promise<{ uid: string; store: WalletDataStor
         lastPaidDate: typeof d.lastPaidDate === 'string' ? d.lastPaidDate : undefined,
         paymentMethod: String(d.paymentMethod ?? 'UPI Mandate'),
       })),
-      fetchSubcollectionDocs<ScenarioResult>(uid, 'scenarios', 100, (d, id) => ({
+      fetchSubcollectionDocs<ScenarioResult>(uid, 'scenarios', (d, id) => ({
         id: String(d.id ?? id),
         userId: uid,
         input: d.input as ScenarioInput,
@@ -702,7 +693,7 @@ async function ensureStoreLoaded(): Promise<{ uid: string; store: WalletDataStor
           : [],
         createdAt: tsToIso(d.createdAt),
       })),
-      fetchSubcollectionDocs<ImportBatchRecord>(uid, 'importBatches', 100, (d, id) => ({
+      fetchSubcollectionDocs<ImportBatchRecord>(uid, 'importBatches', (d, id) => ({
         id: String(d.id ?? id),
         userId: uid,
         source: d.source === 'CSV' ? 'CSV' : 'SMS',
@@ -712,7 +703,7 @@ async function ensureStoreLoaded(): Promise<{ uid: string; store: WalletDataStor
         duplicatesSkipped: Number(d.duplicatesSkipped ?? 0),
         createdAt: tsToIso(d.createdAt),
       })),
-      fetchSubcollectionDocs<NotificationItem>(uid, 'notifications', 200, (d, id) => ({
+      fetchSubcollectionDocs<NotificationItem>(uid, 'notifications', (d, id) => ({
         id: String(d.id ?? id),
         userId: uid,
         category: (d.category as NotificationItem['category']) ?? 'TRANSACTION',

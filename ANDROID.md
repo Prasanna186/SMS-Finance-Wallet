@@ -18,7 +18,7 @@ The installable test file will be at `android/app/build/outputs/apk/debug/app-de
 
 ## Build with GitHub Actions
 
-If this project is stored in a private GitHub repository, open Actions → Android debug APK → Run workflow. The workflow downloads the Android SDK and uses the setup action's automatic SDK license acceptance. Review the licenses before running. Download the SMS-Finance-Wallet-debug artifact after a successful run and extract the APK. Each fresh runner can generate a different debug signing key. Use a stable private release key for distributed updates.
+Open Actions → Android debug APK → Run workflow. The workflow uses the Android SDK on GitHub's hosted runner. Download the SMS-Finance-Wallet-debug artifact after a successful run and extract the APK. Each fresh runner can generate a different debug signing key. Use a stable private release key for distributed updates.
 
 ## Before testing with real accounts
 
