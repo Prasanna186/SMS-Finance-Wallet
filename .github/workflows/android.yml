@@ -38,11 +38,13 @@ jobs:
         run: |
           test -n "$TEST_KEY" || { echo "Missing Android test key"; exit 1; }
           umask 077
-          mkdir -p "$HOME/.android"
-          printf '%s' "$TEST_KEY" | base64 --decode > "$HOME/.android/debug.keystore"
+          printf '%s' "$TEST_KEY" | base64 --decode > "$RUNNER_TEMP/wallet-test.keystore"
       - run: bash gradlew assembleDebug
         working-directory: android
+        env:
+          WALLET_TEST_KEYSTORE: ${{ runner.temp }}/wallet-test.keystore
       - name: Verify APK and show Android OAuth signing fingerprints
+        shell: bash
         run: |
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | tee "$RUNNER_TEMP/signers.txt"
           grep -Fi 'Signer #1 certificate SHA-256 digest: 5c6fffd4220de6852a26506846e38f201f376ba52f9b65f8c2c26c30c692a188' "$RUNNER_TEMP/signers.txt"

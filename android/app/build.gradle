@@ -1,6 +1,17 @@
 apply plugin: 'com.android.application'
 
 android {
+    if (System.getenv("WALLET_TEST_KEYSTORE")) {
+        signingConfigs {
+            debug {
+                storeFile file(System.getenv("WALLET_TEST_KEYSTORE"))
+                storeType "JKS"
+                storePassword "android"
+                keyAlias "androiddebugkey"
+                keyPassword "android"
+            }
+        }
+    }
     namespace = "com.smswallet.finance"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
