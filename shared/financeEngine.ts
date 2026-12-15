@@ -311,6 +311,7 @@ export function detectDuplicateTransaction(
     }
 
     const txTime = new Date(tx.date).getTime();
+    if (candidate.referenceNumber && tx.referenceNumber) continue;
     const withinOneDay = Math.abs(txTime - targetTime) <= 86400000;
     const sameAccount = !candidate.accountId || tx.accountId === candidate.accountId;
 
@@ -1796,13 +1797,12 @@ export function parseSmsMessages(
     const lower = rawText.toLowerCase();
 
     if (
-      /\b(otp|one time password|verification code|cvv|pin)\b/i.test(rawText) &&
-      !/\b(debited|credited|spent|paid|received|withdrawn|deposited)\b/i.test(rawText)
+      /\b(otp|one[ -]?time|verification|security code|cvv|pin|password|passcode)\b/i.test(rawText)
     ) {
       candidates.push({
-        rawText,
+        rawText: '',
         isFinancialTransaction: false,
-        blockedReason: 'Blocked OTP / security message — never collected or stored.',
+        blockedReason: 'Security or verification message',
         isPotentialDuplicate: false,
         confidence: 'LOW',
       });
@@ -1810,16 +1810,18 @@ export function parseSmsMessages(
     }
 
     const amountMatch = rawText.match(
-      /(?:INR|Rs\.?|₹)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i
+      /(?:INR|Rs\.?|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?![0-9]|\.\d)/i
     );
     const isDebit = /\b(debited|spent|paid|withdrawn|sent|purchase|dr)\b/i.test(lower);
     const isCredit =
       /\b(credited|received|deposited|refunded|refund|cashback)\b/i.test(lower) ||
       (/\bcr\b/i.test(lower) && !/\b(?:avl\s*cr|credit\s*card|cr\s*limit)\b/i.test(lower));
 
-    if (!amountMatch || (!isDebit && !isCredit)) {
+    if (!amountMatch || isDebit === isCredit ||
+        /\b(failed|failure|declined|unsuccessful|pending|requested|request|scheduled|will be|offer|mandate|not (debited|credited|paid))\b/i.test(rawText) ||
+        /(?:balance|bal|limit)\s*[:.-]?\s*$/i.test(rawText.slice(0,amountMatch.index))) {
       candidates.push({
-        rawText,
+        rawText: '',
         isFinancialTransaction: false,
         blockedReason: 'Message does not describe a valid debit or credit financial event.',
         isPotentialDuplicate: false,
@@ -1830,35 +1832,33 @@ export function parseSmsMessages(
 
     const numericVal = parseFloat(amountMatch[1].replace(/,/g, ''));
     const amountPaise = Math.round(numericVal * 100);
+    if (!Number.isSafeInteger(amountPaise) || amountPaise <= 0) continue;
     const direction: 'DEBIT' | 'CREDIT' = isCredit && !isDebit ? 'CREDIT' : 'DEBIT';
 
-    const maskMatch = rawText.match(/(?:A\/C|Acct|Card|XX+|X)(\d{4})/i);
+    const maskMatch = rawText.match(/(?:\b(?:a\/c|acct|account|card)\s*(?:no\.?|ending(?: in)?)?\s*[:*-]?\s*[x*]*|[x*]{2,})\s*(\d{4})\b/i);
     const accountMask = maskMatch?.[1];
-    const matchedAccount = accountMask
-      ? accounts.find((a) => a.accountMask === accountMask)
-      : accounts[0];
+    const matches = accounts.filter(a => !a.archived && a.accountMask === accountMask);
+    const matchedAccount = matches.length === 1 ? matches[0] : undefined;
 
-    const refMatch = rawText.match(/(?:Ref(?:no| No)?|UTR|Txn)[:\s#-]*([A-Za-z0-9]{6,18})/i);
-    const referenceNumber = refMatch?.[1];
+    const refMatch = rawText.match(/\b(?:Ref(?:erence)?(?:\s*No\.?)?|UTR|Txn(?:\s*ID)?)[:\s#-]*([A-Za-z0-9]{6,24})\b/i);
+    const referenceNumber = refMatch && /\d/.test(refMatch[1]) ? refMatch[1] : undefined;
 
     let merchant = 'UPI Merchant';
     const merchantMatch = rawText.match(
-      /(?:to|at|towards|trf to|info[:\s]*|VPA\s+)([A-Za-z0-9 &._-]{2,28}?)(?=\s+(?:on|Ref|UTR|Avl|Bal|from|\.|$))/i
+      /\b(?:to|at|towards|info|VPA|from)[:\s]+(?!your\b|a\/c|card\b|inr\b|rs\b|x+\d)([A-Za-z][A-Za-z0-9 &._-]{1,34}?)(?=\s+(?:on|Ref|UTR|Avl|Bal|from|via|using|txn|upi|if|a\/c|card)|[,;@]|\.(?:\s|$)|$)/i
     );
-    if (merchantMatch?.[1]) {
+    if (merchantMatch?.[1] && !/\d{5,}/.test(merchantMatch[1])) {
       merchant = merchantMatch[1].trim().replace(/[-.]+$/, '');
     } else if (direction === 'CREDIT') {
       merchant = 'Bank Credit';
     }
 
-    const date = parseFlexibleDateFromText(rawText) ?? new Date().toISOString().slice(0, 10);
+    const date = parseFlexibleDateFromText(rawText) ?? walletDate();
+    if (!Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date) continue;
 
     const kind = direction === 'CREDIT' ? 'INCOME' : 'EXPENSE';
-    const suggestedCategoryId = suggestCategoryForText(
-      categories,
-      `${merchant} ${rawText}`,
-      kind
-    );
+    const suggestedCategoryId = categories.find(cat => cat.kind === kind &&
+      cat.merchantKeywords.some(kw => kw.trim() && lower.includes(kw.toLowerCase())))?.id;
 
     const dup = detectDuplicateTransaction(existingTxs, {
       accountId: matchedAccount?.id,
@@ -1868,8 +1868,12 @@ export function parseSmsMessages(
       merchant,
     });
 
+    const repeated = candidates.some(c => c.isFinancialTransaction && (referenceNumber && c.referenceNumber
+      ? referenceNumber.toLowerCase() === c.referenceNumber.toLowerCase()
+      : c.accountMask === accountMask && c.date === date && c.amountPaise === amountPaise &&
+        c.direction === direction && c.merchant === merchant));
     candidates.push({
-      rawText,
+      rawText: '',
       isFinancialTransaction: true,
       direction,
       amountPaise,
@@ -1879,9 +1883,9 @@ export function parseSmsMessages(
       matchedAccountId: matchedAccount?.id,
       suggestedCategoryId,
       referenceNumber,
-      isPotentialDuplicate: dup.isDuplicate,
-      duplicateReason: dup.reason,
-      confidence: accountMask && merchant !== 'UPI Merchant' ? 'HIGH' : 'MEDIUM',
+      isPotentialDuplicate: dup.isDuplicate || repeated,
+      duplicateReason: repeated ? 'Repeated alert in this preview' : dup.reason,
+      confidence: matchedAccount && merchantMatch && referenceNumber ? 'HIGH' : 'MEDIUM',
     });
   }
 

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { WalletSetup, setupKey, salaryKey, walletMonth } from './components/WalletSetup';
+import { androidAlerts, bankAlerts } from './lib/bankAlerts';
 import {
   Activity,
   ArrowLeftRight,
@@ -120,6 +121,32 @@ const NAV_SECTIONS: Array<'Overview' | 'Money & Cards' | 'Planning & Insights' |
 
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
+  const [pendingAlerts, setPendingAlerts] = useState(0);
+  useEffect(() => {
+    if (!androidAlerts) return;
+    let active = true;
+    setPendingAlerts(0);
+    if (!user) return;
+    if (!user.preferences.smsDetectionConsent || user.isDemo) {
+      void bankAlerts.disable().catch(() => {});
+      return;
+    }
+    const refresh = async () => {
+      if (document.hidden) return;
+      try {
+        const state = await bankAlerts.review({uid:user.id});
+        if (active) setPendingAlerts(state.count);
+      } catch { /* The import screen reports storage errors. */ }
+    };
+    void refresh();
+    document.addEventListener('visibilitychange',refresh);
+    const timer = window.setInterval(refresh, 15000);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange',refresh);
+      window.clearInterval(timer);
+    };
+  }, [user?.id,user?.preferences.smsDetectionConsent,user?.isDemo]);
   const [setupUser, setSetupUser] = useState<string | null>(null);
   const setupChecked = useRef<string | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
@@ -163,10 +190,14 @@ export default function App() {
       if (!active) return;
       // Interactive sign-ins are completed by AuthScreen, including error handling.
       if (!initialSession) {
-        if (!fbUser && !getAuthToken()) setUser(null);
+        if (!fbUser && !getAuthToken()) {
+          if (androidAlerts) void bankAlerts.disable().catch(() => {});
+          setUser(null);
+        }
         return;
       }
       initialSession = false;
+      if (androidAlerts && !fbUser) void bankAlerts.disable().catch(() => {});
       if (fbUser && fbUser.emailVerified && !getAuthToken()) {
         try {
           const idToken = await fbUser.getIdToken();
@@ -325,6 +356,7 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    if (androidAlerts) await bankAlerts.disable().catch(() => {});
     setSetupUser(null);
     setupChecked.current = null;
     try {
@@ -969,6 +1001,12 @@ export default function App() {
                   transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
                 >
                 {activeTab === 'dashboard' && (
+                  pendingAlerts > 0 && <button className="fw-card mb-4 flex min-h-12 w-full items-center justify-between px-4 text-sm"
+                    onClick={()=>setActiveTab('imports')}>
+                    <span>{pendingAlerts} bank alerts to review</span><strong>Review →</strong>
+                  </button>
+                )}
+                {activeTab === 'dashboard' && (
                   <DashboardView
                     user={user}
                     data={dashboard}
@@ -1053,6 +1091,11 @@ export default function App() {
 
                 {activeTab === 'imports' && (
                   <SmsImportView
+                    key={user.id}
+                    uid={user.id}
+                    transactions={transactions}
+                    pendingCount={pendingAlerts}
+                    onPending={setPendingAlerts}
                     accounts={dashboard.accounts}
                     categories={categories}
                     batches={importBatches}

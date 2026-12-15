@@ -23,6 +23,10 @@ jobs:
       - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
       - run: bun install --frozen-lockfile
       - run: node --import tsx --test tests/*.test.mjs
+      - name: Test Android bank alert parser
+        run: |
+          javac -d "$RUNNER_TEMP" android/app/src/main/java/com/smswallet/finance/BankAlertParser.java tests/BankAlertParserTest.java
+          java -cp "$RUNNER_TEMP" com.smswallet.finance.BankAlertParserTest
       - name: Prepare Firebase web configuration
         env:
           FIREBASE_CONFIG: ${{ secrets.FIREBASE_WEB_CONFIG }}

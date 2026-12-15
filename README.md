@@ -1,6 +1,6 @@
 # SMS Finance Wallet
 
-A React and Capacitor wallet for tracking accounts, budgets and transactions. Paste bank messages or import a CSV. Automatic SMS reading is pending.
+A React and Capacitor wallet for tracking accounts, budgets and transactions. Paste bank messages or import a CSV. On Android, signed-in users can opt into incoming bank alert detection and review summaries before importing.
 
 See [Android build instructions](ANDROID.md) for the test APK. Pushes to main and develop trigger a debug build.
 
