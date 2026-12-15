@@ -17,35 +17,68 @@ export function CategoryIcon({name, color}: {name: string; color?: string}) {
   </span>;
 }
 
-export function SwipeRow({children, edit, remove, disabled}: {
-  children: ReactNode; edit: () => void; remove: () => void; disabled: boolean;
+export function SwipeRow({children, edit, remove, disabled, compact=false}: {
+  children: ReactNode; edit: () => void; remove: () => void; disabled: boolean; compact?: boolean;
 }) {
-  const start = useRef<{x:number;y:number} | null>(null);
+  const pointer = useRef<{id:number; x:number; y:number; horizontal:boolean} | null>(null);
+  const suppressTap = useRef(false);
   const [offset,setOffset] = useState(0);
-  function reset() { start.current = null; setOffset(0); }
-  return <div className="relative touch-pan-y overflow-hidden"
-    onTouchStart={e => {
-      const t = e.touches[0];
-      if (disabled || e.touches.length !== 1 || (e.target as Element).closest('button')) return reset();
-      start.current = {x:t.clientX,y:t.clientY};
-    }}
-    onTouchMove={e => {
-      if (!start.current) return;
-      const t = e.touches[0], dx = t.clientX - start.current.x;
-      if (e.touches.length !== 1 || Math.abs(t.clientY-start.current.y) > Math.abs(dx)+6) return reset();
-      setOffset(Math.max(-100, Math.min(100, dx)));
-    }}
-    onTouchCancel={reset}
-    onTouchEnd={() => {
-      const direction = swipeAction(offset);
-      const action = direction === 'edit' ? edit : direction === 'recycle' ? remove : null;
-      reset();
-      if (action && !disabled) action();
-    }}>
-    {!!offset && <div aria-hidden className={'absolute inset-0 flex items-center px-4 text-xs font-semibold text-white '+(offset>0?'bg-blue-600':'justify-end bg-red-600')}>
+  const [open,setOpen] = useState(false);
+  function close() {
+    pointer.current = null;
+    setOffset(0);
+    setOpen(false);
+  }
+  const shift = open ? -104 : offset;
+  return <div className="relative overflow-hidden" onKeyDown={e=>{ if(e.key==='Escape') close(); }}>
+    {open && <button type="button" disabled={disabled}
+      className="absolute inset-y-0 right-0 w-[104px] bg-red-600 text-sm font-semibold text-white"
+      onClick={()=>{close();remove();}}>Recycle</button>}
+    {!open && !!offset && <div aria-hidden className={'absolute inset-0 flex items-center px-3 text-xs font-semibold text-white '+(offset>0?'bg-blue-600':'justify-end bg-red-600')}>
       {offset>0?'Edit':'Recycle'}
     </div>}
-    <div className="space-y-2 bg-white p-3 dark:bg-[#101C2E]" style={{transform:'translateX('+offset+'px)'}}>{children}</div>
+    <div className={'relative select-none bg-white dark:bg-[#101C2E] '+(compact?'':'space-y-2 p-3')}
+      style={{touchAction:'pan-y', transform:'translateX('+shift+'px)', cursor:offset?'grabbing':'grab'}}
+      onPointerDown={e=>{
+        if (!e.isPrimary || e.button!==0 || disabled) return;
+        suppressTap.current=false;
+        pointer.current={id:e.pointerId,x:e.clientX,y:e.clientY,horizontal:false};
+        // Capture on the original control so a normal tap still activates it.
+        (e.target as Element).setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={e=>{
+        const p=pointer.current;
+        if (!p || p.id!==e.pointerId) return;
+        const dx=e.clientX-p.x, dy=e.clientY-p.y;
+        if (!p.horizontal) {
+          if (Math.max(Math.abs(dx),Math.abs(dy))<7) return;
+          suppressTap.current=true;
+          if (Math.abs(dx)<=Math.abs(dy)*1.3) return close();
+          p.horizontal=true;
+        }
+        setOffset(Math.max(-104,Math.min(104,dx)));
+      }}
+      onPointerUp={e=>{
+        const p=pointer.current;
+        if (!p || p.id!==e.pointerId) return;
+        pointer.current=null;
+        if (!p.horizontal) return;
+        const action=swipeAction(e.clientX-p.x);
+        const wasOpen=open;
+        close();
+        if (disabled || wasOpen) return;
+        if (action==='edit') edit();
+        if (action==='recycle') setOpen(true);
+      }}
+      onPointerCancel={close}
+      onLostPointerCapture={e=>{ if(pointer.current?.id===e.pointerId) close(); }}
+      onClickCapture={e=>{
+        if (e.detail && suppressTap.current) {
+          e.preventDefault(); e.stopPropagation(); suppressTap.current=false;
+        } else if (open) {
+          e.preventDefault(); e.stopPropagation(); close();
+        }
+      }}>{children}</div>
   </div>;
 }
 

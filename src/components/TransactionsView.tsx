@@ -656,7 +656,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             Transaction Ledger
           </h1>
           <p className="text-sm text-[#64748B] dark:text-[#A4B1C4]">
-            <span className="sm:hidden">Swipe right to edit or left to recycle.</span><span className="hidden sm:inline">Search, filter and export your activity.</span>
+            <span className="sm:hidden">Swipe right to edit or left for Recycle.</span><span className="hidden sm:inline">Search, filter and export your activity.</span>
           </p>
         </div>
         <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2.5">

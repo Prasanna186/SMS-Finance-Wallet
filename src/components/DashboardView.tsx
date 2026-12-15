@@ -1,4 +1,5 @@
-import { CategoryIcon } from './MobileControls';
+import { api } from '../lib/api';
+import { CategoryIcon, SwipeRow } from './MobileControls';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
@@ -71,8 +72,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onCustomDatesChange,
   onNavigate,
   onOpenAddTransaction,
-  onInspectTransaction,
+  onInspectTransaction, onRefresh,
 }) => {
+  const [recycling,setRecycling] = useState(false);
+  const [notice,setNotice] = useState('');
+  async function recycle(id:string) {
+    setRecycling(true);
+    try {
+      await api.deleteTransaction(id);
+      setNotice('Moved to Activity → Recycle bin.');
+      await onRefresh();
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Could not recycle transaction.');
+    } finally { setRecycling(false); }
+  }
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
 
   const creditCards = useMemo(
@@ -350,7 +363,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <p className="text-xs text-[#64748B] dark:text-[#A4B1C4]">
                 {selectedCategory
                   ? `Filtered: ${selectedCategory.categoryName}`
-                  : 'Latest income, expenses & transfers'}
+                  : 'Swipe right to edit or left for Recycle'}
               </p>
             </div>
             <div className="flex items-center gap-3">
@@ -393,6 +406,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           ) : (
             <div className="divide-y divide-[#E2E8F0] dark:divide-[#26364D]">
+              {notice && <p role="status" className="py-2 text-sm">{notice}</p>}
               {recentActivity.map((tx) => {
                 const isIncome = tx.type === 'INCOME' || tx.type === 'REFUND';
                 const isSelfOrTransfer =
@@ -412,8 +426,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 ].filter(Boolean);
 
                 return (
+                  <SwipeRow key={tx.id} compact disabled={recycling} edit={()=>onInspectTransaction(tx)} remove={()=>void recycle(tx.id)}>
                   <button
-                    key={tx.id}
                     type="button"
                     onClick={() => onInspectTransaction(tx)}
                     className="flex w-full items-center justify-between gap-3 py-3 text-left transition-colors hover:bg-[#F5F7FC] dark:hover:bg-[#16243A]/60"
@@ -442,6 +456,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       {formatInrFromPaise(tx.amountPaise, hideBalances)}
                     </span>
                   </button>
+                  </SwipeRow>
                 );
               })}
             </div>
