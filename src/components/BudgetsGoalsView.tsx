@@ -709,6 +709,9 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
     .map((r) => r.check)
     .filter((c): c is NonNullable<typeof c> => Boolean(c && c.isApproachingLimit));
 
+  const reached = approachingChecks.filter(c=>c.spentPaise===c.limitPaise);
+  const near = approachingChecks.filter(c=>c.spentPaise<c.limitPaise);
+
   const bulkAllocatedSumInr = useMemo(
     () =>
       Object.values(catLimits).reduce((sum, val) => {
@@ -1153,7 +1156,7 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
                   <div className="space-y-0.5">
                     {exceededChecks.length > 0 && (
                       <p className="font-medium">
-                        Exceeded limit:{' '}
+                        Over budget ·{' '}
                         {exceededChecks
                           .map(
                             (c) =>
@@ -1162,10 +1165,15 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
                           .join(', ')}
                       </p>
                     )}
-                    {approachingChecks.length > 0 && (
+                    {reached.length > 0 && (
+                      <p className="font-medium text-[var(--fw-expense)]">
+                        Limit reached · {reached.map(c=>c.categoryName).join(', ')}
+                      </p>
+                    )}
+                    {near.length > 0 && (
                       <p className="font-medium text-[#D97706] dark:text-[#FBBF24]">
-                        Approaching limit:{' '}
-                        {approachingChecks
+                        Near limit ·{' '}
+                        {near
                           .map((c) => `${c.categoryName} (${c.utilizationPct}%)`)
                           .join(', ')}
                       </p>
