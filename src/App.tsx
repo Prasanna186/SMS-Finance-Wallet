@@ -159,7 +159,9 @@ export default function App() {
         try {
           const idToken = await fbUser.getIdToken();
           await syncUserLoginToFirestore(fbUser, undefined, true);
-          const res = await api.loginWithGoogle(idToken);
+          const res = fbUser.providerData.some(p => p.providerId === 'password')
+            ? { token: '', ...(await api.getMe()) }
+            : await api.loginWithGoogle(idToken);
           if (active) {
             if (res.token) setAuthToken(res.token);
             setUser(res.user);

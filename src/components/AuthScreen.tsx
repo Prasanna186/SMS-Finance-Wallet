@@ -2,7 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Eye, EyeOff, Lock } from 'lucide-react';
 import { api, setAuthToken } from '../lib/api.ts';
+import { Capacitor } from '@capacitor/core';
 import {
+  createUserWithEmailAndPassword, signInWithEmailAndPassword,
+  sendEmailVerification, sendPasswordResetEmail, updateProfile, signOut,
+} from 'firebase/auth';
+import {
+  auth,
   signInWithGooglePopup,
   syncUserLoginToFirestore,
 } from '../lib/firebase.ts';
@@ -19,6 +25,8 @@ interface AuthScreenProps {
   onAuthenticated: (user: UserProfile) => void;
 }
 
+const native = Capacitor.isNativePlatform();
+
 export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
   const [stage, setStage] = useState<'splash' | 'signin'>('splash');
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -30,6 +38,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => getStoredThemeMode());
 
   useEffect(() => {
@@ -47,8 +56,29 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setNotice('');
     setLoading(true);
     try {
+      if (native) {
+        const { user } = mode === 'register'
+          ? await createUserWithEmailAndPassword(auth, email.trim(), password)
+          : await signInWithEmailAndPassword(auth, email.trim(), password);
+        if (!user.emailVerified) {
+          try {
+            if (mode === 'register') await updateProfile(user, { displayName: name.trim() });
+            await sendEmailVerification(user);
+            setNotice('Check your inbox and verify your email, then sign in to open your wallet.');
+            setMode('login');
+          } finally {
+            await signOut(auth);
+          }
+          return;
+        }
+        await syncUserLoginToFirestore(user);
+        const result = await api.getMe();
+        onAuthenticated(result.user);
+        return;
+      }
       if (mode === 'register') {
         const res = await api.register({
           name,
@@ -193,6 +223,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                   </div>
                 )}
 
+                {notice && <p role="status" className="mb-4 text-sm">{notice}</p>}
+                {!native && <>
                 <button
                   type="button"
                   onClick={handleGoogleSignIn}
@@ -226,6 +258,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                   <div className="h-px flex-1 bg-[#E2E8F0] dark:bg-[#26364D]" />
                 </div>
 
+                </>}
                 <form onSubmit={handleSubmit} className="space-y-4">
                   {mode === 'register' && (
                     <div>
@@ -300,7 +333,23 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                   </button>
                 </form>
 
-                <div className="mt-4 border-t border-[#E2E8F0] pt-4 dark:border-[#26364D]">
+                {native ? mode === 'login' && (
+                  <button type="button" className="mt-2 min-h-11 w-full text-sm" disabled={loading}
+                    onClick={async () => {
+                      setNotice('');
+                      setError(null);
+                      if (!email.trim()) return setError('Enter your email address first.');
+                      setLoading(true);
+                      try {
+                        await sendPasswordResetEmail(auth, email.trim());
+                        setNotice('If this email has an account, check your inbox for a reset link.');
+                      } catch {
+                        setError('Could not request a reset. Check your email address and connection.');
+                      } finally {
+                        setLoading(false);
+                      }
+                    }}>Forgot password?</button>
+                ) : <div className="mt-4 border-t border-[#E2E8F0] pt-4 dark:border-[#26364D]">
                   <button
                     type="button"
                     onClick={handleDemoSignIn}
@@ -309,7 +358,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                   >
                     {demoLoading ? 'Preparing INR Demo Workspace...' : 'Explore with Instant Demo Account (₹ INR)'}
                   </button>
-                </div>
+                </div>}
               </div>
             </div>
           </motion.main>

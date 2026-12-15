@@ -226,7 +226,7 @@ export async function syncUserLoginToFirestore(
           email,
           name,
           photoUrl,
-          authProvider: 'google',
+          authProvider: fbUser.providerData.some(p => p.providerId === 'password') ? 'password' : 'google',
           country: (preferences?.country ?? 'India').slice(0, 64),
           currency: (preferences?.currency ?? 'INR').slice(0, 16),
           timezone: (preferences?.timezone ?? 'Asia/Kolkata').slice(0, 64),
@@ -303,7 +303,7 @@ export async function syncUserLoginToFirestore(
         await setDoc(doc(db, 'users', uid, 'loginHistory', eventId), {
           uid,
           email,
-          provider: 'google',
+          provider: fbUser.providerData.some(p => p.providerId === 'password') ? 'password' : 'google',
           userAgent,
           loggedInAt: serverTimestamp(),
         });
@@ -339,7 +339,7 @@ export async function getUserProfileFromFirestore(): Promise<UserProfile | null>
       name: sanitizeName(typeof data.name === 'string' ? data.name : fbUser.displayName, email),
       email,
       isDemo: false,
-      authProvider: 'google',
+      authProvider: data.authProvider === 'password' ? 'password' : 'google',
       avatarUrl:
         (typeof data.photoUrl === 'string' && data.photoUrl) ||
         fbUser.photoURL ||
