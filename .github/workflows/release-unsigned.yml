@@ -20,15 +20,15 @@ jobs:
           java-version: 21
       - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
       - run: bun install --frozen-lockfile
-      - run: bun run lint
-      - run: node --import tsx --test --test-force-exit tests/*.test.mjs
-      - run: bun run security:test
       - name: Prepare Firebase client configuration
         env:
           FIREBASE_CONFIG: ${{ secrets.FIREBASE_WEB_CONFIG }}
         run: |
           test -n "$FIREBASE_CONFIG"
           printf '%s' "$FIREBASE_CONFIG" > firebase-applet-config.json
+      - run: bun run lint
+      - run: node --import tsx --test --test-force-exit tests/*.test.mjs
+      - run: bun run security:test
       - run: bun run android:sync
         env:
           VITE_API_ORIGIN: ${{ vars.VITE_API_ORIGIN }}
