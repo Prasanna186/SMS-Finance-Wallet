@@ -523,6 +523,7 @@ export function generateMonthlySummaryPdf(options: MonthlyPdfExportOptions): {
 }
 
 export interface LedgerPdfExportOptions {
+  returnBase64?: boolean;
   transactions: TransactionRecord[];
   accounts: AccountRecord[];
   categories: CategoryRecord[];
@@ -535,6 +536,7 @@ export interface LedgerPdfExportOptions {
 export function generateTransactionsLedgerPdf(options: LedgerPdfExportOptions): {
   fileName: string;
   transactionCount: number;
+  base64?: string;
 } {
   const {
     transactions,
@@ -772,8 +774,11 @@ export function generateTransactionsLedgerPdf(options: LedgerPdfExportOptions): 
           ? `until-${endDate}`
           : `all-${dateStamp}`;
   const fileName = `sms-finance-wallet-transactions-${rangeSuffix}.pdf`;
+  if (options.returnBase64) {
+    const dataUri = doc.output('datauristring');
+    return { fileName, transactionCount: transactions.length, base64: dataUri.slice(dataUri.indexOf(',') + 1) };
+  }
   doc.save(fileName);
-
   return { fileName, transactionCount: transactions.length };
 }
 

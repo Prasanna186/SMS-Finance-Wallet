@@ -10,6 +10,7 @@ import {
   Plus,
   Repeat,
   Search,
+  Share2,
   Trash2,
   X,
 } from 'lucide-react';
@@ -27,6 +28,7 @@ import {
   formatShortDate,
 } from '../lib/format.ts';
 import { generateTransactionsLedgerPdf } from '../lib/pdfExport.ts';
+import { isAndroidReportDevice, isReportCancelled, saveAndroidPdfReport, saveCsvReport, shareCsvReport, sharePdfReport } from '../lib/reportFiles.ts';
 
 function normalizeSearchText(value: string): string {
   return value.toLowerCase().trim().replace(/\s+/g, ' ');
@@ -568,7 +570,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [showExportModal]);
 
-  const handleConfirmExportCsv = () => {
+  const handleConfirmExportCsv = async (share = false) => {
     setError(null);
     setStatusMsg(null);
     if (isExportDateRangeInvalid) {
@@ -582,9 +584,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     setExporting(true);
     try {
       const csv = buildTransactionsCsv(exportTransactionsList, accounts, categories);
-      const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
       const dateStamp = new Date().toISOString().slice(0, 10);
       const rangeSuffix =
         exportFromDate && exportToDate
@@ -594,26 +593,28 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             : exportToDate
               ? `until-${exportToDate}`
               : `all-${dateStamp}`;
-      link.href = url;
-      link.setAttribute('download', `sms-finance-wallet-transactions-${rangeSuffix}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      const filename = `sms-finance-wallet-transactions-${rangeSuffix}.csv`;
+      if (share) await shareCsvReport(filename, csv);
+      else await saveCsvReport(filename, csv);
       setShowExportModal(false);
+      if (share) {
+        setStatusMsg('Share sheet opened for the CSV report.');
+        return;
+      }
       setStatusMsg(
         `Exported ${exportTransactionsList.length} transaction${
           exportTransactionsList.length === 1 ? '' : 's'
         } to CSV.`
       );
     } catch (err) {
+      if (isReportCancelled(err)) return;
       setError(err instanceof Error ? err.message : 'Unable to export CSV report.');
     } finally {
       setExporting(false);
     }
   };
 
-  const handleConfirmExportPdf = () => {
+  const handleConfirmExportPdf = async (share = false) => {
     setError(null);
     setStatusMsg(null);
     if (isExportDateRangeInvalid) {
@@ -634,14 +635,22 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         endDate: exportToDate,
         dateFormat,
         hideBalances,
+        returnBase64: share || isAndroidReportDevice(),
       });
+      if (share && result.base64) await sharePdfReport(result.fileName, result.base64);
+      else if (result.base64) await saveAndroidPdfReport(result.fileName, result.base64);
       setShowExportModal(false);
+      if (share) {
+        setStatusMsg('Share sheet opened for the PDF report.');
+        return;
+      }
       setStatusMsg(
         `Exported ${result.transactionCount} transaction${
           result.transactionCount === 1 ? '' : 's'
         } to PDF (${result.fileName}).`
       );
     } catch (err) {
+      if (isReportCancelled(err)) return;
       setError(err instanceof Error ? err.message : 'Unable to export PDF report.');
     } finally {
       setExporting(false);
@@ -1223,6 +1232,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             {/* Modal Body */}
             <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
               {/* Timespan Presets */}
+              <p className="text-xs text-[#64748B] dark:text-[#A4B1C4]">
+                CSV files include amounts, references and notes even when balances are hidden. Share only with trusted recipients.
+              </p>
+              {error && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{error}</p>}
               <div>
                 <div className="mb-2 text-xs font-medium text-[#64748B] dark:text-[#A4B1C4]">
                   Timespan Preset
@@ -1463,7 +1476,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   disabled={
                     exporting || isExportDateRangeInvalid || exportTransactionsList.length === 0
                   }
-                  onClick={handleConfirmExportCsv}
+                  onClick={() => void handleConfirmExportCsv()}
                   className="fw-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs disabled:opacity-50"
                 >
                   <Download className="h-3.5 w-3.5" />
@@ -1476,7 +1489,27 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   disabled={
                     exporting || isExportDateRangeInvalid || exportTransactionsList.length === 0
                   }
-                  onClick={handleConfirmExportPdf}
+                  onClick={() => void handleConfirmExportCsv(true)}
+                  className="fw-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs disabled:opacity-50"
+                >
+                  <Share2 className="h-3.5 w-3.5" /> Share CSV
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    exporting || isExportDateRangeInvalid || exportTransactionsList.length === 0
+                  }
+                  onClick={() => void handleConfirmExportPdf(true)}
+                  className="fw-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs disabled:opacity-50"
+                >
+                  <Share2 className="h-3.5 w-3.5" /> Share PDF
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    exporting || isExportDateRangeInvalid || exportTransactionsList.length === 0
+                  }
+                  onClick={() => void handleConfirmExportPdf()}
                   className="fw-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs disabled:opacity-50"
                 >
                   <FileText className="h-3.5 w-3.5" />

@@ -1998,7 +1998,7 @@ export function buildTransactionsCsv(
 ): string {
   const esc = (v: string) => {
     const str = String(v ?? '');
-    const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+    const safe = /^[\t\r\n]|^\s*[=+\-@]/.test(str) ? `'${str}` : str;
     return `"${safe.replace(/"/g, '""')}"`;
   };
   const header = [

@@ -3,6 +3,11 @@ package com.smswallet.finance;
 import android.content.SharedPreferences;
 import android.content.Intent;
 import android.app.Activity;
+import android.content.ClipData;
+import android.util.Base64;
+import androidx.core.content.FileProvider;
+import java.io.File;
+import java.io.FileOutputStream;
 import androidx.activity.result.ActivityResult;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -17,14 +22,27 @@ import java.util.concurrent.TimeUnit;
 })
 public class DevicePlugin extends Plugin {
     @PluginMethod public void saveBackup(PluginCall call) {
+        openDocumentPicker(call, "application/json", "wallet-backup.json");
+    }
+
+    @PluginMethod public void saveReport(PluginCall call) {
+        String mime = call.getString("mimeType", "");
+        if (!mime.equals("text/csv") && !mime.equals("application/pdf")) {
+            call.reject("Unsupported report format.");
+            return;
+        }
+        openDocumentPicker(call, mime, mime.equals("text/csv") ? "transactions.csv" : "transactions.pdf");
+    }
+
+    private void openDocumentPicker(PluginCall call, String mime, String defaultName) {
         if (call.getString("content") == null) {
-            call.reject("Backup content is missing.");
+            call.reject("Document content is missing.");
             return;
         }
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("application/json");
-        intent.putExtra(Intent.EXTRA_TITLE, call.getString("filename", "wallet-backup.json"));
+        intent.setType(mime);
+        intent.putExtra(Intent.EXTRA_TITLE, call.getString("filename", defaultName));
         try {
             startActivityForResult(call, intent, "writeBackup");
         } catch (Exception e) {
@@ -32,21 +50,63 @@ public class DevicePlugin extends Plugin {
         }
     }
 
+    private byte[] documentBytes(PluginCall call) {
+        String content = call.getString("content", "");
+        return call.getBoolean("base64", false)
+            ? Base64.decode(content, Base64.DEFAULT) : content.getBytes(StandardCharsets.UTF_8);
+    }
+
+    @PluginMethod public void shareReport(PluginCall call) {
+        if (call.getString("content") == null) {
+            call.reject("Report content is missing.");
+            return;
+        }
+        String mime = call.getString("mimeType", "text/csv");
+        if (!mime.equals("text/csv") && !mime.equals("application/pdf")) {
+            call.reject("Unsupported report format.");
+            return;
+        }
+        new Thread(() -> {
+            try {
+                File dir = new File(getContext().getCacheDir(), "shared-reports");
+                if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("Cannot create cache");
+                File[] old = dir.listFiles();
+                if (old != null) for (File file : old) {
+                    if (System.currentTimeMillis() - file.lastModified() > 86400000L) file.delete();
+                }
+                File file = File.createTempFile("transactions-", mime.equals("text/csv") ? ".csv" : ".pdf", dir);
+                try (FileOutputStream out = new FileOutputStream(file)) { out.write(documentBytes(call)); }
+                android.net.Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType(mime);
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.setClipData(ClipData.newRawUri("Transaction report", uri));
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                getActivity().runOnUiThread(() -> {
+                    try {
+                        getActivity().startActivity(Intent.createChooser(send, "Share transaction report"));
+                        call.resolve();
+                    } catch (Exception e) { call.reject("Unable to open sharing."); }
+                });
+            } catch (Exception e) { call.reject("Unable to prepare the report."); }
+        }).start();
+    }
+
     @ActivityCallback private void writeBackup(PluginCall call, ActivityResult result) {
         if (call == null) return;
         if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null ||
             result.getData().getData() == null) {
-            call.reject("Backup save cancelled.", "CANCELLED");
+            call.reject("Save cancelled.", "CANCELLED");
             return;
         }
         android.net.Uri destination = result.getData().getData();
         new Thread(() -> {
             try (OutputStream stream = getContext().getContentResolver().openOutputStream(destination)) {
                 if (stream == null) throw new java.io.IOException("Cannot open destination");
-                stream.write(call.getString("content", "").getBytes(StandardCharsets.UTF_8));
+                stream.write(documentBytes(call));
                 call.resolve();
             } catch (Exception e) {
-                call.reject("Unable to write the backup file.");
+                call.reject("Unable to write the file.");
             }
         }).start();
     }
