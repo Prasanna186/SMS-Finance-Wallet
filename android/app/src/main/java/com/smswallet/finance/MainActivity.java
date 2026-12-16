@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
     private Button gate;
     private boolean prompting;
     private boolean foreground;
+    private boolean unlockGranted;
     private PluginCall pending;
 
     @Override public void onCreate(android.os.Bundle state) {
@@ -41,21 +42,42 @@ public class MainActivity extends BridgeActivity {
 
     @Override public void onStop() {
         foreground = false;
-        if (locked()) cover();
+        if (locked()) {
+            unlockGranted = false;
+            cover();
+        }
         super.onStop();
     }
 
     @Override public void onResume() {
         super.onResume();
         foreground = true;
-        if (gate != null && gate.getVisibility() == View.VISIBLE) authenticate(null);
+        if (gate != null && gate.getVisibility() == View.VISIBLE) {
+            if (unlockGranted) reveal();
+            else if (!prompting) authenticate(null);
+        }
+    }
+
+    private void reveal() {
+        if (gate != null) gate.setVisibility(View.GONE);
+        bridge.getWebView().setVisibility(View.VISIBLE);
+    }
+
+    boolean canUseLock() {
+        int modes = BiometricManager.Authenticators.BIOMETRIC_STRONG |
+                    BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+        return Build.VERSION.SDK_INT >= 30 &&
+            BiometricManager.from(this).canAuthenticate(modes) == BiometricManager.BIOMETRIC_SUCCESS;
     }
 
     void authenticate(PluginCall change) {
         int modes = BiometricManager.Authenticators.BIOMETRIC_STRONG |
                     BiometricManager.Authenticators.DEVICE_CREDENTIAL;
-        if (prompting || Build.VERSION.SDK_INT < 30 ||
-            BiometricManager.from(this).canAuthenticate(modes) != BiometricManager.BIOMETRIC_SUCCESS) {
+        if (prompting) {
+            if (change != null) change.reject("An unlock prompt is already open.");
+            return;
+        }
+        if (!canUseLock()) {
             if (change != null) change.reject("Use Android 11 or newer with a screen lock configured.");
             else if (gate != null) gate.setText("Unlock unavailable. Check device security and tap to retry.");
             return;
@@ -71,6 +93,7 @@ public class MainActivity extends BridgeActivity {
                 }
                 @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
                     prompting = false;
+                    unlockGranted = true;
                     if (pending != null) {
                         boolean enable = !locked();
                         getSharedPreferences("wallet_device", MODE_PRIVATE).edit().putBoolean("lock",enable).apply();
@@ -79,10 +102,7 @@ public class MainActivity extends BridgeActivity {
                         pending.resolve();
                         pending = null;
                     }
-                    if (foreground || !locked()) {
-                        if (gate != null) gate.setVisibility(View.GONE);
-                        bridge.getWebView().setVisibility(View.VISIBLE);
-                    }
+                    if (foreground || !locked()) reveal();
                 }
             });
         prompt.authenticate(new BiometricPrompt.PromptInfo.Builder()

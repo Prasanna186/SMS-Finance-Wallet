@@ -18,6 +18,7 @@ public class DevicePlugin extends Plugin {
     @PluginMethod public void status(PluginCall call) {
         JSObject state = new JSObject();
         state.put("locked", ((MainActivity)getActivity()).locked());
+        state.put("lockAvailable", ((MainActivity)getActivity()).canUseLock());
         state.put("alerts", prefs().getBoolean("alerts",false) &&
             (Build.VERSION.SDK_INT < 33 || getPermissionState("notifications")==PermissionState.GRANTED));
         call.resolve(state);
