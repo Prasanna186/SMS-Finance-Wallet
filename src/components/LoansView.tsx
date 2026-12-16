@@ -11,7 +11,7 @@ const emptyForm = (): Form => ({ name: '', principal: '', outstanding: '', rate:
 const rupees = (paise: number) => String(paise / 100);
 const paise = (value: string) => value.trim() ? Math.round(Number(value) * 100) : NaN;
 
-export function LoansView({ hidden, dateFormat }: { hidden: boolean; dateFormat: 'DD/MM/YYYY' | 'YYYY-MM-DD' }) {
+export function LoansView({ hidden, dateFormat, onLoansChanged }: { hidden: boolean; dateFormat: 'DD/MM/YYYY' | 'YYYY-MM-DD'; onLoansChanged?: () => void }) {
   const [loans, setLoans] = useState<LoanRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -48,6 +48,7 @@ export function LoansView({ hidden, dateFormat }: { hidden: boolean; dateFormat:
       const input = details();
       const saved = editId ? await api.changeLoan(editId, 'edit', input) : await api.createLoan(input);
       setLoans(list => editId ? list.map(l => l.id === saved.id ? saved : l) : [...list, saved]);
+      onLoansChanged?.();
       setForm(null); setEditId(null); setNotice('Loan saved.');
     } catch (err) { setError(err instanceof Error ? err.message : 'Unable to save loan.'); }
     finally { setBusy(false); }
@@ -63,13 +64,14 @@ export function LoansView({ hidden, dateFormat }: { hidden: boolean; dateFormat:
     try {
       const updated = await api.changeLoan(id, action, action === 'pay' ? { amountPaise: paise(paymentAmount), date: paymentDate } : undefined);
       setLoans(list => list.map(l => l.id === id ? updated : l));
+      onLoansChanged?.();
       setPaymentId(null); setUndoId(null); setNotice(action === 'pay' ? 'Installment recorded.' : 'Last installment undone.');
     } catch (e) { setError(e instanceof Error ? e.message : 'Unable to update loan.'); }
     finally { setBusy(false); }
   };
   const remove = async (id: string) => {
     setBusy(true); setError('');
-    try { await api.deleteLoan(id); setLoans(list => list.filter(l => l.id !== id)); setDeleteId(null); setNotice('Loan removed.'); }
+    try { await api.deleteLoan(id); setLoans(list => list.filter(l => l.id !== id)); onLoansChanged?.(); setDeleteId(null); setNotice('Loan removed.'); }
     catch (e) { setError(e instanceof Error ? e.message : 'Unable to remove loan.'); }
     finally { setBusy(false); }
   };

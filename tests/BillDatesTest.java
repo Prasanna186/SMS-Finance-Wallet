@@ -11,5 +11,9 @@ public class BillDatesTest {
         assert BillDates.timing(first,"1,2").equals("today and tomorrow");
         assert BillDates.timing(first,"1").equals("today");
         assert BillDates.timing(first,"").isEmpty();
+        Calendar yearEnd = new GregorianCalendar(2026, Calendar.DECEMBER, 31);
+        assert BillDates.loanTiming(yearEnd,"2026-12-31,2027-01-01").equals("today and tomorrow");
+        assert BillDates.loanTiming(end,"2028-03-01").equals("tomorrow");
+        assert BillDates.loanTiming(first,"2026-01-01,2027-01-11").isEmpty();
     }
 }

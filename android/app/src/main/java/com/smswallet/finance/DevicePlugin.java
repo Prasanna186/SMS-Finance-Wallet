@@ -157,4 +157,9 @@ public class DevicePlugin extends Plugin {
         prefs().edit().putString("days",call.getString("days","")).apply();
         call.resolve();
     }
+
+    @PluginMethod public void syncLoanDates(PluginCall call) {
+        prefs().edit().putString("loanDates",call.getString("dates","")).apply();
+        call.resolve();
+    }
 }

@@ -1,15 +1,16 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { billCalendarEvents, calendarMonthDays, shiftCalendarMonth, type BillCalendarEvent } from '../../shared/billCalendar.ts';
-import type { AccountRecord, RecurringPaymentRecord } from '../../shared/types.ts';
+import type { AccountRecord, LoanRecord, RecurringPaymentRecord } from '../../shared/types.ts';
+import { api } from '../lib/api.ts';
 import { formatInrFromPaise, formatShortDate } from '../lib/format.ts';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const LABELS: Record<BillCalendarEvent['kind'], string> = {
-  RECURRING: 'Recurring', CARD_DUE: 'Card payment due', CARD_EMI: 'Card EMI',
+  RECURRING: 'Recurring', CARD_DUE: 'Card payment due', CARD_EMI: 'Card EMI', LOAN_EMI: 'Loan EMI',
 };
 const COLORS: Record<BillCalendarEvent['kind'], string> = {
-  RECURRING: 'bg-blue-500', CARD_DUE: 'bg-amber-500', CARD_EMI: 'bg-purple-500',
+  RECURRING: 'bg-blue-500', CARD_DUE: 'bg-amber-500', CARD_EMI: 'bg-purple-500', LOAN_EMI: 'bg-emerald-500',
 };
 
 export function BillCalendar({ recurring, accounts, today, hideBalances, dateFormat }: {
@@ -22,8 +23,15 @@ export function BillCalendar({ recurring, accounts, today, hideBalances, dateFor
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState(today);
   const [kind, setKind] = useState<'ALL' | BillCalendarEvent['kind']>('ALL');
+  const [loans, setLoans] = useState<LoanRecord[]>([]);
+  const [loanError, setLoanError] = useState(false);
+  const loadLoans = useCallback(async () => {
+    try { setLoans(await api.getLoans()); setLoanError(false); }
+    catch { setLoans([]); setLoanError(true); }
+  }, []);
+  useEffect(() => { void loadLoans(); }, [loadLoans]);
   const days = useMemo(() => calendarMonthDays(month), [month]);
-  const events = useMemo(() => billCalendarEvents(month, today, recurring, accounts), [month, today, recurring, accounts]);
+  const events = useMemo(() => billCalendarEvents(month, today, recurring, accounts, loans), [month, today, recurring, accounts, loans]);
   const visible = useMemo(() => events.filter(e => kind === 'ALL' || e.kind === kind), [events, kind]);
   const byDate = useMemo(() => {
     const map = new Map<string, BillCalendarEvent[]>();
@@ -46,10 +54,11 @@ export function BillCalendar({ recurring, accounts, today, hideBalances, dateFor
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-display text-base font-semibold">Bill Calendar</h2>
-          <p className="text-xs text-[var(--fw-text-muted)]">Scheduled bills and projected card dates.</p>
+          <p className="text-xs text-[var(--fw-text-muted)]">Scheduled bills, card dates and loan installments.</p>
         </div>
         <button type="button" onClick={goToday} className="fw-btn-secondary px-3 py-1.5 text-xs">Today</button>
       </div>
+      {loanError && <p role="alert" className="text-xs text-[var(--fw-text-muted)]">Loan dates could not be loaded. <button type="button" className="underline" onClick={() => void loadLoans()}>Retry</button></p>}
       <div className="flex items-center justify-between gap-2">
         <button type="button" onClick={() => navigate(-1)} aria-label="Previous month" className="fw-btn-secondary p-2"><ChevronLeft size={17} /></button>
         <h3 className="font-semibold" aria-live="polite">{monthLabel}</h3>
@@ -62,6 +71,7 @@ export function BillCalendar({ recurring, accounts, today, hideBalances, dateFor
           <option value="RECURRING">Recurring</option>
           <option value="CARD_DUE">Card payments</option>
           <option value="CARD_EMI">Card EMIs</option>
+          <option value="LOAN_EMI">Loan EMIs</option>
         </select>
       </label>
       <div className="grid grid-cols-7 gap-1">
@@ -103,7 +113,7 @@ export function BillCalendar({ recurring, accounts, today, hideBalances, dateFor
             </div>
           ))}
       </div>
-      <p className="text-[11px] text-[var(--fw-text-muted)]">Future dates are estimates from your current schedules. Card payment amounts come from your statement.</p>
+      <p className="text-[11px] text-[var(--fw-text-muted)]">Future dates and loan amounts are estimates from your current schedules. Card payment amounts come from your statement.</p>
     </section>
   );
 }

@@ -21,6 +21,11 @@ export function isLoanDate(value: string): boolean {
   return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }
 
+export function loanReminderDates(loans: LoanRecord[]): string[] {
+  return [...new Set(loans.filter(loan => loan.outstandingPaise > 0 && isLoanDate(loan.nextDueDate))
+    .map(loan => loan.nextDueDate))].sort();
+}
+
 export function estimateLoanSchedule(outstandingPaise: number, annualRatePct: number, emiPaise: number) {
   if (![outstandingPaise, annualRatePct, emiPaise].every(Number.isFinite) ||
       outstandingPaise < 0 || annualRatePct < 0 || annualRatePct > 100 || emiPaise <= 0) {

@@ -38,3 +38,17 @@ test('card dates exclude archived cards and avoid inventing a payment amount', (
   assert.equal(events[1].amountPaise, 5000);
   assert.equal(billCalendarEvents('2026-11', '2026-12-15', [], [card]).length, 0);
 });
+
+test('loan installments stop at payoff and clamp month-end dates', () => {
+  const loan = { id: 'l1', name: 'Home loan', nextDueDate: '2028-01-31', outstandingPaise: 25000,
+    annualRatePct: 0, emiPaise: 10000 };
+  const events = month => billCalendarEvents(month, '2028-01-15', [], [], [loan]);
+  assert.deepEqual(events('2028-01').map(e => [e.date, e.kind, e.amountPaise, e.projected]),
+    [['2028-01-31', 'LOAN_EMI', 10000, false]]);
+  assert.equal(events('2028-02')[0].date, '2028-02-29');
+  assert.deepEqual(events('2028-03').map(e => [e.date, e.amountPaise]), [['2028-03-29', 5000]]);
+  assert.equal(events('2028-04').length, 0);
+  assert.equal(billCalendarEvents('2028-01', '2028-02-01', [], [], [loan])[0].overdue, true);
+  assert.equal(billCalendarEvents('2028-01', '2028-01-15', [], [], [{ ...loan, outstandingPaise: 0 }]).length, 0);
+  assert.equal(billCalendarEvents('2028-02', '2028-01-15', [], [], [{ ...loan, annualRatePct: 100, emiPaise: 1 }]).length, 0);
+});

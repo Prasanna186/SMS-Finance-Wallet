@@ -1,12 +1,14 @@
-import type { AccountRecord, RecurrenceFrequency, RecurringPaymentRecord } from './types.ts';
+import type { AccountRecord, LoanRecord, RecurrenceFrequency, RecurringPaymentRecord } from './types.ts';
+import { estimateLoanSchedule, isLoanDate } from './loans.ts';
+import { nextRecurringDate } from './recurring.ts';
 
 export interface BillCalendarEvent {
   id: string;
   date: string;
   title: string;
-  kind: 'RECURRING' | 'CARD_DUE' | 'CARD_EMI';
+  kind: 'RECURRING' | 'CARD_DUE' | 'CARD_EMI' | 'LOAN_EMI';
   amountPaise?: number;
-  accountId: string;
+  accountId?: string;
   overdue: boolean;
   projected: boolean;
 }
@@ -64,7 +66,7 @@ function occurrence(start: Date, frequency: RecurrenceFrequency, index: number):
 }
 
 export function billCalendarEvents(
-  month: string, today: string, recurring: RecurringPaymentRecord[], accounts: AccountRecord[]
+  month: string, today: string, recurring: RecurringPaymentRecord[], accounts: AccountRecord[], loans: LoanRecord[] = []
 ): BillCalendarEvent[] {
   const first = parseDate(month + '-01');
   const now = parseDate(today);
@@ -104,6 +106,20 @@ export function billCalendarEvents(
       events.push({ id: kind + ':' + card.id + ':' + date, date, title: card.name, kind,
         accountId: card.id, overdue: false, projected: true,
         ...(kind === 'CARD_EMI' && card.emiAmountPaise ? { amountPaise: card.emiAmountPaise } : {}) });
+    }
+  }
+  for (const loan of loans) {
+    if (loan.outstandingPaise <= 0 || !isLoanDate(loan.nextDueDate)) continue;
+    const schedule = estimateLoanSchedule(loan.outstandingPaise, loan.annualRatePct, loan.emiPaise);
+    let date = loan.nextDueDate;
+    const count = Math.max(1, schedule.rows.length);
+    for (let index = 0; index < count && date <= iso(end); index++) {
+      if (date >= iso(first) && (index === 0 || date >= today)) {
+        events.push({ id: 'loan:' + loan.id + ':' + date, date, title: loan.name, kind: 'LOAN_EMI',
+          amountPaise: schedule.rows[index]?.paymentPaise ?? loan.emiPaise,
+          overdue: index === 0 && date < today, projected: index > 0 });
+      }
+      date = nextRecurringDate(date, 'MONTHLY');
     }
   }
   return events.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id));

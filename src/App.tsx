@@ -59,6 +59,7 @@ import type {
 } from '../shared/types.ts';
 import { AccountsView } from './components/AccountsView.tsx';
 import { LoansView } from './components/LoansView.tsx';
+import { loanReminderDates } from '../shared/loans.ts';
 import { AnalyticsHealthView } from './components/AnalyticsHealthView.tsx';
 import { AuthScreen } from './components/AuthScreen.tsx';
 import { BrandLogo } from './components/BrandLogo.tsx';
@@ -132,6 +133,7 @@ const NAV_SECTIONS: Array<'Overview' | 'Money & Cards' | 'Planning & Insights' |
 
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
+  const [loanSyncRevision, setLoanSyncRevision] = useState(0);
   const [workspaceSync, setWorkspaceSync] = useState<{ uid: string; status: WorkspaceSyncStatus }>();
   const [pendingAlerts, setPendingAlerts] = useState(0);
   useEffect(() => {
@@ -371,6 +373,7 @@ export default function App() {
   const handleLogout = async () => {
     if (androidAlerts) {
       await device.syncDays({days:''}).catch(()=>{});
+      await device.syncLoanDates({dates:''}).catch(()=>{});
       await device.reminders({enable:false}).catch(()=>{});
     }
     if (androidAlerts) await bankAlerts.disable().catch(() => {});
@@ -434,6 +437,30 @@ export default function App() {
       void device.syncDays({days:billDays}).catch(()=>{});
     }
   },[billDays,authRestoring,user,dashboard]);
+
+  const reminderUserId = user?.id;
+  const loanRemindersEnabled = !!user && user.preferences.notifyUpcomingBills !== false;
+  useEffect(() => {
+    if (!androidAlerts || authRestoring) return;
+    let active = true;
+    void device.syncLoanDates({ dates: '' }).catch(() => {});
+    const sync = async () => {
+      if (!reminderUserId || !loanRemindersEnabled) {
+        await device.syncLoanDates({ dates: '' }).catch(() => {});
+        return;
+      }
+      try {
+        const loans = await api.getLoans();
+        if (active) await device.syncLoanDates({ dates: loanReminderDates(loans).join(',') });
+      } catch {
+        if (active) await device.syncLoanDates({ dates: '' }).catch(() => {});
+      }
+    };
+    void sync();
+    const onVisible = () => { if (document.visibilityState === 'visible') void sync(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { active = false; document.removeEventListener('visibilitychange', onVisible); };
+  }, [authRestoring, reminderUserId, loanRemindersEnabled, loanSyncRevision]);
 
   const creditCardAlerts = useMemo<CreditCardScheduleAlert[]>(() => {
     if (!dashboard || !user || user.preferences.notifyUpcomingBills === false) return [];
@@ -1082,7 +1109,7 @@ export default function App() {
                   />
                 )}
 
-                {activeTab === 'loans' && <LoansView hidden={hideBalances} dateFormat={user.preferences.dateFormat} />}
+                {activeTab === 'loans' && <LoansView hidden={hideBalances} dateFormat={user.preferences.dateFormat} onLoansChanged={() => setLoanSyncRevision(n => n + 1)} />}
 
                 {activeTab === 'credit-cards' && (
                   <CreditCardsView

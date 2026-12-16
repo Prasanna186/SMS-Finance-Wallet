@@ -23,7 +23,7 @@ jobs:
       - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
       - run: bun install --frozen-lockfile
       - run: node --import tsx --test --test-force-exit tests/*.test.mjs
-      - name: Check card reminder dates
+      - name: Check bill and loan reminder dates
         run: |
           javac -d "$RUNNER_TEMP" android/app/src/main/java/com/smswallet/finance/BillDates.java tests/BillDatesTest.java
           java -ea -cp "$RUNNER_TEMP" com.smswallet.finance.BillDatesTest
