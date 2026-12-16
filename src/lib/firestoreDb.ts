@@ -1,4 +1,6 @@
 import { nextRecurringDate } from '../../shared/recurring.ts';
+import { getWorkspaceSyncStatus, type CollectionSyncState, type WorkspaceSyncStatus } from '../../shared/workspaceSync';
+export type { WorkspaceSyncStatus } from '../../shared/workspaceSync';
 import { goalError, recordSavings } from '../../shared/savings.ts';
 import { walletDate } from '../../shared/financeEngine.ts';
 import { apiUrl } from './apiUrl';
@@ -436,7 +438,10 @@ export function clearFirestoreCache(): void {
   loadingPromise = null;
 }
 
-export function subscribeToUserWorkspace(onRemoteChange: () => void): () => void {
+export function subscribeToUserWorkspace(
+  onRemoteChange: () => void,
+  onStatus?: (status: WorkspaceSyncStatus) => void
+): () => void {
   const fbUser = auth.currentUser;
   if (!fbUser || !fbUser.emailVerified) {
     return () => {};
@@ -446,6 +451,10 @@ export function subscribeToUserWorkspace(onRemoteChange: () => void): () => void
     'accounts', 'categories', 'transactions', 'ledgerEntries', 'budgets', 'goals',
     'recurringPayments', 'scenarios', 'importBatches', 'notifications',
   ];
+  const states = new Map<string, CollectionSyncState>();
+  const reportStatus = () => {
+    onStatus?.(getWorkspaceSyncStatus([...states.values()], subscriptions.length));
+  };
 
   let debounceTimer: number | null = null;
   const triggerSync = () => {
@@ -473,17 +482,22 @@ export function subscribeToUserWorkspace(onRemoteChange: () => void): () => void
     );
     return onSnapshot(
       q,
+      { includeMetadataChanges: true },
       (snapshot) => {
+        states.set(subName, { fromCache: snapshot.metadata.fromCache, pending: snapshot.metadata.hasPendingWrites });
+        reportStatus();
         if (isInitial) {
           isInitial = false;
           return;
         }
-        if (snapshot.metadata.hasPendingWrites) {
+        if (snapshot.metadata.hasPendingWrites || snapshot.docChanges().length === 0) {
           return;
         }
         triggerSync();
       },
       (error) => {
+        states.set(subName, { fromCache: true, pending: false, error: true });
+        reportStatus();
         try {
           handleFirestoreError(error, OperationType.LIST, subPath);
         } catch {

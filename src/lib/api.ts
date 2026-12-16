@@ -32,6 +32,7 @@ import {
   firestoreDb,
   registerLegacyTokenGetter,
   subscribeToUserWorkspace,
+  type WorkspaceSyncStatus,
 } from './firestoreDb.ts';
 
 let authToken: string | null = null;
@@ -713,6 +714,6 @@ export const api = {
     clearFirestoreCache();
   },
 
-  subscribeRealtimeSync: (onRemoteChange: () => void) =>
-    isFirestoreSession() ? subscribeToUserWorkspace(onRemoteChange) : () => {},
+  subscribeRealtimeSync: (onRemoteChange: () => void, onStatus?: (status: WorkspaceSyncStatus) => void) =>
+    isFirestoreSession() ? subscribeToUserWorkspace(onRemoteChange, onStatus) : () => {},
 };

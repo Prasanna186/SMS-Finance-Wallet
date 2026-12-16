@@ -1,5 +1,7 @@
 import { SavingsGoalsView } from './components/SavingsGoalsView';
 import { DeviceSettings, device } from './components/DeviceSettings';
+import { WorkspaceSyncIndicator } from './components/WorkspaceSyncIndicator';
+import type { WorkspaceSyncStatus } from './lib/firestoreDb';
 import { PullRefresh } from './components/MobileControls';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -126,6 +128,7 @@ const NAV_SECTIONS: Array<'Overview' | 'Money & Cards' | 'Planning & Insights' |
 
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
+  const [workspaceSync, setWorkspaceSync] = useState<{ uid: string; status: WorkspaceSyncStatus }>();
   const [pendingAlerts, setPendingAlerts] = useState(0);
   useEffect(() => {
     if (!androidAlerts) return;
@@ -323,9 +326,10 @@ export default function App() {
 
   useEffect(() => {
     if (!user?.id) return;
+    const uid = user.id;
     return api.subscribeRealtimeSync(() => {
       void loadWorkspaceRef.current();
-    });
+    }, status => setWorkspaceSync({ uid, status }));
   }, [user?.id]);
 
   const handleToggleHideBalances = async () => {
@@ -984,6 +988,7 @@ export default function App() {
           {/* Content Area */}
           <PullRefresh refresh={async () => { api.refreshCloudCache(); await loadWorkspaceData(); }}>
           <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 py-4 pb-24 sm:p-8 lg:pb-8">
+            <WorkspaceSyncIndicator status={workspaceSync?.uid === user.id ? workspaceSync.status : undefined}/>
             {loadError && (
               <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#DC2626]/25 bg-[#DC2626]/8 px-4 py-3 text-sm text-[#DC2626] dark:border-[#F87171]/30 dark:bg-[#F87171]/10 dark:text-[#F87171]">
                 <span>{loadError}</span>
