@@ -25,9 +25,11 @@ import { formatInrFromPaise, formatShortDate } from '../lib/format.ts';
 import { AnimatedInr } from './AnimatedNumber.tsx';
 import { RechartsCategoryPieChart } from './RechartsCategoryPieChart.tsx';
 import { WalletGreeting } from './WalletGreeting';
+import type { WalletPersonalization } from '../../shared/personalization';
 
 interface DashboardViewProps {
   user: UserProfile;
+  personalization: WalletPersonalization;
   data: DashboardResponse;
   categories: CategoryRecord[];
   transactions: TransactionRecord[];
@@ -61,6 +63,7 @@ const TIME_PRESETS: Array<{ value: TimeRangePreset; label: string }> = [
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   user,
+  personalization,
   data,
   categories,
   transactions,
@@ -88,6 +91,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     } finally { setRecycling(false); }
   }
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!personalization.sections.spending) setSelectedCategoryId(null);
+  }, [personalization.sections.spending]);
 
   const creditCards = useMemo(
     () => data.accounts.filter((a) => a.type === 'CREDIT_CARD'),
@@ -159,7 +165,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   ].sort((a,b) => a.date.localeCompare(b.date));
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="wallet-dashboard space-y-4 sm:space-y-5">
       <WalletGreeting name={user.name} timezone={user.preferences.timezone} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <select className="fw-input min-h-11 px-3 text-sm font-semibold" aria-label="Spending period"
@@ -213,7 +219,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      <nav aria-label="Quick actions" className="grid grid-cols-4 gap-2">
+      {personalization.sections.shortcuts && <nav aria-label="Quick actions" className="grid grid-cols-4 gap-2">
         {([
           ['Income', ArrowDownRight, () => onOpenAddTransaction('INCOME')],
           ['Expense', ArrowUpRight, () => onOpenAddTransaction('EXPENSE')],
@@ -225,10 +231,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {label}
           </button>
         ))}
-      </nav>
+      </nav>}
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <button className="fw-card fw-card-interactive flex min-w-0 flex-col justify-center gap-3 p-4 text-left sm:p-5" onClick={() => onNavigate('budgets')}>
+      {(personalization.sections.budget || personalization.sections.payments) && <div className={'grid gap-4 ' + (personalization.sections.budget && personalization.sections.payments ? 'md:grid-cols-2' : '')}>
+        {personalization.sections.budget && <button className="fw-card fw-card-interactive flex min-w-0 flex-col justify-center gap-3 p-4 text-left sm:p-5" onClick={() => onNavigate('budgets')}>
           <span className="flex w-full items-center gap-2 font-semibold"><PiggyBank size={19}/>{month} budget<ChevronRight className="ml-auto" size={16}/></span>
           {budget.totalLimitPaise > 0 ? <>
             <span className="flex w-full flex-wrap justify-between gap-1 text-sm">
@@ -241,8 +247,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </span>
             <span className="text-xs text-slate-500 dark:text-slate-300">{money(budget.totalSpentPaise)} spent of {money(budget.totalLimitPaise)}</span>
           </> : <span className="text-sm">Set a spending limit for this month →</span>}
-        </button>
-        <section className="fw-card min-w-0 p-4 sm:p-5">
+        </button>}
+        {personalization.sections.payments && <section className="fw-card min-w-0 p-4 sm:p-5">
           <div className="mb-1 flex items-center justify-between gap-2">
             <h2 className="font-semibold">Upcoming payments</h2>
             <button onClick={() => onNavigate('recurring')} className="py-2 text-xs font-medium text-blue-600 dark:text-blue-300">Manage bills</button>
@@ -258,15 +264,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <strong>{p.amount ? money(p.amount) : 'View'}</strong><ChevronRight size={14}/>
             </button>
           ))}
-        </section>
-      </div>
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        </section>}
+      </div>}
+      {(personalization.sections.spending || personalization.sections.activity) && <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Spending Breakdown */}
-        <motion.section
+        {personalization.sections.spending && <motion.section
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.18 }}
-          className="fw-card p-5 lg:col-span-7"
+          className={'fw-card p-5 ' + (personalization.sections.activity ? 'lg:col-span-7' : 'lg:col-span-12')}
         >
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
@@ -348,14 +354,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
           )}
-        </motion.section>
+        </motion.section>}
 
         {/* Right: Recent Activity */}
-        <motion.section
+        {personalization.sections.activity && <motion.section
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.18, delay: 0.04 }}
-          className="fw-card order-first flex flex-col p-4 lg:order-none lg:col-span-5"
+          className={'fw-card order-first flex flex-col p-4 lg:order-none ' + (personalization.sections.spending ? 'lg:col-span-5' : 'lg:col-span-12')}
         >
           <div className="mb-4 flex items-center justify-between gap-2">
             <div>
@@ -463,8 +469,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               })}
             </div>
           )}
-        </motion.section>
-      </div>
+        </motion.section>}
+      </div>}
     </div>
   );
 };

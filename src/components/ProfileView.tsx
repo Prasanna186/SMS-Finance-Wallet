@@ -42,9 +42,13 @@ import { formatShortDate } from '../lib/format.ts';
 import { ThemeSwitcher } from './ThemeSwitcher.tsx';
 import { ProfileDialog } from './ProfileDialog.tsx';
 import { UpdateSettings } from './UpdateSettings';
+import { PersonalizationSettings } from './PersonalizationSettings';
+import type { WalletPersonalization } from '../../shared/personalization';
 
 interface ProfileViewProps {
   user: UserProfile;
+  personalization: WalletPersonalization;
+  onPersonalizationChange: (value: WalletPersonalization) => boolean;
   dashboard: DashboardResponse;
   accounts: AccountRecord[];
   transactions: TransactionRecord[];
@@ -92,6 +96,8 @@ function ProfileAction({ icon: Icon, title, description, onClick, disabled = fal
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
   user,
+  personalization,
+  onPersonalizationChange,
   accounts,
   transactions,
   onUserUpdated,
@@ -496,6 +502,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <input type="checkbox" role="switch" checked={user.preferences.privacyHideBalances} disabled={prefBusy} onChange={e => void handleQuickPrefToggle({ privacyHideBalances: e.target.checked })} className="size-5 accent-[var(--fw-secondary)]" />
       </label>
     </section>
+
+    <PersonalizationSettings value={personalization} onChange={onPersonalizationChange} />
 
     <section className="fw-card overflow-hidden">
       <div className="px-4 pt-4 sm:px-5 sm:pt-5">

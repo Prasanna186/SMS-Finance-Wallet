@@ -75,6 +75,7 @@ import { TransactionModal } from './components/TransactionModal.tsx';
 import { TransactionsView } from './components/TransactionsView.tsx';
 import { api, getAuthToken, setAuthToken } from './lib/api.ts';
 import { cloudSnapshotsEnabled, createCloudSnapshot } from './lib/cloudSnapshots';
+import { useWalletPersonalization } from './lib/personalization';
 import { formatInrFromPaise } from './lib/format.ts';
 import {
   signOutFirebase,
@@ -134,6 +135,7 @@ const NAV_SECTIONS: Array<'Overview' | 'Money & Cards' | 'Planning & Insights' |
 
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
+  const { personalization, updatePersonalization } = useWalletPersonalization(user?.id);
   const [loanSyncRevision, setLoanSyncRevision] = useState(0);
   const [workspaceSync, setWorkspaceSync] = useState<{ uid: string; status: WorkspaceSyncStatus }>();
   const [pendingAlerts, setPendingAlerts] = useState(0);
@@ -1085,6 +1087,7 @@ export default function App() {
                 )}
                 {activeTab === 'dashboard' && (
                   <DashboardView onToggleBalance={handleToggleHideBalances}
+                    personalization={personalization}
                     user={user}
                     data={dashboard}
                     categories={categories}
@@ -1246,6 +1249,8 @@ export default function App() {
                 {activeTab === 'profile' && (
                   <ProfileView
                     user={user}
+                    personalization={personalization}
+                    onPersonalizationChange={updatePersonalization}
                     dashboard={dashboard}
                     accounts={dashboard.accounts}
                     transactions={transactions}

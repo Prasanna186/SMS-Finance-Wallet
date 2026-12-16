@@ -399,3 +399,79 @@
     scroll-behavior: auto !important;
   }
 }
+
+html[data-wallet-accent="teal"] {
+  --fw-secondary: #0f766e;
+  --fw-secondary-soft: #0f766e1a;
+  --fw-secondary-ring: #0f766e33;
+  --fw-primary: #0f766e;
+  --fw-primary-soft: #0f766e1a;
+}
+html[data-wallet-accent="purple"] {
+  --fw-secondary: #7c3aed;
+  --fw-secondary-soft: #7c3aed1a;
+  --fw-secondary-ring: #7c3aed33;
+  --fw-primary: #6d28d9;
+  --fw-primary-soft: #7c3aed1a;
+}
+html[data-wallet-accent="rose"] {
+  --fw-secondary: #be185d;
+  --fw-secondary-soft: #be185d1a;
+  --fw-secondary-ring: #be185d33;
+  --fw-primary: #be185d;
+  --fw-primary-soft: #be185d1a;
+}
+html.dark[data-wallet-accent="teal"] {
+  --fw-secondary: #5eead4;
+  --fw-secondary-soft: #5eead426;
+  --fw-secondary-ring: #5eead44d;
+  --fw-primary: #5eead4;
+  --fw-primary-soft: #5eead426;
+}
+html.dark[data-wallet-accent="purple"] {
+  --fw-secondary: #c4b5fd;
+  --fw-secondary-soft: #c4b5fd26;
+  --fw-secondary-ring: #c4b5fd4d;
+  --fw-primary: #c4b5fd;
+  --fw-primary-soft: #c4b5fd26;
+}
+html.dark[data-wallet-accent="rose"] {
+  --fw-secondary: #f9a8d4;
+  --fw-secondary-soft: #f9a8d426;
+  --fw-secondary-ring: #f9a8d44d;
+  --fw-primary: #f9a8d4;
+  --fw-primary-soft: #f9a8d426;
+}
+.personalization-option {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .4rem;
+  padding: .5rem;
+  border: 1px solid var(--fw-border);
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: .8rem;
+}
+.personalization-option:has(input:checked) {
+  border-color: var(--fw-secondary);
+  background: var(--fw-secondary-soft);
+}
+.personalization-option input { accent-color: var(--fw-secondary); }
+.accent-swatch { width: 16px; height: 16px; border-radius: 50%; }
+.swatch-blue { background: #2563eb; }
+.swatch-teal { background: #0f766e; }
+.swatch-purple { background: #7c3aed; }
+.swatch-rose { background: #be185d; }
+html[data-wallet-density="compact"] .fw-card.p-4,
+html[data-wallet-density="compact"] .fw-card.p-5 {
+  padding: .875rem !important;
+}
+html[data-wallet-density="compact"] .wallet-dashboard {
+  --tw-space-y-reverse: 0;
+}
+html[data-wallet-density="compact"] .wallet-dashboard > :not(:last-child) {
+  margin-block-end: .75rem !important;
+}
