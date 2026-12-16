@@ -1,4 +1,5 @@
 import { SwipeRow, CategoryIcon } from './MobileControls';
+import { DuplicateReview } from './DuplicateReview.tsx';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
@@ -352,7 +353,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       await api.deleteTransaction(id);
       setStatusMsg('Moved to recycle bin. Balances recalculated.');
       if (bin) setBin(await api.recycled());
-      onRefresh();
+      await onRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to delete transaction.');
     } finally {
@@ -713,6 +714,9 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           {error}
         </div>
       )}
+
+      <DuplicateReview transactions={transactions} accounts={accounts} categories={categories}
+        hidden={hideBalances} dateFormat={dateFormat} busy={!!busyId} onEdit={onEdit} onRecycle={handleDelete} />
 
       {initialFilterIds && initialFilterIds.length > 0 && (
         <div className="flex items-center justify-between rounded-[10px] border border-[#2563EB]/30 bg-[#2563EB]/10 px-4 py-2.5 text-xs text-[#0B1F4D] dark:border-[#5B91FF]/30 dark:bg-[#5B91FF]/15 dark:text-[#F3F6FC]">
