@@ -32,6 +32,21 @@ const loan = (uid) => ({
   createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
 });
 
+test('only the owner can change category keywords', async () => {
+  const alice = signedIn('alice');
+  const bob = signedIn('bob');
+  const path = 'users/alice/categories/food';
+  const ref = doc(alice, path);
+  await assertSucceeds(setDoc(ref, {
+    id: 'food', userId: 'alice', name: 'Food', kind: 'EXPENSE', color: '#123456',
+    icon: 'Tag', merchantKeywords: ['cafe'], isDefault: false, createdAt: serverTimestamp(),
+  }));
+  await assertSucceeds(updateDoc(ref, { merchantKeywords: ['cafe', 'bakery'] }));
+  await assertFails(updateDoc(doc(bob, path), { merchantKeywords: ['other'] }));
+  await assertFails(updateDoc(ref, { name: 'Changed', merchantKeywords: [] }));
+  await assertFails(updateDoc(ref, { merchantKeywords: Array(41).fill('x') }));
+});
+
 test('profile photos are private, bounded and owner managed', async () => {
   const alice = signedIn('alice');
   const path = 'users/alice/profileImages/avatar';

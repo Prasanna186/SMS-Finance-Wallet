@@ -400,6 +400,13 @@ export const api = {
       ? firestoreDb.getCategories()
       : request<{ categories: CategoryRecord[] }>('/api/v1/categories'),
 
+  updateCategoryKeywords: (id: string, keywords: string[]) =>
+    isFirestoreSession()
+      ? firestoreDb.updateCategoryKeywords(id, keywords)
+      : request<{ category: CategoryRecord }>(`/api/v1/categories/${encodeURIComponent(id)}/keywords`, {
+          method: 'PATCH', body: JSON.stringify({ keywords }),
+        }),
+
   createCategory: (payload: {
     name: string;
     kind: 'INCOME' | 'EXPENSE';

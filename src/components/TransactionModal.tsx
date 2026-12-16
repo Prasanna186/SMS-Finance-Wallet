@@ -7,6 +7,7 @@ import type {
   TransactionType,
 } from '../../shared/types.ts';
 import { api } from '../lib/api.ts';
+import { matchMerchantCategory } from '../../shared/financeEngine.ts';
 import { formatAccountOptionLabel } from '../lib/format.ts';
 
 interface TransactionModalProps {
@@ -209,8 +210,22 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     [amountInr, canAiCategorize, description, filteredCategories, merchant, txType]
   );
 
+  const matchedRuleCategory = useMemo(() => {
+    if (!canAiCategorize) return undefined;
+    const kind = txType === 'INCOME' || txType === 'REFUND' ? 'INCOME' : 'EXPENSE';
+    return matchMerchantCategory(filteredCategories, `${merchant} ${description}`, kind);
+  }, [canAiCategorize, txType, filteredCategories, merchant, description]);
+
   useEffect(() => {
-    if (editingTx || !canAiCategorize || manualCategoryPicked) {
+    if (editingTx || manualCategoryPicked || !matchedRuleCategory) return;
+    aiRequestSeqRef.current++;
+    setAiBusy(false);
+    setAiSuggestion(null);
+    setCategoryId(matchedRuleCategory);
+  }, [editingTx, manualCategoryPicked, matchedRuleCategory]);
+
+  useEffect(() => {
+    if (editingTx || !canAiCategorize || manualCategoryPicked || matchedRuleCategory) {
       return;
     }
     const combined = [merchant.trim(), description.trim()].filter(Boolean).join(' ');
@@ -230,7 +245,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     return () => {
       window.clearTimeout(timer);
     };
-  }, [editingTx, canAiCategorize, manualCategoryPicked, merchant, description, txType, runAiCategorize]);
+  }, [editingTx, canAiCategorize, manualCategoryPicked, matchedRuleCategory, merchant, description, txType, runAiCategorize]);
 
   const handleTypeChange = (next: TransactionType) => {
     setTxType(next);
@@ -614,6 +629,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                           value={categoryId}
                           onChange={(e) => {
                             const nextId = e.target.value;
+                            aiRequestSeqRef.current++;
+                            setAiBusy(false);
                             setCategoryId(nextId);
                             setManualCategoryPicked(true);
                             setAiError(null);

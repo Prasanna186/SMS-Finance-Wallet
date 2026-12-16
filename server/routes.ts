@@ -1479,6 +1479,20 @@ export function registerApiRoutes(app: Express): void {
     });
   });
 
+  app.patch('/api/v1/categories/:id/keywords', requireAuth, async (req: AuthedRequest, res) => {
+    const input = req.body?.keywords;
+    if (!Array.isArray(input) || input.some((k: unknown) => typeof k !== 'string' || k.trim().length > 60) || input.length > 40) {
+      res.status(400).json({ error: 'Use up to 40 keywords of 60 characters each.' });
+      return;
+    }
+    const db = loadDb();
+    const category = db.categories.find(c => c.id === req.params.id && c.userId === req.userId);
+    if (!category) { res.status(404).json({ error: 'Category not found.' }); return; }
+    category.merchantKeywords = [...new Set<string>(input.map((k: string) => k.trim().toLowerCase()).filter(Boolean))];
+    await saveDb(db);
+    res.json({ category });
+  });
+
   app.post('/api/v1/categories', requireAuth, async (req: AuthedRequest, res) => {
     const name = String(req.body?.name ?? '').trim();
     const kind = req.body?.kind === 'INCOME' ? 'INCOME' : 'EXPENSE';

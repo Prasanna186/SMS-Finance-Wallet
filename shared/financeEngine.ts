@@ -271,22 +271,28 @@ export function resolveTimeRange(
   };
 }
 
-export function suggestCategoryForText(
-  categories: CategoryRecord[],
-  text: string,
-  kind: 'INCOME' | 'EXPENSE'
+export function matchMerchantCategory(
+  categories: CategoryRecord[], text: string, kind: 'INCOME' | 'EXPENSE'
 ): string | undefined {
   const lower = text.toLowerCase();
-  const candidates = categories.filter((c) => c.kind === kind);
-
-  for (const cat of candidates) {
-    for (const kw of cat.merchantKeywords) {
-      if (kw && lower.includes(kw.toLowerCase())) {
-        return cat.id;
+  let best: { id: string; length: number; keyword: string } | undefined;
+  for (const category of categories.filter(c => c.kind === kind)) {
+    for (const raw of category.merchantKeywords ?? []) {
+      const keyword = raw.trim().toLowerCase();
+      if (!keyword || !lower.includes(keyword)) continue;
+      if (!best || keyword.length > best.length ||
+        (keyword.length === best.length && `${keyword}:${category.id}` < `${best.keyword}:${best.id}`)) {
+        best = { id: category.id, length: keyword.length, keyword };
       }
     }
   }
-  return candidates[0]?.id;
+  return best?.id;
+}
+
+export function suggestCategoryForText(
+  categories: CategoryRecord[], text: string, kind: 'INCOME' | 'EXPENSE'
+): string | undefined {
+  return matchMerchantCategory(categories, text, kind) ?? categories.find(c => c.kind === kind)?.id;
 }
 
 export function detectDuplicateTransaction(
@@ -1835,8 +1841,7 @@ export function parseSmsMessages(
     if (!Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date) continue;
 
     const kind = direction === 'CREDIT' ? 'INCOME' : 'EXPENSE';
-    const suggestedCategoryId = categories.find(cat => cat.kind === kind &&
-      cat.merchantKeywords.some(kw => kw.trim() && lower.includes(kw.toLowerCase())))?.id;
+    const suggestedCategoryId = matchMerchantCategory(categories, lower, kind);
 
     const dup = detectDuplicateTransaction(existingTxs, {
       accountId: matchedAccount?.id,

@@ -2020,6 +2020,18 @@ export const firestoreDb = {
     return { categories: store.categories.filter((c) => c.userId === uid) };
   },
 
+  async updateCategoryKeywords(id: string, keywords: string[]): Promise<{ category: CategoryRecord }> {
+    const { uid, store } = await ensureStoreLoaded();
+    const category = store.categories.find(c => c.id === id && c.userId === uid);
+    if (!category) throw new Error('Category not found.');
+    const cleaned = [...new Set(keywords.map(k => k.trim().toLowerCase()).filter(Boolean))];
+    if (cleaned.length > 40 || cleaned.some(k => k.length > 60)) throw new Error('Use up to 40 keywords of 60 characters each.');
+    markLocalFirestoreWrite();
+    await updateDoc(doc(db, 'users', uid, 'categories', id), { merchantKeywords: cleaned });
+    category.merchantKeywords = cleaned;
+    return { category: { ...category } };
+  },
+
   async createCategory(payload: {
     name: string;
     kind: 'INCOME' | 'EXPENSE';

@@ -69,6 +69,7 @@ import { CreditCardsView } from './components/CreditCardsView.tsx';
 import { DashboardView } from './components/DashboardView.tsx';
 import { IntelligenceSimulatorView } from './components/IntelligenceSimulatorView.tsx';
 import { ProfileView } from './components/ProfileView.tsx';
+import { MerchantRulesSettings } from './components/MerchantRulesSettings.tsx';
 import { RecurringReportsSettingsView } from './components/RecurringReportsSettingsView.tsx';
 import { SmsImportView } from './components/SmsImportView.tsx';
 import { TransactionModal } from './components/TransactionModal.tsx';
@@ -1233,6 +1234,7 @@ export default function App() {
                   />
                 )}
 
+                {activeTab === 'settings' && <MerchantRulesSettings categories={categories} onRefresh={loadWorkspaceData} />}
                 {activeTab === 'settings' && androidAlerts && <DeviceSettings bills={user.preferences.notifyUpcomingBills !== false}/>}
                 {activeTab === 'profile' && (
                   <div className="fw-card mb-4 flex flex-wrap items-center justify-between gap-3 p-4">

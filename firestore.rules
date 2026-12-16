@@ -612,7 +612,9 @@ service cloud.firestore {
           && isValidCategory(incoming(), userId, categoryId)
           && incoming().createdAt == request.time
           && parentUserExists(userId);
-        allow update: if false;
+        allow update: if isOwner(userId)
+          && isValidCategory(incoming(), userId, categoryId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['merchantKeywords']);
         allow delete: if isOwner(userId) && isValidId(userId) && isValidId(categoryId);
       }
 
