@@ -25,6 +25,10 @@ import type {
 } from '../../shared/types.ts';
 import { api } from '../lib/api.ts';
 import {
+  decryptBackup, encryptBackup, isEncryptedBackup, MAX_BACKUP_BYTES, MAX_BACKUP_FILE_BYTES,
+  type EncryptedBackup,
+} from '../lib/backupCrypto.ts';
+import {
   auth,
   fetchRecentLoginHistoryFromFirestore,
   type FirestoreLoginHistoryItem,
@@ -101,6 +105,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [restoreSummary, setRestoreSummary] = useState<WorkspaceRestoreSummary | null>(null);
   const [pendingBackup, setPendingBackup] = useState<WorkspaceBackupBundle | null>(null);
   const [restorePreferences, setRestorePreferences] = useState(false);
+  const [showBackupOptions, setShowBackupOptions] = useState(false);
+  const [backupPassword, setBackupPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [encryptedBackup, setEncryptedBackup] = useState<EncryptedBackup | null>(null);
+  const [unlockPassword, setUnlockPassword] = useState('');
+  const [cryptoError, setCryptoError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loginHistory, setLoginHistory] = useState<FirestoreLoginHistoryItem[]>([]);
@@ -239,21 +249,23 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     }
   };
 
-  const handleDownloadBackup = async () => {
+  const handleDownloadBackup = async (password?: string) => {
     setErrorMsg(null);
     setStatusMsg(null);
     setBackupBusy(true);
     try {
       const bundle = await api.exportBackup();
-      const jsonText = JSON.stringify(bundle);
-      const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
-      if (blob.size > 20 * 1024 * 1024) {
+      const plainText = JSON.stringify(bundle);
+      if (new Blob([plainText]).size > MAX_BACKUP_BYTES) {
         throw new Error('This wallet exceeds the 20 MB backup limit.');
       }
-      const filename = `sms-finance-wallet-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      const jsonText = password ? JSON.stringify(await encryptBackup(plainText, password)) : plainText;
+      const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+      const filename = `sms-finance-wallet-backup-${new Date().toISOString().slice(0, 10)}${password ? '-encrypted' : ''}.json`;
       if (Capacitor.getPlatform() === 'android') {
         await backupDevice.saveBackup({ filename, content: jsonText });
         setStatusMsg('Backup saved to your selected location.');
+        setShowBackupOptions(false);
         return;
       }
       const url = URL.createObjectURL(blob);
@@ -267,12 +279,29 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       setStatusMsg(
         `Backup downloaded (${bundle.accounts.length} accounts, ${bundle.transactions.length} transactions).`
       );
+      setShowBackupOptions(false);
     } catch (err) {
       if (typeof err === 'object' && err !== null && 'code' in err && err.code === 'CANCELLED') return;
       setErrorMsg(err instanceof Error ? err.message : 'Unable to export backup.');
     } finally {
+      setBackupPassword('');
+      setConfirmPassword('');
       setBackupBusy(false);
     }
+  };
+
+  const handleEncryptedExport = (e: React.FormEvent) => {
+    e.preventDefault();
+    setCryptoError(null);
+    if (backupPassword.length < 12) {
+      setCryptoError('Use at least 12 characters.');
+      return;
+    }
+    if (backupPassword !== confirmPassword) {
+      setCryptoError('Passwords do not match.');
+      return;
+    }
+    void handleDownloadBackup(backupPassword);
   };
 
   const handleRestoreBackupFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -284,10 +313,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setStatusMsg(null);
     setRestoreSummary(null);
     setPendingBackup(null);
+    setEncryptedBackup(null);
+    setShowBackupOptions(false);
+    setBackupPassword('');
+    setConfirmPassword('');
+    setUnlockPassword('');
+    setCryptoError(null);
     setRestorePreferences(false);
 
-    if (file.size > 20 * 1024 * 1024) {
-      setErrorMsg('Backup file exceeds the 20 MB limit.');
+    if (file.size > MAX_BACKUP_FILE_BYTES) {
+      setErrorMsg('Backup file exceeds the 28 MB limit.');
       return;
     }
 
@@ -295,10 +330,32 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     try {
       const rawText = await file.text();
       const parsed: unknown = JSON.parse(rawText);
-      setPendingBackup(sanitizeWorkspaceBackupBundle(parsed, user.id));
+      if (isEncryptedBackup(parsed)) {
+        setEncryptedBackup(parsed);
+      } else {
+        if (file.size > MAX_BACKUP_BYTES) throw new Error('Unencrypted backups must be 20 MB or smaller.');
+        setPendingBackup(sanitizeWorkspaceBackupBundle(parsed, user.id));
+      }
     } catch (err) {
       setErrorMsg(err instanceof SyntaxError ? 'This file is not valid JSON.' : err instanceof Error ? err.message : 'Unable to read backup file.');
     } finally {
+      setRestoreBusy(false);
+    }
+  };
+
+  const handleUnlockBackup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!encryptedBackup || restoreBusy) return;
+    setCryptoError(null);
+    setRestoreBusy(true);
+    try {
+      const parsed = await decryptBackup(encryptedBackup, unlockPassword);
+      setPendingBackup(sanitizeWorkspaceBackupBundle(parsed, user.id));
+      setEncryptedBackup(null);
+    } catch (err) {
+      setCryptoError(err instanceof Error ? err.message : 'Unable to unlock backup.');
+    } finally {
+      setUnlockPassword('');
       setRestoreBusy(false);
     }
   };
@@ -565,7 +622,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               Data &amp; Backup
             </h2>
             <p className="mb-3 text-xs text-[#64748B] dark:text-[#A4B1C4]">
-              Save a private JSON copy for recovery. Backup files are unencrypted.
+              Protect your financial data with a password when saving a recovery copy.
             </p>
 
             <input
@@ -592,13 +649,20 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
               <button
                 type="button"
-                onClick={() => void handleDownloadBackup()}
+                onClick={() => {
+                  setShowBackupOptions(true);
+                  setEncryptedBackup(null);
+                  setUnlockPassword('');
+                  setPendingBackup(null);
+                  setCryptoError(null);
+                  setErrorMsg(null);
+                }}
                 disabled={backupBusy}
                 className="flex w-full items-center justify-between py-2.5 text-left text-[#172033] hover:text-[#2563EB] disabled:opacity-50 dark:text-[#F3F6FC] dark:hover:text-[#5B91FF]"
               >
                 <span className="inline-flex items-center gap-2 font-medium">
                   <Download className="h-3.5 w-3.5" />
-                  {backupBusy ? 'Preparing...' : 'Download JSON Backup'}
+                  {backupBusy ? 'Preparing...' : 'Create Backup'}
                 </span>
                 <span className="text-[#64748B] dark:text-[#A4B1C4]">Export</span>
               </button>
@@ -677,6 +741,55 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </div>
               )}
             </div>
+
+            {showBackupOptions && (
+              <form onSubmit={handleEncryptedExport} className="mt-3 space-y-3 rounded-xl border border-[#CBD5E1] p-3 text-xs dark:border-[#26364D]">
+                <h3 className="text-sm font-semibold">Password-protected backup</h3>
+                <p>Use at least 12 characters. Keep the password safe. It cannot be recovered.</p>
+                <label className="block space-y-1">
+                  <span>Backup password</span>
+                  <input type="password" autoComplete="new-password" maxLength={256} required value={backupPassword}
+                    onChange={e => setBackupPassword(e.target.value)} className="w-full rounded-lg border bg-transparent px-3 py-2" />
+                </label>
+                <label className="block space-y-1">
+                  <span>Confirm password</span>
+                  <input type="password" autoComplete="new-password" maxLength={256} required value={confirmPassword}
+                    onChange={e => setConfirmPassword(e.target.value)} className="w-full rounded-lg border bg-transparent px-3 py-2" />
+                </label>
+                {cryptoError && <p role="alert" className="text-red-600 dark:text-red-400">{cryptoError}</p>}
+                <div className="flex flex-wrap gap-2">
+                  <button type="submit" disabled={backupBusy} className="rounded-lg bg-[#0B1F4D] px-3 py-2 font-semibold text-white disabled:opacity-50">
+                    {backupBusy ? 'Saving...' : 'Save encrypted backup'}
+                  </button>
+                  <button type="button" disabled={backupBusy} onClick={() => {
+                    setShowBackupOptions(false); setBackupPassword(''); setConfirmPassword(''); setCryptoError(null);
+                  }} className="rounded-lg border px-3 py-2">Cancel</button>
+                </div>
+                <button type="button" disabled={backupBusy} onClick={() => void handleDownloadBackup()}
+                  className="underline text-[#64748B] dark:text-[#A4B1C4]">Save unencrypted JSON instead</button>
+                <p>Unencrypted files can be read by anyone who has a copy.</p>
+              </form>
+            )}
+
+            {encryptedBackup && (
+              <form onSubmit={e => void handleUnlockBackup(e)} className="mt-3 space-y-3 rounded-xl border border-[#CBD5E1] p-3 text-xs dark:border-[#26364D]">
+                <h3 className="text-sm font-semibold">Unlock backup</h3>
+                <label className="block space-y-1">
+                  <span>Backup password</span>
+                  <input type="password" autoComplete="current-password" maxLength={256} required value={unlockPassword}
+                    onChange={e => setUnlockPassword(e.target.value)} className="w-full rounded-lg border bg-transparent px-3 py-2" />
+                </label>
+                {cryptoError && <p role="alert" className="text-red-600 dark:text-red-400">{cryptoError}</p>}
+                <div className="flex gap-2">
+                  <button type="submit" disabled={restoreBusy} className="rounded-lg bg-[#0B1F4D] px-3 py-2 font-semibold text-white disabled:opacity-50">
+                    {restoreBusy ? 'Unlocking...' : 'Unlock and review'}
+                  </button>
+                  <button type="button" disabled={restoreBusy} onClick={() => {
+                    setEncryptedBackup(null); setUnlockPassword(''); setCryptoError(null);
+                  }} className="rounded-lg border px-3 py-2">Cancel</button>
+                </div>
+              </form>
+            )}
 
             {pendingBackup && (
               <div className="mt-3 space-y-3 rounded-xl border border-[#CBD5E1] p-3 text-xs dark:border-[#26364D]">
