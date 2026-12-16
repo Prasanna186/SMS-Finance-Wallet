@@ -1,6 +1,7 @@
+import { walletDate } from '../../shared/financeEngine';
 import { budgetPercent } from '../../shared/monthlyBudget.ts';
 import { BudgetHistory } from './BudgetHistory';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertOctagon,
   AlertTriangle,
@@ -10,7 +11,6 @@ import {
   Pencil,
   Plus,
   Sparkles,
-  Target,
   Trash2,
 } from 'lucide-react';
 import {
@@ -18,22 +18,18 @@ import {
   getExpenseCategoryBreakdown,
 } from '../../shared/financeEngine.ts';
 import type {
-  AccountRecord,
   AiBudgetAdviceResult,
   AiBudgetCategorySuggestion,
   BudgetRecommendation,
   BudgetRecord,
   CategoryRecord,
   DashboardResponse,
-  SavingsGoalRecord,
   TransactionRecord,
 } from '../../shared/types.ts';
 import { api } from '../lib/api.ts';
 import {
-  formatAccountOptionLabel,
   formatInrFromPaise,
   formatInrLiveInput,
-  formatShortDate,
   parseInrInputToNumber,
 } from '../lib/format.ts';
 
@@ -41,28 +37,14 @@ interface BudgetsGoalsViewProps {
   dashboard: DashboardResponse;
   budgets: BudgetRecord[];
   recommendations: BudgetRecommendation[];
-  goals: SavingsGoalRecord[];
+  onGoals: () => void;
   categories: CategoryRecord[];
-  accounts: AccountRecord[];
   transactions?: TransactionRecord[];
   hideBalances: boolean;
-  dateFormat: 'DD/MM/YYYY' | 'YYYY-MM-DD';
   onRefresh: () => void;
 }
 
 type CategoryFilterMode = 'ALL' | 'WITH_LIMIT' | 'UNBUDGETED';
-
-const GOAL_TYPE_LABELS: Record<SavingsGoalRecord['goalType'], string> = {
-  EMERGENCY_FUND: 'Emergency Fund',
-  LAPTOP: 'Laptop / Tech',
-  VACATION: 'Vacation',
-  VEHICLE: 'Vehicle',
-  EDUCATION: 'Education',
-  HOME: 'Home Purchase',
-  GENERAL: 'Custom Savings',
-};
-
-const GOAL_TARGET_PRESETS_INR = [50000, 100000, 250000, 500000];
 
 function toLiveInrText(paise: number): string {
   if (!Number.isFinite(paise) || paise <= 0) return '';
@@ -73,12 +55,10 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
   dashboard,
   budgets,
   recommendations,
-  goals,
+  onGoals,
   categories,
-  accounts,
   transactions,
   hideBalances,
-  dateFormat,
   onRefresh,
 }) => {
   const currentMonthKey = walletDate().slice(0, 7);
@@ -113,21 +93,6 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
   const [inlineEditCatId, setInlineEditCatId] = useState<string | null>(null);
   const [inlineLimitText, setInlineLimitText] = useState('');
   const [catFilter, setCatFilter] = useState<CategoryFilterMode>('ALL');
-
-  const goalsSectionRef = useRef<HTMLDivElement | null>(null);
-  const [showAddGoal, setShowAddGoal] = useState(false);
-  const [goalName, setGoalName] = useState('');
-  const [goalType, setGoalType] = useState<SavingsGoalRecord['goalType']>('GENERAL');
-  const [goalTargetInr, setGoalTargetInr] = useState('1,00,000');
-  const [goalSavedInr, setGoalSavedInr] = useState('10,000');
-  const [goalDate, setGoalDate] = useState(
-    new Date(Date.now() + 180 * 86400000).toISOString().slice(0, 10)
-  );
-
-  const [contribGoalId, setContribGoalId] = useState<string | null>(null);
-  const [contribAmtInr, setContribAmtInr] = useState('5,000');
-  const [contribAccId, setContribAccId] = useState(accounts[0]?.id ?? '');
-  const [confirmDeleteGoalId, setConfirmDeleteGoalId] = useState<string | null>(null);
 
   const [showAddCat, setShowAddCat] = useState(false);
   const [newCatName, setNewCatName] = useState('');
@@ -195,14 +160,6 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
     }
     setCatLimits(map);
   }, [currentBudget, editingBudget]);
-
-  useEffect(() => {
-    if (accounts.length > 0 && !accounts.some((a) => a.id === contribAccId)) {
-      setContribAccId(accounts[0].id);
-    } else if (accounts.length === 0 && contribAccId) {
-      setContribAccId('');
-    }
-  }, [accounts, contribAccId]);
 
   const savedLimitMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -462,104 +419,6 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
     }
   };
 
-  const handleOpenGoalCreator = (shouldScroll = false) => {
-    setShowAddGoal(true);
-    if (shouldScroll) {
-      setTimeout(() => {
-        goalsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 40);
-    }
-  };
-
-  const handleCreateGoal = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setStatusMsg(null);
-    const trimmedName = goalName.trim();
-    if (!trimmedName) {
-      setError('Enter a name for your savings goal.');
-      return;
-    }
-    const targetVal = parseInrInputToNumber(goalTargetInr);
-    const parsedSaved = parseInrInputToNumber(goalSavedInr);
-    const savedVal = Number.isFinite(parsedSaved) ? parsedSaved : 0;
-    if (!Number.isFinite(targetVal) || targetVal <= 0) {
-      setError('Enter a goal target amount greater than ₹0.');
-      return;
-    }
-    if (!Number.isFinite(savedVal) || savedVal < 0) {
-      setError('Already saved amount cannot be negative.');
-      return;
-    }
-    if (!goalDate) {
-      setError('Select a target date for your savings goal.');
-      return;
-    }
-
-    setBusy(true);
-    try {
-      await api.createGoal({
-        name: trimmedName.slice(0, 120),
-        goalType,
-        targetAmountInr: targetVal,
-        savedAmountInr: savedVal,
-        targetDate: goalDate,
-      });
-      setGoalName('');
-      setGoalTargetInr('1,00,000');
-      setGoalSavedInr('0');
-      setShowAddGoal(false);
-      setStatusMsg(`Created savings goal "${trimmedName}" (${formatInrFromPaise(Math.round(targetVal * 100))}).`);
-      onRefresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to create savings goal.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleContribute = async (goalId: string) => {
-    setError(null);
-    setStatusMsg(null);
-    const amt = parseInrInputToNumber(contribAmtInr);
-    if (!Number.isFinite(amt) || amt <= 0) {
-      setError('Enter a contribution amount greater than ₹0.');
-      return;
-    }
-    setBusy(true);
-    try {
-      await api.contributeGoal(goalId, {
-        amountInr: amt,
-        accountId: contribAccId || accounts[0]?.id || '',
-        note: 'Goal contribution',
-      });
-      setContribGoalId(null);
-      setContribAmtInr('5,000');
-      setStatusMsg(`Added ${formatInrFromPaise(Math.round(amt * 100))} contribution toward your savings goal.`);
-      onRefresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to record goal contribution.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleDeleteGoal = async (goal: SavingsGoalRecord) => {
-    setError(null);
-    setStatusMsg(null);
-    setBusy(true);
-    try {
-      await api.deleteGoal(goal.id);
-      setConfirmDeleteGoalId(null);
-      setStatusMsg(`Removed savings goal "${goal.name}".`);
-      onRefresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to delete savings goal.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const handleCreateCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -727,7 +586,7 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-xl font-semibold text-[#172033] dark:text-[#F3F6FC]">
-            Budgets & goals
+            Budgets
           </h1>
           <p className="text-sm text-[#64748B] dark:text-[#A4B1C4]">
             Manage limits for {currentMonthLabel}.
@@ -750,10 +609,10 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => handleOpenGoalCreator(true)}
+            onClick={onGoals}
             className="fw-btn-primary inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 px-3 py-2 text-xs sm:flex-initial sm:px-3.5"
           >
-            <Plus className="h-3.5 w-3.5" /> New Goal
+            <Plus className="h-3.5 w-3.5" /> Goals
           </button>
         </div>
       </div>
@@ -1767,562 +1626,6 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
         </div>
       </div>
 
-      {/* Savings Goals Grid */}
-      <div ref={goalsSectionRef} className="fw-card p-4 sm:p-6">
-        {(() => {
-          const totalTargetPaise = goals.reduce((s, g) => s + g.targetAmountPaise, 0);
-          const totalSavedPaise = goals.reduce((s, g) => s + g.savedAmountPaise, 0);
-          const totalGoalPct =
-            totalTargetPaise > 0
-              ? Math.min(100, Math.round((totalSavedPaise / totalTargetPaise) * 100))
-              : 0;
-          const achievedCount = goals.filter(
-            (g) => g.savedAmountPaise >= g.targetAmountPaise
-          ).length;
-
-          return (
-            <div className="mb-5 space-y-3 border-b border-[var(--fw-border)] pb-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="font-display text-base font-semibold text-[#172033] dark:text-[#F3F6FC]">
-                    Savings & Financial Goals
-                  </h2>
-                  <p className="mt-0.5 text-xs text-[#64748B] dark:text-[#A4B1C4]">
-                    Set custom savings targets in INR, track milestone progress bars, and compare
-                    required monthly pace against projected savings (
-                    <span className="font-mono-num font-medium text-[var(--fw-text)]">
-                      {formatInrFromPaise(
-                        dashboard.forecast.expectedMonthlySavingsPaise,
-                        hideBalances
-                      )}
-                    </span>
-                    /mo).
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setShowAddGoal((prev) => !prev)}
-                  className="fw-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  {showAddGoal ? 'Close Goal Builder' : 'Create Custom Goal'}
-                </button>
-              </div>
-
-              {goals.length > 0 && (
-                <div className="space-y-2 pt-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="text-[var(--fw-text-muted)]">
-                      Portfolio saved:{' '}
-                      <span className="font-mono-num font-semibold text-[var(--fw-text)]">
-                        {formatInrFromPaise(totalSavedPaise, hideBalances)}
-                      </span>{' '}
-                      of{' '}
-                      <span className="font-mono-num font-medium text-[var(--fw-text)]">
-                        {formatInrFromPaise(totalTargetPaise, hideBalances)}
-                      </span>{' '}
-                      ({goals.length} {goals.length === 1 ? 'goal' : 'goals'}
-                      {achievedCount > 0 ? ` · ${achievedCount} achieved` : ''})
-                    </span>
-                    <span
-                      className={`font-mono-num font-semibold ${
-                        totalGoalPct >= 100
-                          ? 'text-[var(--fw-income)]'
-                          : 'text-[var(--fw-secondary)]'
-                      }`}
-                    >
-                      {totalGoalPct}% funded overall
-                    </span>
-                  </div>
-                  <div
-                    role="progressbar"
-                    aria-label="Overall savings goals progress"
-                    aria-valuenow={totalGoalPct}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    className="relative h-2.5 w-full overflow-hidden rounded-full bg-[var(--fw-surface-subtle)]"
-                  >
-                    <div
-                      className={`h-full rounded-full transition-all duration-300 ease-out ${
-                        totalGoalPct >= 100
-                          ? 'bg-[var(--fw-income)]'
-                          : 'bg-[var(--fw-secondary)]'
-                      }`}
-                      style={{ width: `${totalGoalPct}%` }}
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-          );
-        })()}
-
-        {showAddGoal &&
-          (() => {
-            const previewTargetInr = parseInrInputToNumber(goalTargetInr);
-            const previewSavedInr = parseInrInputToNumber(goalSavedInr);
-            const validTarget =
-              Number.isFinite(previewTargetInr) && previewTargetInr > 0
-                ? previewTargetInr
-                : 0;
-            const validSaved =
-              Number.isFinite(previewSavedInr) && previewSavedInr >= 0
-                ? previewSavedInr
-                : 0;
-            const previewRemaining = Math.max(0, validTarget - validSaved);
-            const previewPct =
-              validTarget > 0
-                ? Math.min(100, Math.round((validSaved / validTarget) * 100))
-                : 0;
-            const previewMonths = Math.max(
-              1,
-              Math.ceil(
-                ((goalDate ? new Date(goalDate).getTime() : Date.now() + 180 * 86400000) -
-                  Date.now()) /
-                  (30 * 86400000)
-              )
-            );
-            const previewMonthlyInr = Math.ceil(previewRemaining / previewMonths);
-
-            return (
-              <form
-                onSubmit={handleCreateGoal}
-                className="mb-6 space-y-4 rounded-[12px] bg-[var(--fw-surface-subtle)]/70 p-4 sm:p-5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="font-display text-sm font-semibold text-[#172033] dark:text-[#F3F6FC]">
-                      Create Custom Savings Goal (INR)
-                    </h3>
-                    <p className="text-xs text-[var(--fw-text-muted)]">
-                      Name your goal, pick a target amount in Indian Rupees, and preview the monthly
-                      pace.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {GOAL_TARGET_PRESETS_INR.map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => setGoalTargetInr(formatInrLiveInput(String(preset)))}
-                        className="rounded-[8px] border border-[var(--fw-border)] bg-[var(--fw-surface)] px-2 py-1 font-mono-num text-[11px] font-medium text-[var(--fw-text)] transition-colors hover:border-[var(--fw-secondary)] hover:text-[var(--fw-secondary)]"
-                      >
-                        {formatInrFromPaise(preset * 100)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                  <div className="lg:col-span-2">
-                    <label className="mb-1 block text-xs font-medium text-[var(--fw-text)]">
-                      Goal Name
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      maxLength={120}
-                      value={goalName}
-                      onChange={(e) => setGoalName(e.target.value)}
-                      placeholder="e.g. Emergency Fund, MacBook Pro, Goa Trip"
-                      className="fw-input w-full px-3 py-2 text-sm"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-[var(--fw-text)]">
-                      Category
-                    </label>
-                    <select
-                      value={goalType}
-                      onChange={(e) =>
-                        setGoalType(e.target.value as SavingsGoalRecord['goalType'])
-                      }
-                      className="fw-input w-full px-3 py-2 text-sm"
-                    >
-                      <option value="EMERGENCY_FUND">Emergency Fund</option>
-                      <option value="LAPTOP">Laptop / Tech</option>
-                      <option value="VACATION">Vacation</option>
-                      <option value="VEHICLE">Vehicle</option>
-                      <option value="EDUCATION">Education</option>
-                      <option value="HOME">Home Purchase</option>
-                      <option value="GENERAL">Custom Savings</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-[var(--fw-text)]">
-                      Target Amount (INR)
-                    </label>
-                    <div className="relative">
-                      <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-medium text-[var(--fw-text-muted)]">
-                        ₹
-                      </span>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        required
-                        aria-label="Target Amount in Indian Rupees"
-                        value={goalTargetInr}
-                        onChange={(e) => setGoalTargetInr(formatInrLiveInput(e.target.value))}
-                        placeholder="1,00,000"
-                        className="fw-input font-mono-num w-full py-2 pr-3 pl-7 text-sm"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-[var(--fw-text)]">
-                      Target Date
-                    </label>
-                    <input
-                      type="date"
-                      required
-                      value={goalDate}
-                      onChange={(e) => setGoalDate(e.target.value)}
-                      className="fw-input w-full px-3 py-2 text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 border-t border-[var(--fw-border)] pt-3.5 sm:grid-cols-12 sm:items-center">
-                  <div className="sm:col-span-4">
-                    <label className="mb-1 block text-xs font-medium text-[var(--fw-text)]">
-                      Already Saved (INR)
-                    </label>
-                    <div className="relative">
-                      <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-medium text-[var(--fw-text-muted)]">
-                        ₹
-                      </span>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        aria-label="Already Saved in Indian Rupees"
-                        value={goalSavedInr}
-                        onChange={(e) => setGoalSavedInr(formatInrLiveInput(e.target.value))}
-                        placeholder="0"
-                        className="fw-input font-mono-num w-full py-1.5 pr-3 pl-7 text-xs"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5 sm:col-span-5">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-medium text-[var(--fw-text)]">
-                        Live Progress Preview ·{' '}
-                        <span className="font-mono-num text-[var(--fw-secondary)]">
-                          {previewPct}%
-                        </span>
-                      </span>
-                      <span className="font-mono-num text-[var(--fw-text-muted)]">
-                        {validTarget > 0
-                          ? `Pace needed: ${formatInrFromPaise(previewMonthlyInr * 100)}/mo`
-                          : 'Enter target ₹'}
-                      </span>
-                    </div>
-                    <div
-                      role="progressbar"
-                      aria-label="New savings goal progress preview"
-                      aria-valuenow={previewPct}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      className="relative h-2.5 w-full overflow-hidden rounded-full bg-[var(--fw-surface)]"
-                    >
-                      <div
-                        className={`h-full rounded-full transition-all duration-300 ease-out ${
-                          previewPct >= 100
-                            ? 'bg-[var(--fw-income)]'
-                            : 'bg-[var(--fw-secondary)]'
-                        }`}
-                        style={{ width: `${previewPct}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end gap-2 sm:col-span-3">
-                    <button
-                      type="button"
-                      onClick={() => setShowAddGoal(false)}
-                      className="fw-btn-secondary px-3 py-2 text-xs"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={busy}
-                      className="fw-btn-primary px-4 py-2 text-xs disabled:opacity-50"
-                    >
-                      Save Goal
-                    </button>
-                  </div>
-                </div>
-              </form>
-            );
-          })()}
-
-        {goals.length === 0 ? (
-          <div className="py-8 text-center">
-            <p className="text-sm text-[#64748B] dark:text-[#A4B1C4]">
-              No savings goals created yet. Start your first goal with a custom INR target.
-            </p>
-            {!showAddGoal && (
-              <button
-                type="button"
-                onClick={() => setShowAddGoal(true)}
-                className="mt-2 text-xs font-medium text-[var(--fw-secondary)] hover:underline"
-              >
-                + Create your first custom savings goal
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            {goals.map((g) => {
-              const remaining = Math.max(0, g.targetAmountPaise - g.savedAmountPaise);
-              const pct = Math.min(
-                100,
-                Math.round((g.savedAmountPaise / Math.max(1, g.targetAmountPaise)) * 100)
-              );
-              const isAchieved = g.savedAmountPaise >= g.targetAmountPaise;
-              const monthsLeft = Math.max(
-                1,
-                Math.ceil(
-                  (new Date(g.targetDate).getTime() - Date.now()) / (30 * 86400000)
-                )
-              );
-              const requiredMonthly = Math.ceil(remaining / monthsLeft);
-              const projectedMonthly = Math.max(
-                0,
-                dashboard.forecast.expectedMonthlySavingsPaise
-              );
-              const isOnPace = !isAchieved && projectedMonthly >= requiredMonthly;
-              const paceStatusText = isAchieved
-                ? 'Goal achieved'
-                : isOnPace
-                  ? 'On pace'
-                  : 'Stretch pace';
-
-              return (
-                <div
-                  key={g.id}
-                  className="flex flex-col justify-between space-y-4 border-t border-[#E2E8F0] pt-4 md:border-t-0 md:pt-0 dark:border-[#26364D]"
-                >
-                  <div className="space-y-2.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#172033] dark:text-[#F3F6FC]">
-                          <Target
-                            className={`h-4 w-4 shrink-0 ${
-                              isAchieved
-                                ? 'text-[var(--fw-income)]'
-                                : 'text-[var(--fw-secondary)]'
-                            }`}
-                          />
-                          <span className="truncate">{g.name}</span>
-                        </div>
-                        <div className="mt-0.5 text-[11px] text-[var(--fw-text-muted)]">
-                          {GOAL_TYPE_LABELS[g.goalType] ?? 'Custom Savings'} ·{' '}
-                          <span
-                            className={`font-medium ${
-                              isAchieved || isOnPace
-                                ? 'text-[var(--fw-income)]'
-                                : 'text-[var(--fw-warning)]'
-                            }`}
-                          >
-                            {paceStatusText}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span
-                          className={`font-mono-num text-xs font-semibold ${
-                            isAchieved
-                              ? 'text-[var(--fw-income)]'
-                              : 'text-[var(--fw-secondary)]'
-                          }`}
-                        >
-                          {pct}%
-                        </span>
-                        {confirmDeleteGoalId === g.id ? (
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => void handleDeleteGoal(g)}
-                              className="text-[11px] font-semibold text-[var(--fw-expense)] hover:underline disabled:opacity-50"
-                            >
-                              Delete
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteGoalId(null)}
-                              className="text-[11px] text-[var(--fw-text-muted)] hover:underline"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteGoalId(g.id)}
-                            aria-label={`Remove ${g.name}`}
-                            title={`Remove ${g.name}`}
-                            className="rounded p-1 text-[var(--fw-text-muted)] transition-colors hover:text-[var(--fw-expense)]"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-1 font-mono-num text-xs text-[#64748B] dark:text-[#A4B1C4]">
-                      <span>
-                        <strong className="font-semibold text-[var(--fw-text)]">
-                          {formatInrFromPaise(g.savedAmountPaise, hideBalances)}
-                        </strong>{' '}
-                        / {formatInrFromPaise(g.targetAmountPaise, hideBalances)}
-                      </span>
-                      <span>
-                        {isAchieved
-                          ? 'Target met'
-                          : `${formatInrFromPaise(remaining, hideBalances)} left`}
-                      </span>
-                    </div>
-
-                    <div
-                      role="progressbar"
-                      aria-label={`${g.name} savings goal progress`}
-                      aria-valuenow={pct}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      className="relative h-3 w-full overflow-hidden rounded-full bg-[var(--fw-surface-subtle)]"
-                    >
-                      <div
-                        className={`h-full rounded-full transition-all duration-300 ease-out ${
-                          isAchieved
-                            ? 'bg-[var(--fw-income)]'
-                            : 'bg-[var(--fw-secondary)]'
-                        }`}
-                        style={{ width: `${pct}%` }}
-                      />
-                      {[25, 50, 75].map((mark) => (
-                        <span
-                          key={mark}
-                          aria-hidden="true"
-                          className="pointer-events-none absolute top-0 bottom-0 w-px bg-[var(--fw-surface)]/70"
-                          style={{ left: `${mark}%` }}
-                        />
-                      ))}
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B] dark:text-[#A4B1C4]">
-                      <span>Target: {formatShortDate(g.targetDate, dateFormat)}</span>
-                      <span>
-                        {isAchieved ? (
-                          <span className="font-medium text-[var(--fw-income)]">Completed</span>
-                        ) : (
-                          <>
-                            Need:{' '}
-                            <span className="font-mono-num font-medium text-[#172033] dark:text-[#F3F6FC]">
-                              {formatInrFromPaise(requiredMonthly, hideBalances)}/mo
-                            </span>
-                          </>
-                        )}
-                      </span>
-                    </div>
-                  </div>
-
-                  {contribGoalId === g.id ? (
-                    <div className="space-y-2 border-t border-[#E2E8F0] pt-3 dark:border-[#26364D]">
-                      <div className="flex flex-wrap gap-1.5">
-                        {[2000, 5000, 10000].map((quickAmt) => (
-                          <button
-                            key={quickAmt}
-                            type="button"
-                            onClick={() =>
-                              setContribAmtInr(formatInrLiveInput(String(quickAmt)))
-                            }
-                            className="rounded-[6px] border border-[var(--fw-border)] px-2 py-0.5 font-mono-num text-[11px] text-[var(--fw-text-muted)] hover:border-[var(--fw-secondary)] hover:text-[var(--fw-secondary)]"
-                          >
-                            +{formatInrFromPaise(quickAmt * 100)}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="flex gap-2">
-                        <div className="relative w-32">
-                          <span className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-xs font-medium text-[var(--fw-text-muted)]">
-                            ₹
-                          </span>
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            aria-label={`Contribution amount for ${g.name}`}
-                            value={contribAmtInr}
-                            onChange={(e) =>
-                              setContribAmtInr(formatInrLiveInput(e.target.value))
-                            }
-                            className="fw-input font-mono-num w-full py-1.5 pr-2 pl-6 text-xs"
-                          />
-                        </div>
-                        <select
-                          value={contribAccId || accounts[0]?.id}
-                          onChange={(e) => setContribAccId(e.target.value)}
-                          className="fw-input flex-1 px-2 py-1.5 text-xs"
-                        >
-                          {accounts.map((a) => (
-                            <option key={a.id} value={a.id}>
-                              {formatAccountOptionLabel(a)}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void handleContribute(g.id)}
-                          className="fw-btn-primary px-3 py-1.5 text-xs disabled:opacity-50"
-                        >
-                          Save Contribution
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setContribGoalId(null)}
-                          className="fw-btn-secondary px-3 py-1.5 text-xs"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setContribGoalId(g.id);
-                          setContribAmtInr('5,000');
-                        }}
-                        className="w-fit text-xs font-medium text-[#2563EB] hover:underline dark:text-[#5B91FF]"
-                      >
-                        + Add Savings
-                      </button>
-                      {g.contributions.length > 0 && (
-                        <span className="text-[11px] text-[var(--fw-text-muted)]">
-                          {g.contributions.length}{' '}
-                          {g.contributions.length === 1 ? 'deposit' : 'deposits'}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
     </div>
   );
 };
-import { walletDate } from '../../shared/financeEngine';

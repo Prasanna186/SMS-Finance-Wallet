@@ -1,3 +1,5 @@
+import { goalError, recordSavings } from '../../shared/savings.ts';
+import { walletDate } from '../../shared/financeEngine.ts';
 import { apiUrl } from './apiUrl';
 import {
   collection,
@@ -2293,12 +2295,11 @@ export const firestoreDb = {
     const { uid, store } = await ensureStoreLoaded();
     const name = payload.name.trim();
     const targetAmountPaise = toPaise(payload.targetAmountInr);
-    const savedAmountPaise = Math.max(0, toPaise(payload.savedAmountInr ?? 0));
-    const targetDate = isoDate(payload.targetDate, '');
+    const savedAmountPaise = toPaise(payload.savedAmountInr ?? 0);
+    const targetDate = payload.targetDate;
 
-    if (!name || targetAmountPaise <= 0 || !targetDate) {
-      throw new Error('Goal name, target amount, and target date are required.');
-    }
+    const invalid = goalError(name,targetAmountPaise,savedAmountPaise,targetDate,walletDate());
+    if (invalid) throw new Error(invalid);
 
     const goal: SavingsGoalRecord = {
       id: generateId('goal'),
@@ -2337,56 +2338,29 @@ export const firestoreDb = {
       throw new Error('Contribution amount must be positive.');
     }
 
-    const updatedSaved = goal.savedAmountPaise + amountPaise;
-    const contribution = {
-      id: generateId('gc'),
-      goalId: goal.id,
-      accountId: String(payload.accountId ?? ''),
-      amountPaise,
-      date: new Date().toISOString().slice(0, 10),
-      note: (payload.note.trim() || 'Goal contribution').slice(0, 200),
-    };
-    const updatedContributions = [contribution, ...goal.contributions].slice(0, 200);
-
-    let goalNotif: NotificationItem | null = null;
-    if (updatedSaved >= goal.targetAmountPaise) {
-      goalNotif = {
-        id: generateId('ntf'),
-        userId: uid,
-        category: 'SAVINGS',
-        severity: 'SUCCESS',
-        title: `Goal achieved: ${goal.name}`,
-        message: `You reached your target of ${formatInr(goal.targetAmountPaise)}.`,
-        read: false,
-        createdAt: new Date().toISOString(),
-      };
+    const accountId = payload.accountId || '';
+    if (accountId && !store.accounts.some(a=>a.id===accountId && a.userId===uid && !a.archived && a.type!=='CREDIT_CARD')) {
+      throw new Error('Select an active savings source.');
     }
-
-    const ops: Array<(batch: WriteBatch) => void> = [
-      (b) =>
-        b.update(doc(db, 'users', uid, 'goals', goal.id), {
-          savedAmountPaise: updatedSaved,
-          contributions: updatedContributions,
-          updatedAt: serverTimestamp(),
-        }),
-    ];
-    if (goalNotif) {
-      ops.push((b) =>
-        b.set(
-          doc(db, 'users', uid, 'notifications', goalNotif!.id),
-          toNotificationDoc(goalNotif!, true)
-        )
-      );
-    }
-
-    await commitOperationsInChunks(uid, ops, `goals/${goal.id}`);
-
-    goal.savedAmountPaise = updatedSaved;
-    goal.contributions = updatedContributions;
-    if (goalNotif) {
-      store.notifications.unshift(goalNotif);
-    }
-    return { goal };
+    const entry = { id:generateId('gc'),goalId:id,accountId,amountPaise,date:walletDate(),
+      note:(payload.note.trim() || 'Goal contribution').slice(0,200) };
+    const ref = doc(db,'users',uid,'goals',id);
+    markLocalFirestoreWrite();
+    const updated = await runTransaction(db,async batch=>{
+      const live = await batch.get(ref);
+      if (!live.exists() || live.data().userId!==uid) throw new Error('Goal no longer available.');
+      const saved = recordSavings({...goal,savedAmountPaise:live.data().savedAmountPaise,
+        contributions:live.data().contributions},entry);
+      batch.update(ref,{savedAmountPaise:saved.savedAmountPaise,contributions:saved.contributions,updatedAt:serverTimestamp()});
+      if (saved.savedAmountPaise===saved.targetAmountPaise) {
+        const notice:NotificationItem = {id:generateId('ntf'),userId:uid,category:'SAVINGS',severity:'SUCCESS',
+          title:'Goal achieved: '+saved.name,message:'You reached your savings target.',read:false,createdAt:new Date().toISOString()};
+        batch.set(doc(db,'users',uid,'notifications',notice.id),toNotificationDoc(notice,true));
+      }
+      return saved;
+    });
+    clearFirestoreCache();
+    return {goal:updated};
   },
 
   async deleteGoal(id: string): Promise<{ deleted: boolean }> {

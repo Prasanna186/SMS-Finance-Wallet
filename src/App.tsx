@@ -1,3 +1,4 @@
+import { SavingsGoalsView } from './components/SavingsGoalsView';
 import { DeviceSettings, device } from './components/DeviceSettings';
 import { PullRefresh } from './components/MobileControls';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -20,7 +21,7 @@ import {
   MessageSquareText,
   Monitor,
   Moon,
-  PiggyBank,
+  PiggyBank, Target,
   Plus,
   RefreshCw,
   Repeat,
@@ -86,6 +87,7 @@ type NavTab =
   | 'credit-cards'
   | 'transactions'
   | 'imports'
+  | 'goals'
   | 'budgets'
   | 'analytics'
   | 'intelligence'
@@ -105,7 +107,8 @@ const NAV_ITEMS: Array<{
   { id: 'accounts', label: 'Accounts & Transfers', section: 'Money & Cards', icon: ArrowLeftRight },
   { id: 'credit-cards', label: 'Credit Cards', section: 'Money & Cards', icon: CreditCard },
   { id: 'imports', label: 'SMS & Imports', section: 'Money & Cards', icon: MessageSquareText },
-  { id: 'budgets', label: 'Budgets & Goals', section: 'Planning & Insights', icon: PiggyBank },
+  { id: 'goals', label: 'Savings Goals', section: 'Planning & Insights', icon: Target },
+  { id: 'budgets', label: 'Budgets', section: 'Planning & Insights', icon: PiggyBank },
   { id: 'recurring', label: 'Subscriptions & EMIs', section: 'Planning & Insights', icon: Repeat },
   { id: 'analytics', label: 'Analytics & Health', section: 'Planning & Insights', icon: Activity },
   { id: 'intelligence', label: 'AI & Simulator', section: 'Planning & Insights', icon: Compass },
@@ -1121,17 +1124,19 @@ export default function App() {
                   />
                 )}
 
+                {activeTab === 'goals' && (
+                  <SavingsGoalsView goals={goals} accounts={dashboard.accounts} hideBalances={hideBalances}
+                    dateFormat={user.preferences.dateFormat} onRefresh={loadWorkspaceData} />
+                )}
                 {activeTab === 'budgets' && (
                   <BudgetsGoalsView
                     dashboard={dashboard}
                     budgets={budgets}
                     recommendations={recommendations}
-                    goals={goals}
+                    onGoals={()=>setActiveTab('goals')}
                     categories={categories}
-                    accounts={dashboard.accounts}
                     transactions={transactions}
                     hideBalances={hideBalances}
-                    dateFormat={user.preferences.dateFormat}
                     onRefresh={loadWorkspaceData}
                   />
                 )}

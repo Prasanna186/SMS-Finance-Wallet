@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import express from 'express';
+import {goalPlan,goalError,recordSavings} from '../shared/savings.ts';
+import {walletDate} from '../shared/financeEngine.ts';
+
+test('goal pace uses remaining calendar months and never rounds an unfinished goal to 100%',()=>{
+  const plan=goalPlan(10000,1001,'2028-02-29','2027-12-31');
+  assert.equal(plan.months,3);
+  assert.equal(plan.monthly,3000);
+  assert.equal(plan.days,60);
+  assert.equal(goalPlan(10000,9999,'2028-02-29','2028-03-01').pct,99);
+  assert.ok(goalError('Trip',100,0,'2027-02-29','2027-01-01'));
+  assert.ok(goalError('Trip',100,101,'2027-02-28','2027-01-01'));
+  assert.ok(goalError('Trip',100,10,'2026-02-28','2027-01-01'));
+});
+
+test('a full goal history is preserved',()=>{
+  const goal={id:'g',targetAmountPaise:500,savedAmountPaise:200,contributions:Array(200).fill({amountPaise:1})};
+  assert.throws(()=>recordSavings(goal,{goalId:'g',amountPaise:1}),/200/);
+  assert.equal(goal.savedAmountPaise,200);
+});
+
+test('goals isolate users and preserve amounts, dates, notes and ledger balances',async t=>{
+  const cwd=process.cwd();
+  const dir=mkdtempSync(join(cwd,'wallet-test-'));
+  t.after(()=>{process.chdir(cwd);rmSync(dir,{recursive:true});});
+  process.chdir(dir);
+  const {loadDb,createSession}=await import('../server/store.ts');
+  process.chdir(cwd);
+  const {registerApiRoutes}=await import('../server/routes.ts');
+  const db=loadDb();
+  db.users.push({id:'one'},{id:'two'});
+  const owner=createSession(db,'one'), other=createSession(db,'two');
+  db.accounts.push({id:'a',userId:'one',type:'SAVINGS'},{id:'b',userId:'two'});
+  const app=express();
+  app.use(express.json());
+  registerApiRoutes(app);
+  const server=app.listen(0,'127.0.0.1');
+  t.after(()=>server.close());
+  await new Promise(resolve=>server.once('listening',resolve));
+  const call=(path,body,token=owner)=>fetch('http://127.0.0.1:'+server.address().port+'/api/v1/goals'+path,{
+    method:body?'POST':'GET',headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+    body:JSON.stringify(body)
+  });
+  const plan={name:'Trip',targetAmountInr:100,savedAmountInr:10,targetDate:walletDate()};
+  const {goal}=await (await call('',plan)).json();
+  const path='/'+goal.id+'/contribute';
+  const add={amountInr:89.99,note:'Payday',accountId:'a'};
+  assert.equal((await call(path,add,other)).status,404);
+  assert.equal((await call(path,{...add,accountId:'b'})).status,400);
+  assert.equal((await call(path,add)).status,200);
+  assert.equal((await call(path,add)).status,400);
+  assert.equal((await call(path,{...add,amountInr:0.01})).status,200);
+  const [saved]=(await (await call('')).json()).goals;
+  assert.equal(saved.savedAmountPaise,10000);
+  assert.equal(saved.contributions[1].note,'Payday');
+  assert.equal(saved.contributions[1].date,walletDate());
+  assert.equal(db.notifications.length,1);
+  assert.equal(db.ledgerEntries.length,0);
+  assert.equal(db.transactions.length,0);
+  assert.deepEqual((await (await call('',undefined,other)).json()).goals,[]);
+});

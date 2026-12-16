@@ -1,3 +1,5 @@
+import { goalError, recordSavings } from '../shared/savings.ts';
+import { walletDate } from '../shared/financeEngine.ts';
 import crypto from 'node:crypto';
 import type { Express, NextFunction, Request, Response } from 'express';
 import type {
@@ -1782,10 +1784,8 @@ export function registerApiRoutes(app: Express): void {
     const targetDate = String(req.body?.targetDate ?? '');
     const goalType = (req.body?.goalType ?? 'GENERAL') as SavingsGoalRecord['goalType'];
 
-    if (!name || targetAmountPaise <= 0 || !targetDate) {
-      res.status(400).json({ error: 'Goal name, target amount, and target date are required.' });
-      return;
-    }
+    const invalid = goalError(name,targetAmountPaise,savedAmountPaise,targetDate,walletDate());
+    if (invalid) return void res.status(400).json({error:invalid});
 
     const db = loadDb();
     const goal: SavingsGoalRecord = {
@@ -1819,15 +1819,15 @@ export function registerApiRoutes(app: Express): void {
       return;
     }
 
-    goal.savedAmountPaise += amountPaise;
-    goal.contributions.unshift({
-      id: generateId('gc'),
-      goalId: goal.id,
-      accountId,
-      amountPaise,
-      date: new Date().toISOString().slice(0, 10),
-      note,
-    });
+    if (accountId && !db.accounts.some(a=>a.id===accountId && a.userId===req.userId && !a.archived && a.type!=='CREDIT_CARD')) {
+      return void res.status(400).json({error:'Select an active savings source.'});
+    }
+    try {
+      Object.assign(goal,recordSavings(goal,{id:generateId('gc'),goalId:goal.id,accountId,amountPaise,
+        date:walletDate(),note:(note || 'Goal contribution').slice(0,200)}));
+    } catch (err) {
+      return void res.status(400).json({error:err instanceof Error ? err.message : 'Invalid contribution.'});
+    }
 
     if (goal.savedAmountPaise >= goal.targetAmountPaise) {
       db.notifications.unshift({
@@ -1836,7 +1836,7 @@ export function registerApiRoutes(app: Express): void {
         category: 'SAVINGS',
         severity: 'SUCCESS',
         title: `Goal achieved: ${goal.name}`,
-        message: `You reached your target of ${formatInr(goal.targetAmountPaise)}.`,
+        message: 'You reached your savings target.',
         read: false,
         createdAt: new Date().toISOString(),
       });
