@@ -31,7 +31,8 @@ final class WalletNotifications {
         if (Build.VERSION.SDK_INT >= 26) {
             String name = channel.equals("bills") ? "Bill and loan reminders" :
                 channel.equals("imports") ? "Bank alert reviews" : "Wallet alerts";
-            manager.createNotificationChannel(new NotificationChannel(channel, name, NotificationManager.IMPORTANCE_DEFAULT));
+            int importance = channel.equals("bills") ? NotificationManager.IMPORTANCE_DEFAULT : NotificationManager.IMPORTANCE_HIGH;
+            manager.createNotificationChannel(new NotificationChannel(channel, name, importance));
             NotificationChannel existing = manager.getNotificationChannel(channel);
             if (existing != null && existing.getImportance() == NotificationManager.IMPORTANCE_NONE) return false;
         }
@@ -43,6 +44,7 @@ final class WalletNotifications {
             .setContentText("Open the wallet to view this alert.").build();
         android.app.Notification notification = new NotificationCompat.Builder(c, channel)
             .setSmallIcon(R.drawable.ic_wallet_notification).setContentTitle(title).setContentText(message)
+            .setPriority(channel.equals("bills") ? NotificationCompat.PRIORITY_DEFAULT : NotificationCompat.PRIORITY_HIGH)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(message))
             .setContentIntent(open).setAutoCancel(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(publicVersion).build();
