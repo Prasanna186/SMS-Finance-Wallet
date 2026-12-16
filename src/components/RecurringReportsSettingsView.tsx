@@ -1,4 +1,6 @@
 import { AccountPrivacyControls } from './AccountPrivacyControls.tsx';
+import { RecurringSuggestions } from './RecurringSuggestions';
+import type { RecurringSuggestion } from '../../shared/recurringSuggestions';
 import { recurringSummary, recurringHistory } from '../../shared/recurring';
 import { BillCalendar } from './BillCalendar.tsx';
 import { walletDate } from '../../shared/financeEngine';
@@ -76,6 +78,7 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
   );
   const [recAccId, setRecAccId] = useState(accounts[0]?.id ?? '');
   const [recEssential, setRecEssential] = useState(false);
+  const [recMethod, setRecMethod] = useState('UPI Mandate');
 
   const [reportStart, setReportStart] = useState('');
   const [reportEnd, setReportEnd] = useState('');
@@ -141,6 +144,10 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
       setError('Enter a recurring amount greater than ₹0.');
       return;
     }
+    if (!recMethod.trim()) {
+      setError('Enter the payment method for this schedule.');
+      return;
+    }
     setBusy(true);
     try {
       await api.createRecurring({
@@ -152,9 +159,10 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
         frequency: recFreq,
         nextDueDate: recDate,
         isEssential: recEssential,
-        paymentMethod: 'UPI Mandate',
+        paymentMethod: recMethod.trim(),
       });
       setRecName('');
+      setRecMethod('UPI Mandate');
       setShowAddRec(false);
       setStatusMsg('Recurring schedule added.');
       onRefresh();
@@ -271,6 +279,21 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
   };
 
   const schedule = recurringSummary(recurringPayments, walletDate());
+  function reviewSuggestion(suggestion: RecurringSuggestion) {
+    setRecName(suggestion.merchant);
+    setRecAmountInr(String(suggestion.amountPaise / 100));
+    setRecFreq(suggestion.frequency);
+    setRecDate(suggestion.nextDueDate);
+    setRecAccId(suggestion.accountId);
+    setRecCatId(categories.some(c => c.id === suggestion.categoryId && c.kind === 'EXPENSE')
+      ? suggestion.categoryId! : categories.find(c => c.kind === 'EXPENSE')?.id ?? '');
+    setRecEssential(false);
+    setRecMethod('');
+    setError(null);
+    setStatusMsg(null);
+    setShowAddRec(true);
+    requestAnimationFrame(() => document.getElementById('recurring-schedule-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
   const monthlyRecurringTotal = schedule.monthly;
   if (activeSection === 'recurring') {
     return (
@@ -310,8 +333,11 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
           </div>
         )}
 
+        <RecurringSuggestions transactions={transactions} schedules={recurringPayments} today={walletDate()}
+          hidden={hideBalances} dateFormat={user.preferences.dateFormat} onReview={reviewSuggestion} />
+
         {showAddRec && (
-          <form onSubmit={handleAddRecurring} className="fw-card p-4 sm:p-6">
+          <form id="recurring-schedule-form" onSubmit={handleAddRecurring} className="fw-card scroll-mt-20 p-4 sm:p-6">
             <h2 className="font-display mb-4 text-base font-semibold text-[#172033] dark:text-[#F3F6FC]">
               New Recurring Commitment
             </h2>
@@ -381,6 +407,10 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
                     onChange={(e) => setRecDate(e.target.value)}
                     className="fw-input px-3 py-2 text-sm"
                   />
+                  <label className="text-sm">Payment method
+                    <input className="fw-input mt-1 block w-full px-3 py-2" value={recMethod} maxLength={80} required
+                      placeholder="e.g. UPI, card, bank transfer" onChange={e => setRecMethod(e.target.value)} />
+                  </label>
                 </div>
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                   <label className="inline-flex items-center gap-2 text-xs text-[#172033] dark:text-[#F3F6FC]">
