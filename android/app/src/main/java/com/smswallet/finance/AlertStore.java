@@ -60,17 +60,18 @@ final class AlertStore {
     static synchronized void start(Context c,String uid) throws Exception {
         if (!uid.equals(owner(c))) write(c,new JSONObject().put("owner",uid).put("alerts",new JSONArray()));
     }
-    static synchronized void add(Context c,String uid,String summary) throws Exception {
+    static synchronized boolean add(Context c,String uid,String summary) throws Exception {
         JSONObject state = read(c);
-        if (!uid.equals(state.optString("owner"))) return;
+        if (!uid.equals(state.optString("owner"))) return false;
         JSONArray alerts = state.getJSONArray("alerts");
         for (int i=0;i<alerts.length();i++) {
             JSONObject old = alerts.getJSONObject(i);
-            if (summary.equals(old.getString("text")) && System.currentTimeMillis()-old.getLong("time") < 120000) return;
+            if (summary.equals(old.getString("text")) && System.currentTimeMillis()-old.getLong("time") < 120000) return false;
         }
         alerts.put(new JSONObject().put("id",UUID.randomUUID().toString()).put("text",summary).put("time",System.currentTimeMillis()));
         while (alerts.length()>100) alerts.remove(0);
         write(c,state);
+        return true;
     }
     static synchronized JSONArray review(Context c,String uid,JSONArray remove) throws Exception {
         JSONObject state = read(c);

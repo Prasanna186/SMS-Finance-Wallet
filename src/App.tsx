@@ -60,6 +60,7 @@ import type {
 import { AccountsView } from './components/AccountsView.tsx';
 import { LoansView } from './components/LoansView.tsx';
 import { loanReminderDates } from '../shared/loans.ts';
+import { notificationRoute } from '../shared/systemNotifications.ts';
 import { AnalyticsHealthView } from './components/AnalyticsHealthView.tsx';
 import { AuthScreen } from './components/AuthScreen.tsx';
 import { BrandLogo } from './components/BrandLogo.tsx';
@@ -168,6 +169,38 @@ export default function App() {
   const [setupUser, setSetupUser] = useState<string | null>(null);
   const setupChecked = useRef<string | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
+  const [notificationRevision, setNotificationRevision] = useState(0);
+  useEffect(() => {
+    if (!androidAlerts) return;
+    const refresh = () => { if (!document.hidden) setNotificationRevision(n => n + 1); };
+    window.addEventListener('walletNotificationsChanged', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.removeEventListener('walletNotificationsChanged', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
+  useEffect(() => {
+    if (!androidAlerts || !user) return;
+    let active = true;
+    let remove: (() => Promise<void>) | undefined;
+    const routes: NavTab[] = ['imports', 'budgets', 'credit-cards', 'loans', 'goals', 'analytics', 'recurring', 'settings'];
+    const open = async () => {
+      try {
+        const { route } = await device.consumeNotificationRoute();
+        if (active && routes.includes(route as NavTab)) {
+          setActiveTab(route as NavTab);
+          setMobileMenuOpen(false);
+        }
+      } catch { /* The notification can be opened again from the shade. */ }
+    };
+    void open();
+    void device.addListener('walletNotificationOpened', () => { void open(); }).then(handle => {
+      if (active) remove = () => handle.remove();
+      else void handle.remove();
+    }).catch(() => {});
+    return () => { active = false; if (remove) void remove(); };
+  }, [user?.id]);
   useEffect(() => { window.scrollTo(0, 0); }, [activeTab]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -396,6 +429,7 @@ export default function App() {
 
   const handleLogout = async () => {
     if (androidAlerts) {
+      await device.clearNotifications().catch(()=>{});
       await device.syncDays({days:''}).catch(()=>{});
       await device.syncLoanDates({dates:''}).catch(()=>{});
       await device.reminders({enable:false}).catch(()=>{});
@@ -501,6 +535,29 @@ export default function App() {
     () => creditCardAlerts.filter((item) => !dismissedCardAlerts.has(item.key)),
     [creditCardAlerts, dismissedCardAlerts]
   );
+
+  useEffect(() => {
+    if (!androidAlerts || !user || user.isDemo) return;
+    let active = true;
+    const deliver = async () => {
+      try {
+        if (!(await device.status()).systemNotifications || !active) return;
+        if (user.preferences.notifyBudgetAlerts) {
+          for (const alert of budgetCategoryAlerts.slice(0, 3)) {
+            if (!active) return;
+            await device.notificationEvent({ owner: user.id, key: getBudgetAlertKey(alert), route: 'budgets' });
+          }
+        }
+        for (const item of notifications.filter(n => notificationRoute(n, user.id)).slice(0, 3)) {
+          if (!active) return;
+          const route = notificationRoute(item, user.id);
+          if (route) await device.notificationEvent({ owner: user.id, key: item.id, route });
+        }
+      } catch { /* Android may revoke notification access at any time. */ }
+    };
+    void deliver();
+    return () => { active = false; };
+  }, [user?.id, user?.isDemo, user?.preferences.notifyBudgetAlerts, budgetCategoryAlerts, notifications, notificationRevision]);
 
   const handleDismissBudgetAlert = (alertKey: string) => {
     setDismissedBudgetAlerts((prev) => {

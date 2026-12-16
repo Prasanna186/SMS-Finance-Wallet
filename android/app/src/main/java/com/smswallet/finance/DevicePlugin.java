@@ -132,10 +132,81 @@ public class DevicePlugin extends Plugin {
     @PluginMethod public void status(PluginCall call) {
         JSObject state = new JSObject();
         state.put("locked", ((MainActivity)getActivity()).locked());
+        state.put("systemNotifications", WalletNotifications.enabled(getContext()) && WalletNotifications.permitted(getContext()));
         state.put("lockAvailable", ((MainActivity)getActivity()).canUseLock());
         state.put("alerts", prefs().getBoolean("alerts",false) &&
             (Build.VERSION.SDK_INT < 33 || getPermissionState("notifications")==PermissionState.GRANTED));
         call.resolve(state);
+    }
+
+    @PluginMethod public void systemNotifications(PluginCall call) {
+        if (call.getBoolean("enable",false) && Build.VERSION.SDK_INT >= 33 &&
+            getPermissionState("notifications") != PermissionState.GRANTED) {
+            requestPermissionForAlias("notifications",call,"applySystemNotifications");
+        } else applySystemNotifications(call);
+    }
+
+    @PermissionCallback private void applySystemNotifications(PluginCall call) {
+        boolean enable = call.getBoolean("enable",false);
+        if (enable && !WalletNotifications.permitted(getContext())) {
+            call.reject("Allow notifications in Android settings to receive wallet alerts.");
+            return;
+        }
+        prefs().edit().putBoolean("systemNotifications",enable).apply();
+        if (!enable) WalletNotifications.cancelEvents(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod public void testNotification(PluginCall call) {
+        if (!WalletNotifications.enabled(getContext()) || !WalletNotifications.permitted(getContext())) {
+            call.reject("Enable system notifications first.");
+            return;
+        }
+        if (WalletNotifications.show(getContext(), 874, "wallet", "SMS Finance Wallet",
+            "Notifications are working. Tap to open settings.", "settings")) call.resolve();
+        else call.reject("The notification channel is blocked. Check Android notification settings.");
+    }
+
+    @PluginMethod public void clearNotifications(PluginCall call) {
+        WalletNotifications.cancelEvents(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod public void notificationEvent(PluginCall call) {
+        String owner = call.getString("owner","");
+        String key = call.getString("key","");
+        String route = call.getString("route","");
+        if (owner.length() <= 128 && key.length() <= 250)
+            WalletNotifications.event(getContext(),owner,key,route);
+        call.resolve();
+    }
+
+    @PluginMethod public void consumeNotificationRoute(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            Intent intent = getActivity().getIntent();
+            String route = intent == null ? "" : intent.getStringExtra(WalletNotifications.ROUTE);
+            if (intent != null) intent.removeExtra(WalletNotifications.ROUTE);
+            JSObject result = new JSObject();
+            result.put("route", route != null && WalletNotifications.validRoute(route) ? route : "");
+            call.resolve(result);
+        });
+    }
+
+    @Override protected void handleOnNewIntent(Intent intent) {
+        if (intent != null && intent.hasExtra(WalletNotifications.ROUTE))
+            notifyListeners("walletNotificationOpened", new JSObject(), true);
+    }
+
+    @PluginMethod public void openNotificationSettings(PluginCall call) {
+        try {
+            Intent intent = Build.VERSION.SDK_INT >= 26 ?
+                new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getContext().getPackageName()) :
+                new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:" + getContext().getPackageName()));
+            getActivity().startActivity(intent);
+            call.resolve();
+        } catch (Exception e) { call.reject("Unable to open notification settings."); }
     }
 
     @PluginMethod public void toggleLock(PluginCall call) {

@@ -59,4 +59,12 @@ This deploys the complete rules file for that database. It is a separate step fr
 - Test navigation, balance masking, filters, transaction persistence and export with sample data first. Check narrow displays and dark mode.
 - In SMS & Imports, enable detection and grant RECEIVE_SMS if available. The app does not request READ_SMS or SEND_SMS. For installation restrictions see [Android's RECEIVE_SMS permission](https://developer.android.com/reference/android/Manifest.permission#RECEIVE_SMS). Manual paste works without SMS permission.
 - Test on a phone with an alphanumeric sender ID and a masked account matching the wallet. Check foreground and background delivery, then review the queue and confirm the account, merchant, amount, category and date. Android detection uses the SMS timestamp in India time. Sender names are not verified. Numeric senders, alerts without a four-digit mask and unsupported formats are skipped.
-- The local review queue stores at most 100 encrypted summaries, separate from Firestore. The app prunes entries older than seven days when checking the queue. Signing out or disabling detection clears pending summaries. Imported transactions remain in the wallet. Biometrics are pending.
+- The local review queue stores at most 100 encrypted summaries, separate from Firestore. The app prunes entries older than seven days when checking the queue. Signing out or disabling detection clears pending summaries. Imported transactions remain in the wallet.
+
+## Android notifications
+
+Open Settings & Alerts → On this phone and enable System notifications. Grant the Android permission when prompted. Use Send test notification to check the notification shade and tap behavior. Android notification settings also lets you change channel sounds and visibility.
+
+Bill and loan reminders have a separate toggle. They are scheduled by Android WorkManager and may be delayed by device battery restrictions. Bank alert notifications require SMS detection and show a generic review prompt. Budget and other wallet alerts are delivered when the app loads updated wallet data. Remote push delivery while the app is closed is not configured.
+
+Notification text omits transaction amounts and merchant names. Android controls lock-screen display and notification channel behavior.

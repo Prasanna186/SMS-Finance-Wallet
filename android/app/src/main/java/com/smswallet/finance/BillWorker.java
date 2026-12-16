@@ -23,18 +23,11 @@ public class BillWorker extends Worker {
         if (cardTiming.isEmpty() && loanTiming.isEmpty()) return Result.success();
         NotificationManager manager = context.getSystemService(NotificationManager.class);
         if (!manager.areNotificationsEnabled()) return Result.success();
-        if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(
-            new NotificationChannel("bills","Bill and loan reminders",NotificationManager.IMPORTANCE_DEFAULT));
-        PendingIntent open = PendingIntent.getActivity(context,871,new Intent(context,MainActivity.class),
-            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         String message = cardTiming.isEmpty() ? "Check loan installments " + loanTiming + "." :
             loanTiming.isEmpty() ? "Check card due dates " + cardTiming + "." : "Check upcoming card and loan payments.";
-        Notification notification = new NotificationCompat.Builder(context,"bills")
-            .setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Wallet reminder")
-            .setContentText(message)
-            .setContentIntent(open).setAutoCancel(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build();
         try {
-            manager.notify(871,notification);
+            if (!WalletNotifications.show(context, 871, "bills", "Wallet reminder", message,
+                cardTiming.isEmpty() ? "loans" : "credit-cards")) return Result.success();
             SharedPreferences.Editor edit = prefs.edit();
             if (!cardTiming.isEmpty()) edit.putInt("last",stamp);
             if (!loanTiming.isEmpty()) edit.putInt("lastLoan",stamp);

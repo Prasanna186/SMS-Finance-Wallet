@@ -30,7 +30,7 @@ public final class BankAlertReceiver extends BroadcastReceiver {
                 }
                 long time = parts[0].getTimestampMillis();
                 String summary = BankAlertParser.extract(sender,body.toString(),time > 0 ? time : System.currentTimeMillis());
-                if (summary != null) AlertStore.add(context,owner,summary);
+                if (summary != null && AlertStore.add(context,owner,summary)) WalletNotifications.bankReview(context);
             } catch (Exception ignored) {
                 // Never log private message contents, even when a malformed alert is rejected.
             } finally { pending.finish(); }
