@@ -94,7 +94,7 @@ export const AnalyticsHealthView: React.FC<AnalyticsHealthViewProps> = ({
               onClick={() => onRangeChange(val)}
               className={`shrink-0 rounded-[8px] px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-150 ${
                 range === val
-                  ? 'bg-white text-[#0B1F4D] shadow-xs dark:bg-[#101C2E] dark:text-[#8AB4FF]'
+                  ? 'bg-white text-[var(--fw-primary)] shadow-xs dark:bg-[#101C2E] dark:text-[var(--fw-primary)]'
                   : 'text-[#64748B] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:text-[#F3F6FC]'
               }`}
             >
@@ -133,7 +133,7 @@ export const AnalyticsHealthView: React.FC<AnalyticsHealthViewProps> = ({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-[#0B1F4D] bg-[#0B1F4D] p-5 text-white shadow-sm dark:border-[#26364D] dark:bg-[#132238] dark:text-[#F3F6FC]">
+        <div className="rounded-2xl border border-[var(--fw-primary)] bg-[var(--fw-primary)] p-5 text-white shadow-sm dark:border-[#26364D] dark:bg-[#132238] dark:text-[#F3F6FC]">
           <div className="text-xs font-medium text-white/75 dark:text-[#A4B1C4]">
             Net Savings & Savings Rate
           </div>
@@ -243,7 +243,7 @@ export const AnalyticsHealthView: React.FC<AnalyticsHealthViewProps> = ({
                         className={`w-full max-w-[20px] rounded-t-xs transition-opacity ${
                           isPeak
                             ? 'bg-[#D97706] dark:bg-[#FBBF24]'
-                            : 'bg-[#2563EB]/85 group-hover:bg-[#2563EB] dark:bg-[#5B91FF]/85 dark:group-hover:bg-[#5B91FF]'
+                            : 'bg-[var(--fw-secondary)]/85 group-hover:bg-[var(--fw-secondary)] dark:bg-[var(--fw-secondary)]/85 dark:group-hover:bg-[var(--fw-secondary)]'
                         }`}
                       />
                     </div>
@@ -274,14 +274,14 @@ export const AnalyticsHealthView: React.FC<AnalyticsHealthViewProps> = ({
                   initial={{ scaleX: 0 }}
                   animate={{ scaleX: 1 }}
                   transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                  className="bg-[#0B1F4D] dark:bg-[#8AB4FF]"
+                  className="bg-[var(--fw-primary)] dark:bg-[var(--fw-primary)]"
                   style={{ width: `${100 - weekendShare}%`, transformOrigin: 'left' }}
                 />
                 <motion.div
                   initial={{ scaleX: 0 }}
                   animate={{ scaleX: 1 }}
                   transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                  className="bg-[#2563EB] dark:bg-[#5B91FF]"
+                  className="bg-[var(--fw-secondary)] dark:bg-[var(--fw-secondary)]"
                   style={{ width: `${weekendShare}%`, transformOrigin: 'left' }}
                 />
               </div>
@@ -337,7 +337,7 @@ export const AnalyticsHealthView: React.FC<AnalyticsHealthViewProps> = ({
             <RadialGauge value={healthScore.overallScore} label="of 100" size={82} tone={healthTone} />
             <div>
               <h2 className="font-display flex items-center gap-2 text-lg font-semibold text-[#172033] dark:text-[#F3F6FC]">
-                <Activity className="h-4 w-4 text-[#0B1F4D] dark:text-[#8AB4FF]" />
+                <Activity className="h-4 w-4 text-[var(--fw-primary)] dark:text-[var(--fw-primary)]" />
                 Financial Health Score
               </h2>
               <p className="text-xs text-[#64748B] dark:text-[#A4B1C4]">

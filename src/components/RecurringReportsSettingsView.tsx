@@ -388,7 +388,7 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
                       type="checkbox"
                       checked={recEssential}
                       onChange={(e) => setRecEssential(e.target.checked)}
-                      className="h-4 w-4 accent-[#0B1F4D] dark:accent-[#8AB4FF]"
+                      className="h-4 w-4 accent-[var(--fw-primary)] dark:accent-[var(--fw-primary)]"
                     />
                     Essential obligation (Rent, Utility, Loan EMI)
                   </label>
@@ -433,7 +433,7 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
                     className="flex flex-wrap items-center justify-between gap-3 p-4 sm:gap-4 sm:p-5"
                   >
                     <div className="flex items-start gap-3">
-                      <Repeat className="mt-0.5 h-4 w-4 text-[#2563EB] dark:text-[#5B91FF]" />
+                      <Repeat className="mt-0.5 h-4 w-4 text-[var(--fw-secondary)] dark:text-[var(--fw-secondary)]" />
                       <div>
                         <div className="text-sm font-semibold text-[#172033] dark:text-[#F3F6FC]">
                           {r.name}{' '}
@@ -823,7 +823,7 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
                   onChange={(e) =>
                     handleUpdatePrefs({ privacyHideBalances: e.target.checked })
                   }
-                  className="h-4 w-4 accent-[#0B1F4D] dark:accent-[#8AB4FF]"
+                  className="h-4 w-4 accent-[var(--fw-primary)] dark:accent-[var(--fw-primary)]"
                 />
               </label>
               <label className="flex cursor-pointer items-center justify-between gap-3">
@@ -836,7 +836,7 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
                   onChange={(e) =>
                     handleUpdatePrefs({ smsDetectionConsent: e.target.checked })
                   }
-                  className="h-4 w-4 accent-[#0B1F4D] dark:accent-[#8AB4FF]"
+                  className="h-4 w-4 accent-[var(--fw-primary)] dark:accent-[var(--fw-primary)]"
                 />
               </label>
               <label className="flex cursor-pointer items-center justify-between gap-3">
@@ -849,7 +849,7 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
                   onChange={(e) =>
                     handleUpdatePrefs({ notifyBudgetAlerts: e.target.checked })
                   }
-                  className="h-4 w-4 accent-[#0B1F4D] dark:accent-[#8AB4FF]"
+                  className="h-4 w-4 accent-[var(--fw-primary)] dark:accent-[var(--fw-primary)]"
                 />
               </label>
               <label className="flex cursor-pointer items-center justify-between gap-3">
@@ -862,7 +862,7 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
                   onChange={(e) =>
                     handleUpdatePrefs({ notifyUpcomingBills: e.target.checked })
                   }
-                  className="h-4 w-4 accent-[#0B1F4D] dark:accent-[#8AB4FF]"
+                  className="h-4 w-4 accent-[var(--fw-primary)] dark:accent-[var(--fw-primary)]"
                 />
               </label>
             </div>
@@ -917,7 +917,7 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
         <div className="fw-card p-4 sm:p-6 lg:col-span-5">
           <div className="mb-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Bell className="h-4 w-4 text-[#0B1F4D] dark:text-[#8AB4FF]" />
+              <Bell className="h-4 w-4 text-[var(--fw-primary)] dark:text-[var(--fw-primary)]" />
               <h2 className="font-display text-base font-semibold text-[#172033] dark:text-[#F3F6FC]">
                 Financial Alerts ({notifications.filter((n) => !n.read).length} unread)
               </h2>
@@ -938,7 +938,7 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
                   setBusy(false);
                 }
               }}
-              className="text-xs font-medium text-[#2563EB] hover:underline disabled:opacity-50 dark:text-[#5B91FF]"
+              className="text-xs font-medium text-[var(--fw-secondary)] hover:underline disabled:opacity-50 dark:text-[var(--fw-secondary)]"
             >
               Mark all read
             </button>

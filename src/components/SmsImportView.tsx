@@ -297,7 +297,7 @@ export const SmsImportView: React.FC<SmsImportViewProps> = ({
             onClick={() => setTab('sms')}
             className={`inline-flex items-center justify-center gap-2 rounded-[8px] px-3 py-1.5 text-xs font-medium transition-colors duration-150 sm:px-3.5 ${
               tab === 'sms'
-                ? 'bg-white text-[#0B1F4D] shadow-xs dark:bg-[#101C2E] dark:text-[#8AB4FF]'
+                ? 'bg-white text-[var(--fw-primary)] shadow-xs dark:bg-[#101C2E] dark:text-[var(--fw-primary)]'
                 : 'text-[#64748B] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:text-[#F3F6FC]'
             }`}
           >
@@ -308,7 +308,7 @@ export const SmsImportView: React.FC<SmsImportViewProps> = ({
             onClick={() => setTab('csv')}
             className={`inline-flex items-center justify-center gap-2 rounded-[8px] px-3 py-1.5 text-xs font-medium transition-colors duration-150 sm:px-3.5 ${
               tab === 'csv'
-                ? 'bg-white text-[#0B1F4D] shadow-xs dark:bg-[#101C2E] dark:text-[#8AB4FF]'
+                ? 'bg-white text-[var(--fw-primary)] shadow-xs dark:bg-[#101C2E] dark:text-[var(--fw-primary)]'
                 : 'text-[#64748B] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:text-[#F3F6FC]'
             }`}
           >
@@ -376,7 +376,7 @@ export const SmsImportView: React.FC<SmsImportViewProps> = ({
               <button
                 type="button"
                 onClick={() => setSmsText(SAMPLE_SMS_PAYLOAD)}
-                className="text-xs font-medium text-[#2563EB] hover:underline dark:text-[#5B91FF]"
+                className="text-xs font-medium text-[var(--fw-secondary)] hover:underline dark:text-[var(--fw-secondary)]"
               >
                 Load Sample Bank SMS Alerts (incl. OTP guard test)
               </button>
@@ -440,7 +440,7 @@ export const SmsImportView: React.FC<SmsImportViewProps> = ({
                             onChange={(e) =>
                               setSmsSelection({ ...smsSelection, [idx]: e.target.checked })
                             }
-                            className="mt-1 h-4 w-4 accent-[#0B1F4D] dark:accent-[#8AB4FF]"
+                            className="mt-1 h-4 w-4 accent-[var(--fw-primary)] dark:accent-[var(--fw-primary)]"
                           />
                           <div className="min-w-0">
                             <div className="text-sm font-medium text-[#172033] dark:text-[#F3F6FC]">
@@ -560,7 +560,7 @@ export const SmsImportView: React.FC<SmsImportViewProps> = ({
                   setCsvText(SAMPLE_CSV_PAYLOAD);
                   setCsvFileName('sbi-dec-statement.csv');
                 }}
-                className="text-xs font-medium text-[#2563EB] hover:underline dark:text-[#5B91FF]"
+                className="text-xs font-medium text-[var(--fw-secondary)] hover:underline dark:text-[var(--fw-secondary)]"
               >
                 Load Sample Bank Statement CSV
               </button>
@@ -611,7 +611,7 @@ export const SmsImportView: React.FC<SmsImportViewProps> = ({
                           next[idx] = { ...row, selected: e.target.checked };
                           setCsvRows(next);
                         }}
-                        className="mt-1 h-4 w-4 accent-[#0B1F4D] dark:accent-[#8AB4FF]"
+                        className="mt-1 h-4 w-4 accent-[var(--fw-primary)] dark:accent-[var(--fw-primary)]"
                       />
                       <div>
                         <div className="text-sm font-medium text-[#172033] dark:text-[#F3F6FC]">

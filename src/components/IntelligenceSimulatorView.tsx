@@ -221,7 +221,7 @@ export const IntelligenceSimulatorView: React.FC<IntelligenceSimulatorViewProps>
         <div className="fw-card flex flex-col p-4 sm:p-6 lg:col-span-7">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Bot className="h-4 w-4 text-[#0B1F4D] dark:text-[#8AB4FF]" />
+              <Bot className="h-4 w-4 text-[var(--fw-primary)] dark:text-[var(--fw-primary)]" />
               <h2 className="font-display text-base font-semibold text-[#172033] dark:text-[#F3F6FC]">
                 AI Financial Assistant
               </h2>
@@ -238,7 +238,7 @@ export const IntelligenceSimulatorView: React.FC<IntelligenceSimulatorViewProps>
                 type="button"
                 onClick={() => handleAsk(q)}
                 disabled={asking}
-                className="rounded-[10px] border border-[#E2E8F0] bg-[#F5F7FC] px-2.5 py-1.5 text-left text-xs text-[#172033] transition-colors duration-150 hover:border-[#2563EB] hover:bg-[#EEF2F9] dark:border-[#26364D] dark:bg-[#08111F] dark:text-[#F3F6FC] dark:hover:border-[#5B91FF] dark:hover:bg-[#16243A]"
+                className="rounded-[10px] border border-[#E2E8F0] bg-[#F5F7FC] px-2.5 py-1.5 text-left text-xs text-[#172033] transition-colors duration-150 hover:border-[var(--fw-secondary)] hover:bg-[#EEF2F9] dark:border-[#26364D] dark:bg-[#08111F] dark:text-[#F3F6FC] dark:hover:border-[var(--fw-secondary)] dark:hover:bg-[#16243A]"
               >
                 {q}
               </button>
@@ -248,7 +248,7 @@ export const IntelligenceSimulatorView: React.FC<IntelligenceSimulatorViewProps>
           <div className="mb-4 min-h-[220px] max-h-[340px] flex-1 space-y-3 overflow-y-auto rounded-[12px] border border-[#E2E8F0] bg-[#F5F7FC] p-4 dark:border-[#26364D] dark:bg-[#08111F]">
             {chatHistory.length === 0 ? (
               <div className="flex h-full min-h-[180px] flex-col items-center justify-center text-center text-xs text-[#64748B] dark:text-[#A4B1C4]">
-                <Sparkles className="mb-2 h-5 w-5 text-[#2563EB] dark:text-[#5B91FF]" />
+                <Sparkles className="mb-2 h-5 w-5 text-[var(--fw-secondary)] dark:text-[var(--fw-secondary)]" />
                 <p className="max-w-sm">
                   Ask any question about your spending, savings rate, recurring commitments, or
                   affordability. Calculations come strictly from your recorded ledger.
@@ -260,7 +260,7 @@ export const IntelligenceSimulatorView: React.FC<IntelligenceSimulatorViewProps>
                   key={idx}
                   className={`rounded-[12px] p-3 text-xs leading-relaxed ${
                     m.role === 'user'
-                      ? 'ml-4 bg-[#0B1F4D] text-white sm:ml-8 dark:border dark:border-[#26364D] dark:bg-[#16243A] dark:text-[#F3F6FC]'
+                      ? 'ml-4 bg-[var(--fw-primary)] text-white sm:ml-8 dark:border dark:border-[#26364D] dark:bg-[#16243A] dark:text-[#F3F6FC]'
                       : m.error
                         ? 'mr-2 border border-[#DC2626]/30 bg-[#DC2626]/10 text-[#DC2626] sm:mr-4 dark:border-[#F87171]/30 dark:bg-[#F87171]/10 dark:text-[#F87171]'
                         : 'mr-2 border border-[#E2E8F0] bg-white text-[#172033] sm:mr-4 dark:border-[#26364D] dark:bg-[#101C2E] dark:text-[#F3F6FC]'
@@ -353,7 +353,7 @@ export const IntelligenceSimulatorView: React.FC<IntelligenceSimulatorViewProps>
         <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <Repeat className="h-4 w-4 text-[#2563EB] dark:text-[#5B91FF]" />
+              <Repeat className="h-4 w-4 text-[var(--fw-secondary)] dark:text-[var(--fw-secondary)]" />
               <h2 className="font-display text-base font-semibold text-[#172033] dark:text-[#F3F6FC]">
                 Cash Flow Forecast &amp; Recurring Projection
               </h2>
@@ -379,7 +379,7 @@ export const IntelligenceSimulatorView: React.FC<IntelligenceSimulatorViewProps>
                   onClick={() => setForecastHorizon(val)}
                   className={`rounded-[8px] px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
                     forecastHorizon === val
-                      ? 'bg-white text-[#0B1F4D] shadow-xs dark:bg-[#101C2E] dark:text-[#8AB4FF]'
+                      ? 'bg-white text-[var(--fw-primary)] shadow-xs dark:bg-[#101C2E] dark:text-[var(--fw-primary)]'
                       : 'text-[#64748B] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:text-[#F3F6FC]'
                   }`}
                 >
@@ -462,7 +462,7 @@ export const IntelligenceSimulatorView: React.FC<IntelligenceSimulatorViewProps>
           <div className="mt-4 border-t border-[#E2E8F0] pt-4 dark:border-[#26364D]">
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#172033] dark:text-[#F3F6FC]">
-                <CalendarClock className="h-3.5 w-3.5 text-[#2563EB] dark:text-[#5B91FF]" />
+                <CalendarClock className="h-3.5 w-3.5 text-[var(--fw-secondary)] dark:text-[var(--fw-secondary)]" />
                 Next Projected Recurring Commitments
               </span>
               <span className="font-mono-num text-[11px] text-[#64748B] dark:text-[#A4B1C4]">
@@ -504,7 +504,7 @@ export const IntelligenceSimulatorView: React.FC<IntelligenceSimulatorViewProps>
       {/* Financial Future Simulator */}
       <div className="fw-card p-4 sm:p-6">
         <div className="mb-5 flex items-center gap-2">
-          <Compass className="h-5 w-5 text-[#2563EB] dark:text-[#5B91FF]" />
+          <Compass className="h-5 w-5 text-[var(--fw-secondary)] dark:text-[var(--fw-secondary)]" />
           <div>
             <h2 className="font-display text-base font-semibold text-[#172033] dark:text-[#F3F6FC]">
               Financial Future Simulator
@@ -729,7 +729,7 @@ export const IntelligenceSimulatorView: React.FC<IntelligenceSimulatorViewProps>
                         <button
                           type="button"
                           onClick={() => setActiveResult(sc)}
-                          className="hover:text-[#2563EB] hover:underline dark:hover:text-[#5B91FF]"
+                          className="hover:text-[var(--fw-secondary)] hover:underline dark:hover:text-[var(--fw-secondary)]"
                         >
                           {sc.input.name}
                         </button>

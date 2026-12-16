@@ -230,7 +230,7 @@ export const IncomeQuickSetupBanner: React.FC<IncomeQuickSetupBannerProps> = ({
   return (
     <section
       aria-label="Monthly Income Onboarding Setup"
-      className="fw-card border-[#12805C]/30 bg-gradient-to-br from-[#12805C]/[0.06] via-[#FFFFFF] to-[#2563EB]/[0.04] p-5 sm:p-6 dark:border-[#35D399]/30 dark:from-[#35D399]/[0.08] dark:via-[#101C2E] dark:to-[#5B91FF]/[0.05]"
+      className="fw-card border-[#12805C]/30 bg-gradient-to-br from-[#12805C]/[0.06] via-[#FFFFFF] to-[var(--fw-secondary)]/[0.04] p-5 sm:p-6 dark:border-[#35D399]/30 dark:from-[#35D399]/[0.08] dark:via-[#101C2E] dark:to-[var(--fw-secondary)]/[0.05]"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-2xl">

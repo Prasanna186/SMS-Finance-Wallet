@@ -116,7 +116,7 @@ export const BudgetAlertToasts: React.FC<BudgetAlertToastsProps> = ({
                         onDismissCardAlert?.(alert.key);
                         onViewCards?.();
                       }}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline dark:text-[#5B91FF]"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[var(--fw-secondary)] hover:underline dark:text-[var(--fw-secondary)]"
                     >
                       Open Credit Cards <ArrowRight className="h-3 w-3" />
                     </button>
@@ -222,7 +222,7 @@ export const BudgetAlertToasts: React.FC<BudgetAlertToastsProps> = ({
                         onDismiss(alertKey);
                         onViewBudgets();
                       }}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline dark:text-[#5B91FF]"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[var(--fw-secondary)] hover:underline dark:text-[var(--fw-secondary)]"
                     >
                       View Budgets <ArrowRight className="h-3 w-3" />
                     </button>

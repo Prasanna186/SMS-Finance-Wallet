@@ -52,8 +52,8 @@ export function NetWorthHistory({ accounts, transactions, today, hidden }: {
           <svg viewBox="0 0 300 120" className="h-36 w-full" preserveAspectRatio="none" role="img" aria-label="Monthly net worth trend">
             <line x1="8" x2="292" y1="106" y2="106" stroke="currentColor" opacity=".15" />
             {coords.length > 1 && <polyline points={coords.map(p => p.x + ',' + p.y).join(' ')}
-              fill="none" stroke="#3b82f6" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
-            {coords.map((p, i) => <circle key={points[i].month} cx={p.x} cy={p.y} r={i === selectedIndex ? 4 : 2.5} fill="#3b82f6" />)}
+              fill="none" stroke="var(--fw-secondary)" strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
+            {coords.map((p, i) => <circle key={points[i].month} cx={p.x} cy={p.y} r={i === selectedIndex ? 4 : 2.5} fill="var(--fw-secondary)" />)}
           </svg>
         )}
         <label className="flex items-center gap-2 text-xs text-[var(--fw-text-muted)]">

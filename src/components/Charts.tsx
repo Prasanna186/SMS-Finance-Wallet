@@ -191,7 +191,7 @@ export const CategoryDonutChart: React.FC<{
               : formatCompactInr(activeItem ? activeItem.amountPaise : totalExpensePaise)}
           </span>
           {activeItem && (
-            <span className="font-mono-num text-[11px] font-medium text-[#2563EB] dark:text-[#5B91FF]">
+            <span className="font-mono-num text-[11px] font-medium text-[var(--fw-secondary)] dark:text-[var(--fw-secondary)]">
               {activeItem.sharePct}%
             </span>
           )}
@@ -375,7 +375,7 @@ export const ForecastLineChart: React.FC<{
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B] dark:text-[#A4B1C4]">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-0.5 w-3.5 rounded-full bg-[#2563EB] dark:bg-[#5B91FF]" />
+            <span className="h-0.5 w-3.5 rounded-full bg-[var(--fw-secondary)] dark:bg-[var(--fw-secondary)]" />
             Expected (incl. Recurring)
           </span>
           <span className="inline-flex items-center gap-1.5">

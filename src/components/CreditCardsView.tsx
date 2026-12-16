@@ -522,7 +522,7 @@ const CardColorPicker: React.FC<CardColorPickerProps> = ({
                     style={{ backgroundColor: swatch.hex }}
                     className={`relative flex h-9 w-9 items-center justify-center rounded-lg border transition-transform hover:scale-105 ${
                       selected
-                        ? 'ring-2 ring-[#2563EB] ring-offset-2 ring-offset-white dark:ring-[#5B91FF] dark:ring-offset-[#101C2E]'
+                        ? 'ring-2 ring-[var(--fw-secondary)] ring-offset-2 ring-offset-white dark:ring-[var(--fw-secondary)] dark:ring-offset-[#101C2E]'
                         : 'border-black/15 dark:border-white/20'
                     }`}
                   >
@@ -549,7 +549,7 @@ const CardColorPicker: React.FC<CardColorPickerProps> = ({
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="text-xs font-medium text-[#2563EB] hover:underline dark:text-[#5B91FF]"
+                className="text-xs font-medium text-[var(--fw-secondary)] hover:underline dark:text-[var(--fw-secondary)]"
               >
                 Done
               </button>
@@ -643,13 +643,13 @@ const BankNameInput: React.FC<BankNameInputProps> = ({
                 }}
                 className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
                   bank.toLowerCase() === value.trim().toLowerCase()
-                    ? 'bg-[#EEF2F9] font-semibold text-[#0B1F4D] dark:bg-[#16243A] dark:text-[#8AB4FF]'
+                    ? 'bg-[#EEF2F9] font-semibold text-[var(--fw-primary)] dark:bg-[#16243A] dark:text-[var(--fw-primary)]'
                     : 'text-[#172033] hover:bg-[#F5F7FC] dark:text-[#F3F6FC] dark:hover:bg-[#16243A]/70'
                 }`}
               >
                 <span>{bank}</span>
                 {bank.toLowerCase() === value.trim().toLowerCase() && (
-                  <Check className="h-3.5 w-3.5 text-[#2563EB] dark:text-[#5B91FF]" />
+                  <Check className="h-3.5 w-3.5 text-[var(--fw-secondary)] dark:text-[var(--fw-secondary)]" />
                 )}
               </button>
             ))}
@@ -1618,7 +1618,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                   type="checkbox"
                   checked={includeInTotals}
                   onChange={(e) => setIncludeInTotals(e.target.checked)}
-                  className="h-4 w-4 accent-[#0B1F4D] dark:accent-[#8AB4FF]"
+                  className="h-4 w-4 accent-[var(--fw-primary)] dark:accent-[var(--fw-primary)]"
                 />
                 Include outstanding dues in Net Worth totals
               </label>
@@ -1646,7 +1646,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
       {/* Individual Credit Cards Rendered One by One */}
       {creditCards.length === 0 ? (
         <div className="fw-card p-10 text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EEF2F9] text-[#0B1F4D] dark:bg-[#16243A] dark:text-[#8AB4FF]">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EEF2F9] text-[var(--fw-primary)] dark:bg-[#16243A] dark:text-[var(--fw-primary)]">
             <CreditCard className="h-6 w-6" />
           </div>
           <h2 className="font-display text-lg font-semibold text-[#172033] dark:text-[#F3F6FC]">
@@ -1812,7 +1812,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                           ) : (
                             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F5F7FC] px-4 py-3 text-xs dark:border-[#26364D] dark:bg-[#08111F]">
                               <div className="flex items-center gap-2.5 text-[#172033] dark:text-[#F3F6FC]">
-                                <Lock className="h-4 w-4 shrink-0 text-[#2563EB] dark:text-[#5B91FF]" />
+                                <Lock className="h-4 w-4 shrink-0 text-[var(--fw-secondary)] dark:text-[var(--fw-secondary)]" />
                                 <span>
                                   <strong>Available Limit</strong>,{' '}
                                   <strong>Outstanding Amount</strong>, and{' '}

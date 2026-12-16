@@ -402,7 +402,7 @@ export const D3MonthlySpendingTrendChart: React.FC<D3MonthlySpendingTrendChartPr
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-display flex items-center gap-2 text-base font-semibold text-[#172033] dark:text-[#F3F6FC]">
-            <CalendarRange className="h-4 w-4 text-[#2563EB] dark:text-[#5B91FF]" />
+            <CalendarRange className="h-4 w-4 text-[var(--fw-secondary)] dark:text-[var(--fw-secondary)]" />
             6-Month Spending Trend &amp; Seasonal MoM Changes
           </h2>
           <p className="text-xs text-[#64748B] dark:text-[#A4B1C4]">
@@ -418,7 +418,7 @@ export const D3MonthlySpendingTrendChart: React.FC<D3MonthlySpendingTrendChartPr
               onClick={() => setMetricMode('spend')}
               className={`rounded-[8px] px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
                 metricMode === 'spend'
-                  ? 'bg-white text-[#0B1F4D] shadow-xs dark:bg-[#101C2E] dark:text-[#8AB4FF]'
+                  ? 'bg-white text-[var(--fw-primary)] shadow-xs dark:bg-[#101C2E] dark:text-[var(--fw-primary)]'
                   : 'text-[#64748B] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:text-[#F3F6FC]'
               }`}
             >
@@ -429,7 +429,7 @@ export const D3MonthlySpendingTrendChart: React.FC<D3MonthlySpendingTrendChartPr
               onClick={() => setMetricMode('mom_pct')}
               className={`rounded-[8px] px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
                 metricMode === 'mom_pct'
-                  ? 'bg-white text-[#0B1F4D] shadow-xs dark:bg-[#101C2E] dark:text-[#8AB4FF]'
+                  ? 'bg-white text-[var(--fw-primary)] shadow-xs dark:bg-[#101C2E] dark:text-[var(--fw-primary)]'
                   : 'text-[#64748B] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:text-[#F3F6FC]'
               }`}
             >
@@ -548,7 +548,7 @@ export const D3MonthlySpendingTrendChart: React.FC<D3MonthlySpendingTrendChartPr
               onMouseLeave={() => setActiveIdx(null)}
               className={`rounded-[10px] border px-2.5 py-2 text-left transition-colors ${
                 isSelected
-                  ? 'border-[#2563EB]/50 bg-[#EEF2F9] dark:border-[#5B91FF]/50 dark:bg-[#16243A]'
+                  ? 'border-[var(--fw-secondary)]/50 bg-[#EEF2F9] dark:border-[var(--fw-secondary)]/50 dark:bg-[#16243A]'
                   : 'border-[#E2E8F0] bg-[#F5F7FC]/70 hover:bg-[#EEF2F9]/70 dark:border-[#26364D] dark:bg-[#08111F]/70 dark:hover:bg-[#16243A]/60'
               }`}
             >

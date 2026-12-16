@@ -471,7 +471,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     aria-pressed={txType === val}
                     className={`rounded-[8px] px-1 py-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-150 ${
                       txType === val
-                        ? 'bg-white text-[#0B1F4D] shadow-xs dark:bg-[#101C2E] dark:text-[#8AB4FF]'
+                        ? 'bg-white text-[var(--fw-primary)] shadow-xs dark:bg-[#101C2E] dark:text-[var(--fw-primary)]'
                         : 'text-[#64748B] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:text-[#F3F6FC]'
                     }`}
                   >
@@ -600,7 +600,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                                 ]);
                               }
                             }}
-                            className="text-xs font-medium text-[#2563EB] hover:underline dark:text-[#5B91FF]"
+                            className="text-xs font-medium text-[var(--fw-secondary)] hover:underline dark:text-[var(--fw-secondary)]"
                           >
                             {useSplit ? 'Single Category' : 'Split Transaction'}
                           </button>
@@ -662,7 +662,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                           { categoryId: filteredCategories[0]?.id ?? '', amountInr: '' },
                         ])
                       }
-                      className="inline-flex items-center gap-1 text-[#2563EB] hover:underline dark:text-[#5B91FF]"
+                      className="inline-flex items-center gap-1 text-[var(--fw-secondary)] hover:underline dark:text-[var(--fw-secondary)]"
                     >
                       <Plus className="h-3.5 w-3.5" /> Add Split
                     </button>

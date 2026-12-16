@@ -497,7 +497,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   type="checkbox"
                   checked={includeInTotals}
                   onChange={(e) => setIncludeInTotals(e.target.checked)}
-                  className="h-4 w-4 accent-[#0B1F4D] dark:accent-[#8AB4FF]"
+                  className="h-4 w-4 accent-[var(--fw-primary)] dark:accent-[var(--fw-primary)]"
                 />
                 Include in Dashboard Totals
               </label>
@@ -558,7 +558,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 onClick={() => setAccountTypeFilter('ALL')}
                 className={`border-b-2 pb-1.5 font-medium transition-colors ${
                   accountTypeFilter === 'ALL'
-                    ? 'border-[#0B1F4D] text-[#0B1F4D] dark:border-[#8AB4FF] dark:text-[#8AB4FF]'
+                    ? 'border-[var(--fw-primary)] text-[var(--fw-primary)] dark:border-[var(--fw-primary)] dark:text-[var(--fw-primary)]'
                     : 'border-transparent text-[#64748B] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:text-[#F3F6FC]'
                 }`}
               >
@@ -571,7 +571,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   onClick={() => setAccountTypeFilter(accType)}
                   className={`border-b-2 pb-1.5 font-medium transition-colors ${
                     accountTypeFilter === accType
-                      ? 'border-[#0B1F4D] text-[#0B1F4D] dark:border-[#8AB4FF] dark:text-[#8AB4FF]'
+                      ? 'border-[var(--fw-primary)] text-[var(--fw-primary)] dark:border-[var(--fw-primary)] dark:text-[var(--fw-primary)]'
                       : 'border-transparent text-[#64748B] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:text-[#F3F6FC]'
                   }`}
                 >
@@ -664,7 +664,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                         setReconcileId(acc.id);
                         setStatementBalInr(String((acc.currentBalancePaise ?? 0) / 100));
                       }}
-                      className="inline-flex items-center gap-1.5 font-medium text-[#2563EB] hover:underline disabled:opacity-50 dark:text-[#5B91FF]"
+                      className="inline-flex items-center gap-1.5 font-medium text-[var(--fw-secondary)] hover:underline disabled:opacity-50 dark:text-[var(--fw-secondary)]"
                     >
                       <RefreshCw className="h-3.5 w-3.5" /> Reconcile Balance
                     </button>
@@ -711,7 +711,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 onClick={() => handleModeChange('SELF')}
                 className={`rounded-[8px] py-1.5 text-xs font-medium transition-colors ${
                   entryMode === 'SELF'
-                    ? 'bg-white text-[#0B1F4D] shadow-xs dark:bg-[#101C2E] dark:text-[#8AB4FF]'
+                    ? 'bg-white text-[var(--fw-primary)] shadow-xs dark:bg-[#101C2E] dark:text-[var(--fw-primary)]'
                     : 'text-[#64748B] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:text-[#F3F6FC]'
                 }`}
               >
@@ -722,7 +722,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 onClick={() => handleModeChange('TRANSFER')}
                 className={`rounded-[8px] py-1.5 text-xs font-medium transition-colors ${
                   entryMode === 'TRANSFER'
-                    ? 'bg-white text-[#0B1F4D] shadow-xs dark:bg-[#101C2E] dark:text-[#8AB4FF]'
+                    ? 'bg-white text-[var(--fw-primary)] shadow-xs dark:bg-[#101C2E] dark:text-[var(--fw-primary)]'
                     : 'text-[#64748B] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:text-[#F3F6FC]'
                 }`}
               >
@@ -746,7 +746,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleModeChange('SELF')}
-                  className="font-medium text-[#2563EB] hover:underline dark:text-[#5B91FF]"
+                  className="font-medium text-[var(--fw-secondary)] hover:underline dark:text-[var(--fw-secondary)]"
                 >
                   Switch to Self Transaction
                 </button>
@@ -919,7 +919,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             className="flex w-full items-center justify-between gap-3 text-left"
           >
             <div className="flex items-center gap-2.5">
-              <RotateCcw className="h-4 w-4 text-[#2563EB] dark:text-[#5B91FF]" />
+              <RotateCcw className="h-4 w-4 text-[var(--fw-secondary)] dark:text-[var(--fw-secondary)]" />
               <div>
                 <h2 className="font-display text-sm font-semibold text-[#172033] dark:text-[#F3F6FC]">
                   Recover Archived Accounts ({archivedAccounts.length})

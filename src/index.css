@@ -1,6 +1,21 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Blue utility classes are used for brand accents throughout the interface. */
+@theme inline {
+  --color-blue-50: color-mix(in srgb, var(--fw-secondary) 5%, white);
+  --color-blue-100: color-mix(in srgb, var(--fw-secondary) 12%, white);
+  --color-blue-200: color-mix(in srgb, var(--fw-secondary) 25%, white);
+  --color-blue-300: color-mix(in srgb, var(--fw-secondary) 45%, white);
+  --color-blue-400: color-mix(in srgb, var(--fw-secondary) 70%, white);
+  --color-blue-500: var(--fw-secondary);
+  --color-blue-600: var(--fw-secondary);
+  --color-blue-700: color-mix(in srgb, var(--fw-secondary) 82%, black);
+  --color-blue-800: color-mix(in srgb, var(--fw-secondary) 65%, black);
+  --color-blue-900: color-mix(in srgb, var(--fw-secondary) 48%, black);
+  --color-blue-950: color-mix(in srgb, var(--fw-secondary) 30%, black);
+}
+
 @layer base {
   :root {
     --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -17,6 +32,8 @@
     --fw-on-secondary: #FFFFFF;
     --fw-secondary-soft: rgba(37, 99, 235, 0.10);
     --fw-secondary-ring: rgba(37, 99, 235, 0.20);
+    --fw-brand-deep: #102442;
+    --fw-brand-glow: #2455a4;
     --fw-accent: #12805C;
     --fw-on-accent: #FFFFFF;
     --fw-accent-soft: rgba(18, 128, 92, 0.10);
@@ -129,13 +146,13 @@
 
 .fw-card-glow:hover {
   transform: scale(1.015);
-  border-color: rgba(37, 99, 235, 0.38);
-  box-shadow: var(--fw-shadow-hover), 0 0 24px -4px rgba(37, 99, 235, 0.22);
+  border-color: color-mix(in srgb, var(--fw-secondary) 38%, transparent);
+  box-shadow: var(--fw-shadow-hover), 0 0 24px -4px var(--fw-secondary-ring);
 }
 
 .dark .fw-card-glow:hover {
-  border-color: rgba(91, 145, 255, 0.45);
-  box-shadow: var(--fw-shadow-hover), 0 0 28px -4px rgba(91, 145, 255, 0.26);
+  border-color: color-mix(in srgb, var(--fw-secondary) 45%, transparent);
+  box-shadow: var(--fw-shadow-hover), 0 0 28px -4px var(--fw-secondary-ring);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -244,9 +261,11 @@
   }
 }
 
+.wallet-summary, .wallet-brand-gradient {
+  background: radial-gradient(ellipse at top right, var(--fw-brand-glow), transparent 68%), var(--fw-brand-deep);
+}
 .wallet-summary {
-  background: radial-gradient(ellipse at top right, #11675f, transparent 68%), #102442;
-  box-shadow: 0 10px 24px #10244220;
+  box-shadow: 0 10px 24px var(--fw-secondary-ring);
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
@@ -401,6 +420,8 @@
 }
 
 html[data-wallet-accent="teal"] {
+  --fw-brand-deep: #103b39;
+  --fw-brand-glow: #147d72;
   --fw-secondary: #0f766e;
   --fw-secondary-soft: #0f766e1a;
   --fw-secondary-ring: #0f766e33;
@@ -408,6 +429,8 @@ html[data-wallet-accent="teal"] {
   --fw-primary-soft: #0f766e1a;
 }
 html[data-wallet-accent="purple"] {
+  --fw-brand-deep: #302050;
+  --fw-brand-glow: #6841ad;
   --fw-secondary: #7c3aed;
   --fw-secondary-soft: #7c3aed1a;
   --fw-secondary-ring: #7c3aed33;
@@ -415,6 +438,8 @@ html[data-wallet-accent="purple"] {
   --fw-primary-soft: #7c3aed1a;
 }
 html[data-wallet-accent="rose"] {
+  --fw-brand-deep: #481d36;
+  --fw-brand-glow: #a52e65;
   --fw-secondary: #be185d;
   --fw-secondary-soft: #be185d1a;
   --fw-secondary-ring: #be185d33;

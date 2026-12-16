@@ -714,7 +714,7 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
                   type="checkbox"
                   checked={carryOver}
                   onChange={(e) => setCarryOver(e.target.checked)}
-                  className="h-4 w-4 accent-[#0B1F4D] dark:accent-[#8AB4FF]"
+                  className="h-4 w-4 accent-[var(--fw-primary)] dark:accent-[var(--fw-primary)]"
                 />
                 Roll unused overall funds into next month. Category limits stay fixed.
               </label>
@@ -1585,7 +1585,7 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
           {/* Deterministic 3-Month Average Suggestions */}
           <div className="fw-card p-4 sm:p-6">
             <div className="mb-4 flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-[#2563EB] dark:text-[#5B91FF]" />
+              <Sparkles className="h-4 w-4 text-[var(--fw-secondary)] dark:text-[var(--fw-secondary)]" />
               <h2 className="font-display text-base font-semibold text-[#172033] dark:text-[#F3F6FC]">
                 3-Month Average Benchmarks
               </h2>
@@ -1614,7 +1614,7 @@ export const BudgetsGoalsView: React.FC<BudgetsGoalsViewProps> = ({
                       type="button"
                       disabled={busy}
                       onClick={() => handleApplyRecommendation(rec)}
-                      className="text-xs font-medium text-[#2563EB] hover:underline disabled:opacity-50 dark:text-[#5B91FF]"
+                      className="text-xs font-medium text-[var(--fw-secondary)] hover:underline disabled:opacity-50 dark:text-[var(--fw-secondary)]"
                     >
                       Apply {formatInrFromPaise(rec.recommendedLimitPaise)} Limit
                     </button>

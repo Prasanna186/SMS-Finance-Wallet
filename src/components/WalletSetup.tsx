@@ -92,7 +92,7 @@ export function WalletSetup({user, accounts, hasBudget, hasGoal, done, update}: 
         <button disabled={busy} className="min-h-11 underline underline-offset-4" onClick={done}>Exit setup</button>
       </div>
       <div className="fw-card overflow-hidden">
-        <header className="bg-gradient-to-br from-[#102442] to-[#11675f] p-6 text-white">
+        <header className="wallet-brand-gradient p-6 text-white">
           <div className="mb-6 flex gap-2" aria-hidden>{steps.map(([name],i)=><span key={name} className={'h-1 flex-1 rounded '+(i<=step?'bg-emerald-300':'bg-white/25')}/>)}</div>
           <div className="flex items-center gap-3">
             <Icon size={28}/><div><p className="text-xs text-emerald-100">Step {step+1} of 4</p><h1 className="text-2xl font-semibold">{title}</h1></div>

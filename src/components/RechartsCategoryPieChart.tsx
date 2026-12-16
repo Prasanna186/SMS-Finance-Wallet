@@ -189,7 +189,7 @@ export const RechartsCategoryPieChart: React.FC<RechartsCategoryPieChartProps> =
               aria-pressed={isSelected}
               className={`inline-flex items-center gap-1.5 rounded-[8px] border px-2.5 py-1 text-xs transition-colors whitespace-nowrap shrink-0 ${
                 isSelected
-                  ? 'border-[#2563EB]/50 bg-[#EEF2F9] font-semibold text-[#0B1F4D] dark:border-[#5B91FF]/50 dark:bg-[#16243A] dark:text-[#8AB4FF]'
+                  ? 'border-[var(--fw-secondary)]/50 bg-[#EEF2F9] font-semibold text-[var(--fw-primary)] dark:border-[var(--fw-secondary)]/50 dark:bg-[#16243A] dark:text-[var(--fw-primary)]'
                   : 'border-[#E2E8F0] bg-white text-[#172033] hover:bg-[#F5F7FC] dark:border-[#26364D] dark:bg-[#101C2E] dark:text-[#F3F6FC] dark:hover:bg-[#16243A]'
               }`}
             >

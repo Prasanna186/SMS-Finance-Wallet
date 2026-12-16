@@ -686,7 +686,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             onClick={() => onAddNew('TRANSFER')}
             className="fw-btn-secondary inline-flex min-h-[40px] items-center justify-center gap-1.5 px-2.5 py-2 text-xs sm:px-3.5 sm:text-sm"
           >
-            <Repeat className="h-3.5 w-3.5 shrink-0 text-[#2563EB] sm:h-4 sm:w-4 dark:text-[#5B91FF]" />
+            <Repeat className="h-3.5 w-3.5 shrink-0 text-[var(--fw-secondary)] sm:h-4 sm:w-4 dark:text-[var(--fw-secondary)]" />
             <span className="truncate sm:hidden">Self Tx</span>
             <span className="hidden sm:inline">Self Transaction</span>
           </button>
@@ -719,14 +719,14 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         hidden={hideBalances} dateFormat={dateFormat} busy={!!busyId} onEdit={onEdit} onRecycle={handleDelete} />
 
       {initialFilterIds && initialFilterIds.length > 0 && (
-        <div className="flex items-center justify-between rounded-[10px] border border-[#2563EB]/30 bg-[#2563EB]/10 px-4 py-2.5 text-xs text-[#0B1F4D] dark:border-[#5B91FF]/30 dark:bg-[#5B91FF]/15 dark:text-[#F3F6FC]">
+        <div className="flex items-center justify-between rounded-[10px] border border-[var(--fw-secondary)]/30 bg-[var(--fw-secondary)]/10 px-4 py-2.5 text-xs text-[var(--fw-primary)] dark:border-[var(--fw-secondary)]/30 dark:bg-[var(--fw-secondary)]/15 dark:text-[#F3F6FC]">
           <span>
             Showing {filtered.length} supporting transaction(s) linked to the selected insight.
           </span>
           <button
             type="button"
             onClick={onClearFilterIds}
-            className="font-medium text-[#2563EB] underline dark:text-[#5B91FF]"
+            className="font-medium text-[var(--fw-secondary)] underline dark:text-[var(--fw-secondary)]"
           >
             Show All Transactions
           </button>
@@ -734,7 +734,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       )}
 
       {initialCategoryId && categoryFilter === initialCategoryId && (
-        <div className="flex items-center justify-between rounded-[10px] border border-[#2563EB]/30 bg-[#2563EB]/10 px-4 py-2.5 text-xs text-[#0B1F4D] dark:border-[#5B91FF]/30 dark:bg-[#5B91FF]/15 dark:text-[#F3F6FC]">
+        <div className="flex items-center justify-between rounded-[10px] border border-[var(--fw-secondary)]/30 bg-[var(--fw-secondary)]/10 px-4 py-2.5 text-xs text-[var(--fw-primary)] dark:border-[var(--fw-secondary)]/30 dark:bg-[var(--fw-secondary)]/15 dark:text-[#F3F6FC]">
           <span>
             Filtered by category:{' '}
             <strong>
@@ -748,7 +748,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               setCategoryFilter('');
               onClearCategoryFilter?.();
             }}
-            className="font-medium text-[#2563EB] underline dark:text-[#5B91FF]"
+            className="font-medium text-[var(--fw-secondary)] underline dark:text-[var(--fw-secondary)]"
           >
             Clear Category Filter
           </button>
@@ -880,7 +880,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                     setDateFrom('');
                     setDateTo('');
                   }}
-                  className="text-xs font-medium text-[#2563EB] hover:underline sm:hidden dark:text-[#5B91FF]"
+                  className="text-xs font-medium text-[var(--fw-secondary)] hover:underline sm:hidden dark:text-[var(--fw-secondary)]"
                 >
                   Clear Dates
                 </button>
@@ -910,7 +910,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   setDateFrom('');
                   setDateTo('');
                 }}
-                className="hidden text-xs font-medium text-[#2563EB] hover:underline sm:inline dark:text-[#5B91FF]"
+                className="hidden text-xs font-medium text-[var(--fw-secondary)] hover:underline sm:inline dark:text-[var(--fw-secondary)]"
               >
                 Clear Dates
               </button>
@@ -949,7 +949,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 setSearch('');
                 setUserPickedSort(false);
               }}
-              className="font-medium text-[#2563EB] hover:underline dark:text-[#5B91FF]"
+              className="font-medium text-[var(--fw-secondary)] hover:underline dark:text-[var(--fw-secondary)]"
             >
               Clear Search
             </button>
@@ -966,7 +966,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               <button
                 type="button"
                 onClick={resetFilters}
-                className="text-xs font-medium text-[#2563EB] hover:underline dark:text-[#5B91FF]"
+                className="text-xs font-medium text-[var(--fw-secondary)] hover:underline dark:text-[var(--fw-secondary)]"
               >
                 Reset Search &amp; Filters
               </button>
@@ -1262,7 +1262,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                       onClick={() => handleSelectExportPreset(preset.id)}
                       className={`rounded-[8px] border px-3 py-1.5 text-xs font-medium transition-colors ${
                         exportPreset === preset.id
-                          ? 'border-[#2563EB] bg-[#2563EB]/10 text-[#0B1F4D] dark:border-[#5B91FF] dark:bg-[#5B91FF]/15 dark:text-[#8AB4FF]'
+                          ? 'border-[var(--fw-secondary)] bg-[var(--fw-secondary)]/10 text-[var(--fw-primary)] dark:border-[var(--fw-secondary)] dark:bg-[var(--fw-secondary)]/15 dark:text-[var(--fw-primary)]'
                           : 'border-[#E2E8F0] bg-white text-[#64748B] hover:text-[#172033] dark:border-[#26364D] dark:bg-[#101C2E] dark:text-[#A4B1C4] dark:hover:text-[#F3F6FC]'
                       }`}
                     >
@@ -1310,7 +1310,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                     type="checkbox"
                     checked={exportRespectFilters}
                     onChange={(e) => setExportRespectFilters(e.target.checked)}
-                    className="h-4 w-4 rounded border-[#E2E8F0] accent-[#2563EB]"
+                    className="h-4 w-4 rounded border-[#E2E8F0] accent-[var(--fw-secondary)]"
                   />
                   Apply active ledger filters (account, category, type, or search)
                 </label>
@@ -1462,7 +1462,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   setDateTo(exportToDate);
                   setShowExportModal(false);
                 }}
-                className="text-xs font-medium text-[#2563EB] hover:underline disabled:opacity-40 dark:text-[#5B91FF]"
+                className="text-xs font-medium text-[var(--fw-secondary)] hover:underline disabled:opacity-40 dark:text-[var(--fw-secondary)]"
               >
                 Apply Date Range to Ledger
               </button>

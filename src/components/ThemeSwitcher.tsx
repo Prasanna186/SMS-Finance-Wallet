@@ -52,7 +52,7 @@ export const ThemeSwitcher: React.FC<ThemeSwitcherProps> = ({
                 : 'min-h-[36px] flex-1 px-3 py-1.5 text-xs sm:flex-initial'
             } ${
               active
-                ? 'bg-white text-[#0B1F4D] shadow-xs dark:bg-[#101C2E] dark:text-[#8AB4FF]'
+                ? 'bg-white text-[var(--fw-primary)] shadow-xs dark:bg-[#101C2E] dark:text-[var(--fw-primary)]'
                 : 'text-[#64748B] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:text-[#F3F6FC]'
             } disabled:opacity-50`}
           >

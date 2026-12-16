@@ -286,7 +286,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('analytics')}
-              className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline dark:text-[#5B91FF]"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[var(--fw-secondary)] hover:underline dark:text-[var(--fw-secondary)]"
             >
               Analytics
               <ChevronRight className="h-3.5 w-3.5" />
@@ -387,7 +387,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('transactions')}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline dark:text-[#5B91FF]"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[var(--fw-secondary)] hover:underline dark:text-[var(--fw-secondary)]"
               >
                 View All
                 <ChevronRight className="h-3.5 w-3.5" />
@@ -406,7 +406,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenAddTransaction('EXPENSE')}
-                  className="text-xs font-medium text-[#2563EB] hover:underline dark:text-[#5B91FF]"
+                  className="text-xs font-medium text-[var(--fw-secondary)] hover:underline dark:text-[var(--fw-secondary)]"
                 >
                   Record your first entry →
                 </button>
@@ -456,7 +456,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         isIncome
                           ? 'fw-text-income'
                           : isSelfOrTransfer
-                            ? 'text-[#2563EB] dark:text-[#5B91FF]'
+                            ? 'text-[var(--fw-secondary)] dark:text-[var(--fw-secondary)]'
                             : 'fw-text-expense'
                       }`}
                     >

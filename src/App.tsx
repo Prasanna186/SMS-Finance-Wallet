@@ -615,7 +615,7 @@ export default function App() {
                   }}
                   className={`relative flex w-full items-center justify-between rounded-[10px] px-3 py-2 text-left text-sm font-medium transition-colors duration-150 whitespace-nowrap ${
                     isActive
-                      ? 'text-[#0B1F4D] dark:text-[#8AB4FF]'
+                      ? 'text-[var(--fw-primary)] dark:text-[var(--fw-primary)]'
                       : 'text-[#64748B] hover:bg-[#F5F7FC] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:bg-[#16243A] dark:hover:text-[#F3F6FC]'
                   }`}
                 >
@@ -623,13 +623,13 @@ export default function App() {
                     <motion.span
                       layoutId="activeNavIndicator"
                       transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-                      className="absolute inset-0 rounded-[10px] border border-[#2563EB]/20 bg-[#EEF2F9] dark:border-[#5B91FF]/25 dark:bg-[#16243A]"
+                      className="absolute inset-0 rounded-[10px] border border-[var(--fw-secondary)]/20 bg-[var(--fw-secondary-soft)]"
                     />
                   )}
                   <span className="relative z-10 inline-flex items-center gap-2.5">
                     <Icon
                       className={`h-4 w-4 shrink-0 ${
-                        isActive ? 'text-[#2563EB] dark:text-[#5B91FF]' : ''
+                        isActive ? 'text-[var(--fw-secondary)] dark:text-[var(--fw-secondary)]' : ''
                       }`}
                     />
                     <span>{item.label}</span>
@@ -736,14 +736,14 @@ export default function App() {
                                 }}
                                 className={`flex min-h-[44px] w-full items-center justify-between rounded-[10px] px-3 py-2 text-sm font-medium transition-colors ${
                                   isCurrent
-                                    ? 'border border-[#2563EB]/20 bg-[#EEF2F9] text-[#0B1F4D] dark:border-[#5B91FF]/25 dark:bg-[#16243A] dark:text-[#8AB4FF]'
+                                    ? 'border border-[var(--fw-secondary)]/20 bg-[var(--fw-secondary-soft)] text-[var(--fw-primary)]'
                                     : 'text-[#64748B] hover:bg-[#F5F7FC] dark:text-[#A4B1C4] dark:hover:bg-[#16243A]/60'
                                 }`}
                               >
                                 <span className="inline-flex items-center gap-2.5">
                                   <Icon
                                     className={`h-4 w-4 shrink-0 ${
-                                      isCurrent ? 'text-[#2563EB] dark:text-[#5B91FF]' : ''
+                                      isCurrent ? 'text-[var(--fw-secondary)] dark:text-[var(--fw-secondary)]' : ''
                                     }`}
                                   />
                                   <span>{item.label}</span>
@@ -793,7 +793,7 @@ export default function App() {
                       onClick={handleCycleTheme}
                       className="fw-btn-secondary flex min-h-[40px] items-center justify-center gap-1.5 px-3 py-2 text-xs"
                     >
-                      <ThemeIcon className="h-3.5 w-3.5 text-[#2563EB] dark:text-[#5B91FF]" />
+                      <ThemeIcon className="h-3.5 w-3.5 text-[var(--fw-secondary)] dark:text-[var(--fw-secondary)]" />
                       {themeLabel}
                     </button>
                     <button
@@ -843,7 +843,7 @@ export default function App() {
                   title="Budget & Financial Alerts"
                   className="fw-btn-secondary relative inline-flex h-10 min-w-[40px] items-center justify-center px-2.5 text-xs sm:min-h-[38px] sm:px-3"
                 >
-                  <Bell className="h-4 w-4 text-[#0B1F4D] sm:h-3.5 sm:w-3.5 dark:text-[#8AB4FF]" />
+                  <Bell className="h-4 w-4 text-[var(--fw-primary)] sm:h-3.5 sm:w-3.5 dark:text-[var(--fw-primary)]" />
                   {totalAlertBadgeCount > 0 && (
                     <span className="font-mono-num ml-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#D97706] px-1 text-[10px] font-semibold text-white dark:bg-[#FBBF24] dark:text-[#08111F]">
                       {totalAlertBadgeCount}
@@ -869,7 +869,7 @@ export default function App() {
                             <button
                               type="button"
                               onClick={handleMarkAllAlertsRead}
-                              className="text-[11px] font-medium text-[#2563EB] hover:underline dark:text-[#5B91FF]"
+                              className="text-[11px] font-medium text-[var(--fw-secondary)] hover:underline dark:text-[var(--fw-secondary)]"
                             >
                               Mark all read
                             </button>
@@ -1004,7 +1004,7 @@ export default function App() {
                 title={`Theme: ${themeLabel} (click to switch Light / Dark / System)`}
                 className="fw-btn-secondary hidden min-h-[38px] items-center gap-1.5 px-3 py-2 text-xs whitespace-nowrap sm:inline-flex"
               >
-                <ThemeIcon className="h-3.5 w-3.5 text-[#2563EB] dark:text-[#5B91FF]" />
+                <ThemeIcon className="h-3.5 w-3.5 text-[var(--fw-secondary)] dark:text-[var(--fw-secondary)]" />
                 <span className="hidden md:inline">{themeLabel}</span>
               </button>
 
@@ -1315,9 +1315,9 @@ export default function App() {
                   setTxModalInitialType('EXPENSE');
                   setShowTxModal(true);
                 }}
-                className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-[#0B1F4D] dark:text-[#8AB4FF]"
+                className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-[var(--fw-primary)] dark:text-[var(--fw-primary)]"
               >
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#0B1F4D] text-white shadow-md transition-transform active:scale-95 dark:bg-[#8AB4FF] dark:text-[#08111F]">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--fw-primary)] text-white shadow-md transition-transform active:scale-95 dark:bg-[var(--fw-primary)] dark:text-[#08111F]">
                   <Plus className="h-5 w-5" />
                 </span>
               </button>
@@ -1341,14 +1341,14 @@ export default function App() {
               }}
               className={`relative flex min-h-[48px] flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors ${
                 isCurrent
-                  ? 'text-[#0B1F4D] dark:text-[#8AB4FF]'
+                  ? 'text-[var(--fw-primary)] dark:text-[var(--fw-primary)]'
                   : 'text-[#64748B] dark:text-[#A4B1C4]'
               }`}
             >
               {isCurrent && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-0 h-0.5 w-6 rounded-full bg-[#2563EB] dark:bg-[#5B91FF]"
+                  className="absolute top-0 h-0.5 w-6 rounded-full bg-[var(--fw-secondary)] dark:bg-[var(--fw-secondary)]"
                 />
               )}
               <Icon className="h-[18px] w-[18px]" />

@@ -183,7 +183,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                   initial={{ scaleX: 0 }}
                   animate={{ scaleX: 1 }}
                   transition={{ duration: 1.35, ease: [0.22, 1, 0.36, 1] }}
-                  className="h-full origin-left rounded-full bg-[#0B1F4D] dark:bg-[#8AB4FF]"
+                  className="h-full origin-left rounded-full bg-[var(--fw-primary)] dark:bg-[var(--fw-primary)]"
                 />
               </div>
             </motion.div>
@@ -216,7 +216,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                     disabled={busy}
                     className={`flex-1 rounded-[8px] py-2 text-sm font-medium transition-all duration-150 ${
                       mode === 'login'
-                        ? 'bg-white text-[#0B1F4D] shadow-xs dark:bg-[#101C2E] dark:text-[#8AB4FF]'
+                        ? 'bg-white text-[var(--fw-primary)] shadow-xs dark:bg-[#101C2E] dark:text-[var(--fw-primary)]'
                         : 'text-[#64748B] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:text-[#F3F6FC]'
                     }`}
                   >
@@ -231,7 +231,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onAuthenticated }) => {
                     disabled={busy}
                     className={`flex-1 rounded-[8px] py-2 text-sm font-medium transition-all duration-150 ${
                       mode === 'register'
-                        ? 'bg-white text-[#0B1F4D] shadow-xs dark:bg-[#101C2E] dark:text-[#8AB4FF]'
+                        ? 'bg-white text-[var(--fw-primary)] shadow-xs dark:bg-[#101C2E] dark:text-[var(--fw-primary)]'
                         : 'text-[#64748B] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:text-[#F3F6FC]'
                     }`}
                   >
