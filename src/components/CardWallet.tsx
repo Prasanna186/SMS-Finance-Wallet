@@ -21,20 +21,6 @@ export function CardWallet({cards,selected,select,face,outstanding,billed,nextDu
   const index=cards.findIndex(c=>c.id===selected.id);
   const money=(n:number)=>formatInrFromPaise(n,hidden);
   return <section aria-label="Credit card wallet" className="fw-card space-y-5 p-4 sm:p-6">
-    <div className="flex items-center justify-between gap-3">
-      <div><h2 className="font-semibold">Card wallet</h2><p className="text-xs opacity-70">{cards.length} cards</p></div>
-      <select aria-label="Select credit card" className="fw-input max-w-[55%] px-3 py-2 text-sm" value={selected.id} onChange={e=>select(e.target.value)}>
-        {cards.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
-      </select>
-    </div>
-    <div className="mx-auto w-full max-w-[400px] space-y-3">
-      {face}
-      {cards.length>1 && <div className="flex items-center justify-center gap-4">
-        <button aria-label="Previous card" className="fw-btn-secondary px-4 py-2" onClick={()=>select(cards[(index+cards.length-1)%cards.length].id)}>‹</button>
-        <span className="text-xs opacity-70">{index+1} / {cards.length}</span>
-        <button aria-label="Next card" className="fw-btn-secondary px-4 py-2" onClick={()=>select(cards[(index+1)%cards.length].id)}>›</button>
-      </div>}
-    </div>
     <div className="grid gap-3 sm:grid-cols-3">
       <div className="rounded-2xl bg-slate-100 p-3 dark:bg-slate-800"><p className="text-xs opacity-75">Outstanding</p><strong className="text-lg">{money(outstanding)}</strong></div>
       <div className="rounded-2xl bg-slate-100 p-3 dark:bg-slate-800"><p className="text-xs opacity-75">Estimated billed</p><strong className="text-lg">{billed===undefined?'Set bill date':money(billed)}</strong></div>

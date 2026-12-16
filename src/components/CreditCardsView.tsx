@@ -701,7 +701,6 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
   const [emiAmountInr, setEmiAmountInr] = useState('');
   const [includeInTotals, setIncludeInTotals] = useState(true);
 
-  const [selectedCardId, setSelectedCardId] = useState("");
   const [detailCardId, setDetailCardId] = useState<string|null>(null);
   const [flippedCards, setFlippedCards] = useState<Record<string, boolean>>({});
   const [flipSoundEnabled, setFlipSoundEnabled] = useState<boolean>(() => {
@@ -1027,7 +1026,6 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
       setManualNetworkChosen(false);
       setShowAdd(false);
       setDetailCardId(res.account.id);
-      setSelectedCardId(res.account.id);
       setPendingFocusCardId(res.account.id);
       setStatusMsg('Credit card inserted! Double-tap the card anytime to view limits & valid dates.');
       onRefresh();
@@ -1282,19 +1280,6 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
         </div>
       )}
 
-      {creditCards.length > 0 && !showAdd && (()=>{
-        const card=creditCards.find(c=>c.id===selectedCardId) ?? creditCards[0];
-        const visual=buildCardVisualStyle(card.cardColor,creditCards.indexOf(card));
-        const {billing,nextDueIso,outstandingPaise}=computeCardMetrics(card);
-        const face=<div className={["relative isolate flex aspect-[1.586/1] flex-col justify-between overflow-hidden rounded-[19px] border p-[6%] shadow-xl",visual.primaryText,visual.surfaceBorder].join(" ")} style={{background:visual.gradientBg}}>
-          <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"><div className="absolute inset-0 bg-[linear-gradient(125deg,transparent_20%,rgba(255,255,255,0.18)_45%,transparent_65%)]"/><ContactlessWavesOverlay lightSurface={visual.isLightSurface}/></div>
-          <div className="flex items-start justify-between gap-2"><span className="truncate text-base font-bold sm:text-xl">{card.institution}</span><span className="text-[10px] uppercase tracking-widest">Credit</span></div>
-          <div className="space-y-2"><GoldEmvChip chipId={"wallet-"+card.id} className="h-8 w-11"/><div className="font-mono text-sm tracking-widest sm:text-lg">•••• &nbsp;•••• &nbsp;•••• &nbsp;{card.accountMask?.slice(-4)||"••••"}</div></div>
-          <div className="flex items-end justify-between gap-2"><div className="min-w-0"><p className="text-[9px] uppercase tracking-widest opacity-70">Card name</p><p className="truncate text-xs font-semibold uppercase tracking-wider">{card.name}</p></div><NetworkBadge network={card.cardNetwork} lightSurface={visual.isLightSurface}/></div>
-        </div>;
-        return <CardWallet cards={creditCards} selected={card} history={card.statementDay?billing.history:[]} select={setSelectedCardId} face={face} outstanding={outstandingPaise} billed={card.statementDay?billing.billed:undefined} nextDue={nextDueIso} hidden={hideBalances} dateFormat={dateFormat}
-          pay={()=>openPayment(card,card.statementDay?billing.billed:0)} manage={()=>{setDetailCardId(card.id);setPendingFocusCardId(card.id);}}/>;
-      })()}
       {/* Add Credit Card Form — Clean Structured Row Order */}
       <AnimatePresence>
         {showAdd && (
@@ -1677,303 +1662,21 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                 aria-label={`${card.name} credit card`}
                 className="fw-card scroll-mt-20 p-4 sm:p-6"
               >
-                <button type="button" className="flex w-full items-center justify-between text-left" aria-expanded={detailCardId===card.id} onClick={()=>setDetailCardId(detailCardId===card.id?null:card.id)}><span className="font-semibold">{card.name} · Card settings</span><span>{detailCardId===card.id?"−":"+"}</span></button>
-                {detailCardId===card.id && <div className="grid grid-cols-1 items-stretch gap-6 pt-5 lg:grid-cols-12">
-                  {/* Left Column: Standalone Realistic 3D Physical Card */}
-                  <div className="flex flex-col justify-between lg:col-span-5">
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="text-xs font-medium text-[#64748B] dark:text-[#A4B1C4]">
-                          Card {String(cardIndex + 1).padStart(2, '0')} · {card.institution}
-                        </div>
-                        <p className="text-xs text-[#64748B] dark:text-[#A4B1C4]">
-                          {isCardFlipped
-                            ? 'Double-tap card to return to front face'
-                            : 'Double-tap card to view Available Limit, Outstanding & Valid Dates'}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => toggleCardFlip(card.id)}
-                        title={
-                          isCardFlipped
-                            ? 'Show card front'
-                            : 'Flip card to view limits & valid dates'
-                        }
-                        aria-pressed={isCardFlipped}
-                        className="fw-btn-secondary inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-xs whitespace-nowrap"
-                      >
-                        <RotateCw
-                          className={`h-3.5 w-3.5 transition-transform duration-300 ${
-                            isCardFlipped ? 'rotate-180' : ''
-                          }`}
-                        />
-                        {isCardFlipped ? 'Front' : 'Flip'}
-                      </button>
-                    </div>
-
-                    {/* Interactive 3D Flippable Card (ISO/IEC 7810 ID-1 1.586:1 physical ratio) */}
-                    <div className="perspective-1200 relative mx-auto aspect-[1.586/1] w-full max-w-[292px] select-none sm:max-w-[390px]">
-                      <div
-                        onDoubleClick={() => handleCardDoubleClick(card.id)}
-                        onPointerUp={(e) => handleCardPointerUp(card.id, e)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            toggleCardFlip(card.id);
-                          }
-                        }}
-                        role="button"
-                        tabIndex={0}
-                        aria-label={`${card.name} credit card. Double-tap to flip between card front and protected balance details.`}
-                        className="group relative h-full w-full cursor-pointer rounded-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB] sm:rounded-[15px]"
-                      >
-                        <motion.div
-                          initial={false}
-                          animate={{ rotateY: isCardFlipped ? 180 : 0 }}
-                          transition={{ duration: 0.58, ease: [0.16, 1, 0.3, 1] }}
-                          className="preserve-3d relative h-full w-full"
-                        >
-                          {/* REALISTIC CARD FRONT (No Available Limit, No Outstanding, No Valid Dates, No CVV) */}
-                          <div
-                            style={{
-                              background: visual.gradientBg,
-                              backfaceVisibility: 'hidden',
-                              WebkitBackfaceVisibility: 'hidden',
-                              pointerEvents: isCardFlipped ? 'none' : 'auto',
-                            }}
-                            className={`backface-hidden absolute inset-0 flex flex-col justify-between overflow-hidden rounded-[13px] border p-3.5 shadow-[0_14px_30px_-10px_rgba(7,15,30,0.45),inset_0_1px_0_rgba(255,255,255,0.22)] transition-all duration-300 sm:rounded-[15px] sm:p-5 ${visual.surfaceBorder} ${visual.primaryText}`}
-                          >
-                            {/* Metallic Foil, Specular Sheen & Contactless Waves Overlay */}
-                            <div
-                              aria-hidden="true"
-                              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_18%_14%,rgba(255,255,255,0.22),transparent_48%)]"
-                            />
-                            <div
-                              aria-hidden="true"
-                              className="pointer-events-none absolute inset-0 bg-[linear-gradient(125deg,transparent_25%,rgba(255,255,255,0.09)_46%,transparent_68%)]"
-                            />
-                            <ContactlessWavesOverlay lightSurface={visual.isLightSurface} />
-                            <div
-                              aria-hidden="true"
-                              className="pointer-events-none absolute -right-10 -bottom-10 h-32 w-32 rounded-full border border-white/10 sm:-right-12 sm:-bottom-12 sm:h-44 sm:w-44"
-                            />
-
-                            {/* Card Top: Bank Name + Card Name / Type + Network */}
-                            <div className="relative flex items-start justify-between gap-2.5 sm:gap-3">
-                              <div className="min-w-0">
-                                <div
-                                  className={`truncate text-[9px] font-semibold uppercase tracking-[0.14em] sm:text-[11px] ${visual.mutedText}`}
-                                >
-                                  {card.institution}
-                                </div>
-                                <div className="font-display mt-0.5 truncate text-sm font-bold leading-tight tracking-tight sm:text-lg">
-                                  {card.name}
-                                </div>
-                                {card.cardVariant && (
-                                  <div className={`truncate text-[10px] font-medium sm:text-xs ${visual.mutedText}`}>
-                                    {card.cardVariant}
-                                  </div>
-                                )}
-                              </div>
-
-                              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-                                <NetworkBadge
-                                  network={card.cardNetwork}
-                                  lightSurface={visual.isLightSurface}
-                                />
-                              </div>
-                            </div>
-
-                            {/* Card Center: Realistic Gold EMV Chip + Contactless Waves + Masked Number */}
-                            <div className="relative space-y-2 sm:space-y-3">
-                              <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-2 sm:gap-2.5">
-                                  <GoldEmvChip chipId={card.id} />
-                                  <ContactlessSymbol
-                                    className={`h-4 w-4 opacity-85 sm:h-[19px] sm:w-[19px] ${visual.primaryText}`}
-                                  />
-                                </div>
-                                <span
-                                  className={`font-mono-num text-[9px] font-medium uppercase tracking-wider sm:text-[11px] ${visual.mutedText}`}
-                                >
-                                  {card.cardNetwork ?? 'Card'}
-                                </span>
-                              </div>
-
-                              <div className="font-mono-num text-[13px] font-semibold tracking-[0.12em] whitespace-nowrap sm:text-[17px] sm:tracking-[0.18em]">
-                                •••• &nbsp;•••• &nbsp;•••• &nbsp;{card.accountMask || '0000'}
-                              </div>
-                            </div>
-
-                            {/* Card Footer: Cardholder & Double-Tap Prompt ONLY */}
-                            <div
-                              className={`relative flex items-center justify-between gap-2 border-t pt-1.5 sm:pt-2.5 ${visual.dividerClass}`}
-                            >
-                              <span
-                                className={`truncate text-[10px] font-medium uppercase tracking-wider sm:text-xs ${visual.mutedText}`}
-                              >
-                                {card.name}
-                              </span>
-                              <span
-                                className={`inline-flex shrink-0 items-center gap-1 text-[9px] font-medium sm:text-[11px] ${visual.mutedText}`}
-                              >
-                                <Lock className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                                <span className="sm:hidden">Double-tap</span>
-                                <span className="hidden sm:inline">Double-tap for limits &amp; dates</span>
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* REALISTIC CARD BACK: Protected Details (Available Limit, Outstanding, Valid Dates — NO CVV) */}
-                          <div
-                            style={{
-                              background: visual.gradientBg,
-                              transform: 'rotateY(180deg)',
-                              backfaceVisibility: 'hidden',
-                              WebkitBackfaceVisibility: 'hidden',
-                              pointerEvents: isCardFlipped ? 'auto' : 'none',
-                            }}
-                            className={`backface-hidden absolute inset-0 flex flex-col justify-between overflow-hidden rounded-[13px] border shadow-[0_14px_30px_-10px_rgba(7,15,30,0.45),inset_0_1px_0_rgba(255,255,255,0.22)] transition-all duration-300 sm:rounded-[15px] ${visual.surfaceBorder} ${visual.primaryText}`}
-                          >
-                            {/* Realistic Magnetic Stripe */}
-                            <div className="mt-2 flex h-5 w-full shrink-0 items-center justify-between bg-[#060B14]/88 px-3 text-white sm:mt-2.5 sm:h-7 sm:px-4">
-                              <span className="font-mono-num truncate text-[8px] tracking-wider text-white/75 sm:text-[10px]">
-                                {card.institution} · •••• {card.accountMask || '0000'}
-                              </span>
-                              <span className="shrink-0 text-[8px] text-white/70 sm:text-[10px]">
-                                CVV Protected (Hidden)
-                              </span>
-                            </div>
-
-                            {isCardFlipped ? (
-                              <div className="no-scrollbar flex min-h-0 flex-1 flex-col justify-between overflow-y-auto px-3 py-1.5 sm:px-5 sm:py-2">
-                                <div
-                                  className={`grid grid-cols-2 gap-x-2 gap-y-1 rounded-lg border px-2.5 py-1.5 sm:gap-2.5 sm:rounded-xl sm:p-2.5 ${visual.panelBg}`}
-                                >
-                                  <div>
-                                    <div
-                                      className={`text-[8px] uppercase tracking-wider sm:text-[10px] ${visual.mutedText}`}
-                                    >
-                                      Available Limit
-                                    </div>
-                                    <div className="font-mono-num text-[11px] font-bold leading-tight text-[#35D399] sm:text-sm">
-                                      {formatInrFromPaise(metrics.availablePaise, hideBalances)}
-                                    </div>
-                                  </div>
-                                  <div className="text-right">
-                                    <div
-                                      className={`text-[8px] uppercase tracking-wider sm:text-[10px] ${visual.mutedText}`}
-                                    >
-                                      Outstanding Amount
-                                    </div>
-                                    <div
-                                      className={`font-mono-num text-[11px] font-bold leading-tight sm:text-sm ${
-                                        metrics.outstandingPaise > 0
-                                          ? 'text-[#FCA5A5]'
-                                          : visual.primaryText
-                                      }`}
-                                    >
-                                      {formatInrFromPaise(metrics.outstandingPaise, hideBalances)}
-                                    </div>
-                                  </div>
-                                  <div>
-                                    <div
-                                      className={`text-[8px] uppercase tracking-wider sm:text-[10px] ${visual.mutedText}`}
-                                    >
-                                      Valid From
-                                    </div>
-                                    <div className="font-mono-num text-[10px] font-semibold sm:text-xs">
-                                      {metrics.validFrom}
-                                    </div>
-                                  </div>
-                                  <div className="text-right">
-                                    <div
-                                      className={`text-[8px] uppercase tracking-wider sm:text-[10px] ${visual.mutedText}`}
-                                    >
-                                      Valid Thru
-                                    </div>
-                                    <div className="font-mono-num text-[10px] font-semibold sm:text-xs">
-                                      {metrics.validThru}
-                                    </div>
-                                  </div>
-                                </div>
-
-                                {/* Compact Statement History */}
-                                <div className="mt-1 flex min-h-0 flex-1 flex-col sm:mt-1.5">
-                                  <div className="mb-0.5 flex items-center justify-between text-[8px] uppercase tracking-wider sm:mb-1 sm:text-[10px]">
-                                    <span className={`font-semibold ${visual.mutedText}`}>
-                                      Recent Statements
-                                    </span>
-                                    <span className={`font-mono-num ${visual.mutedText}`}>
-                                      Limit{' '}
-                                      {metrics.limitPaise > 0
-                                        ? formatInrFromPaise(metrics.limitPaise, hideBalances)
-                                        : '—'}
-                                    </span>
-                                  </div>
-
-                                  {metrics.statementHistory.length === 0 ? (
-                                    <div
-                                      className={`rounded-md border px-2 py-1 text-[9px] sm:rounded-lg sm:px-2.5 sm:py-1.5 sm:text-[11px] ${visual.panelBg} ${visual.mutedText}`}
-                                    >
-                                      Bill {card.statementDay ? ordinalDay(card.statementDay) : '15th'} · Last day to pay {card.dueDay ? ordinalDay(card.dueDay) : '5th'}
-                                    </div>
-                                  ) : (
-                                    <div
-                                      onClick={(e) => e.stopPropagation()}
-                                      className={`no-scrollbar max-h-[44px] divide-y divide-white/10 overflow-y-auto rounded-md border sm:max-h-[70px] sm:rounded-lg ${visual.panelBg}`}
-                                    >
-                                      {metrics.statementHistory.map((cycle) => (
-                                        <div
-                                          key={cycle.cycleKey}
-                                          className="flex items-center justify-between gap-2 px-2 py-0.5 text-[9px] sm:px-2.5 sm:py-1 sm:text-[11px]"
-                                        >
-                                          <span className="truncate font-medium">
-                                            {cycle.cycleTitle} · {cycle.status}
-                                          </span>
-                                          <span className="font-mono-num shrink-0 font-semibold">
-                                            {formatInrFromPaise(cycle.chargesPaise, hideBalances)}
-                                          </span>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="flex flex-1 items-center justify-center px-4 text-xs opacity-60">
-                                Double-tap card to reveal details
-                              </div>
-                            )}
-
-                            {/* Back Footer */}
-                            <div
-                              className={`flex shrink-0 items-center justify-between border-t px-3 py-1 text-[8px] sm:px-5 sm:py-2 sm:text-[10px] ${visual.dividerClass} ${visual.mutedText}`}
-                            >
-                              <span className="truncate">
-                                Bill {card.statementDay ? ordinalDay(card.statementDay) : '15th'} · Last pay day {card.dueDay ? ordinalDay(card.dueDay) : '5th'}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  toggleCardFlip(card.id);
-                                }}
-                                className={`inline-flex shrink-0 items-center gap-1 font-medium ${visual.primaryText}`}
-                              >
-                                <RotateCw className="h-2.5 w-2.5 sm:h-3 sm:w-3" />
-                                Flip front
-                              </button>
-                            </div>
-                          </div>
-                        </motion.div>
-                      </div>
-                    </div>
+                <div className="mx-auto mb-5 w-full max-w-[400px]">
+                  <div className={["relative isolate flex aspect-[1.586/1] flex-col justify-between overflow-hidden rounded-[19px] border p-[6%] shadow-xl",visual.primaryText,visual.surfaceBorder].join(" ")} style={{background:visual.gradientBg}}>
+          <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"><div className="absolute inset-0 bg-[linear-gradient(125deg,transparent_20%,rgba(255,255,255,0.18)_45%,transparent_65%)]"/><ContactlessWavesOverlay lightSurface={visual.isLightSurface}/></div>
+          <div className="flex items-start justify-between gap-2"><span className="truncate text-base font-bold sm:text-xl">{card.institution}</span><span className="text-[10px] uppercase tracking-widest">Credit</span></div>
+          <div className="space-y-2"><GoldEmvChip chipId={"wallet-"+card.id} className="h-8 w-11"/><div className="font-mono text-sm tracking-widest sm:text-lg">•••• &nbsp;•••• &nbsp;•••• &nbsp;{card.accountMask?.slice(-4)||"••••"}</div></div>
+          <div className="flex items-end justify-between gap-2"><div className="min-w-0"><p className="text-[9px] uppercase tracking-widest opacity-70">Card name</p><p className="truncate text-xs font-semibold uppercase tracking-wider">{card.name}</p></div><NetworkBadge network={card.cardNetwork} lightSurface={visual.isLightSurface}/></div>
                   </div>
-
+                </div>
+                <CardWallet cards={[card]} selected={card} select={()=>{}} history={card.statementDay?metrics.billing.history:[]}
+                  face={null} outstanding={metrics.outstandingPaise} billed={card.statementDay?metrics.billing.billed:undefined}
+                  nextDue={metrics.nextDueIso} hidden={hideBalances} dateFormat={dateFormat}
+                  pay={()=>openPayment(card,card.statementDay?metrics.billing.billed:0)} manage={()=>setDetailCardId(detailCardId===card.id?null:card.id)}/>
+                {detailCardId===card.id && <div className="pt-5">
                   {/* Right Column: Individual Card Telemetry & Actions */}
-                  <div className="flex flex-col justify-between lg:col-span-7">
+                  <div className="flex flex-col justify-between">
                     <div>
                       <div className="flex flex-wrap items-start justify-between gap-4">
                         <div className="min-w-0 flex-1">
