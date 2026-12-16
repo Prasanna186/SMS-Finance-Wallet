@@ -1,5 +1,6 @@
 import { CardWallet } from './CardWallet';
 import { cardBilling } from '../../shared/cardBilling.ts';
+import { cardUtilization } from '../../shared/cardUtilization';
 import { walletDate } from '../../shared/financeEngine.ts';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -35,8 +36,7 @@ import {
 } from '../../shared/financeEngine.ts';
 import { api } from '../lib/api.ts';
 import { formatInrFromPaise, formatShortDate } from '../lib/format.ts';
-import { AnimatedInr, AnimatedPercent } from './AnimatedNumber.tsx';
-import { RadialGauge } from './Charts.tsx';
+import { AnimatedInr } from './AnimatedNumber.tsx';
 
 interface CreditCardsViewProps {
   accounts: AccountRecord[];
@@ -1173,18 +1173,9 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
   };
 
   const computeCardMetrics = (card: AccountRecord) => {
-    const balPaise = card.currentBalancePaise ?? 0;
-    const outstandingPaise = balPaise < 0 ? Math.abs(balPaise) : 0;
-    const advanceCreditPaise = balPaise > 0 ? balPaise : 0;
-    const limitPaise = card.creditLimitPaise ?? 0;
-    const availablePaise = Math.max(0, limitPaise - outstandingPaise + advanceCreditPaise);
-    const utilPct =
-      limitPaise > 0 ? Math.round((outstandingPaise / limitPaise) * 100) : 0;
+    const utilization = cardUtilization(card.currentBalancePaise ?? card.openingBalancePaise, card.creditLimitPaise);
+    const { outstanding: outstandingPaise, limit: limitPaise, available: availablePaise } = utilization;
     const nextDueIso = getNextDueIsoDate(card.dueDay);
-    const gaugeTone: 'emerald' | 'amber' | 'red' =
-      utilPct >= 60 ? 'red' : utilPct >= 30 ? 'amber' : 'emerald';
-    const utilStatusLabel =
-      utilPct >= 60 ? 'High usage' : utilPct >= 30 ? 'Moderate usage' : 'Healthy usage';
     const billing = cardBilling(card, transactions);
     const statementHistory = billing.history.slice(0, 3);
     const nextEmi = card.emiDay ? getNextMonthlyOccurrence(card.emiDay) : null;
@@ -1194,12 +1185,10 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
       outstandingPaise,
       limitPaise,
       availablePaise,
-      utilPct,
+      utilization,
       nextDueIso,
       nextEmi,
       scheduleAlerts,
-      gaugeTone,
-      utilStatusLabel,
       statementHistory, billing,
       validFrom: validDates.validFrom,
       validThru: validDates.validThru,
@@ -1670,8 +1659,8 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
           <div className="flex items-end justify-between gap-2"><div className="min-w-0"><p className="text-[9px] uppercase tracking-widest opacity-70">Card name</p><p className="truncate text-xs font-semibold uppercase tracking-wider">{card.name}</p></div><NetworkBadge network={card.cardNetwork} lightSurface={visual.isLightSurface}/></div>
                   </div>
                 </div>
-                <CardWallet cards={[card]} selected={card} select={()=>{}} history={card.statementDay?metrics.billing.history:[]}
-                  face={null} outstanding={metrics.outstandingPaise} billed={card.statementDay?metrics.billing.billed:undefined}
+                <CardWallet utilization={metrics.utilization} history={card.statementDay?metrics.billing.history:[]}
+                  outstanding={metrics.outstandingPaise} billed={card.statementDay?metrics.billing.billed:undefined}
                   nextDue={metrics.nextDueIso} hidden={hideBalances} dateFormat={dateFormat}
                   pay={()=>openPayment(card,card.statementDay?metrics.billing.billed:0)} manage={()=>setDetailCardId(detailCardId===card.id?null:card.id)}/>
                 {detailCardId===card.id && <div className="pt-5">
@@ -1719,10 +1708,10 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                                   Available Limit
                                 </div>
                                 <div className="fw-text-income mt-0.5 text-base font-bold sm:text-lg">
-                                  <AnimatedInr
+                                  {metrics.availablePaise === null ? 'Not set' : <AnimatedInr
                                     paise={metrics.availablePaise}
                                     hideBalances={hideBalances}
-                                  />
+                                  />}
                                 </div>
                               </div>
                               <div>
@@ -1730,7 +1719,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                                   Total Limit
                                 </div>
                                 <div className="mt-0.5 text-base font-bold text-[#172033] sm:text-lg dark:text-[#F3F6FC]">
-                                  {metrics.limitPaise > 0 ? (
+                                  {metrics.limitPaise !== null ? (
                                     <AnimatedInr
                                       paise={metrics.limitPaise}
                                       hideBalances={hideBalances}
@@ -1775,48 +1764,6 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                           )}
                         </div>
 
-                        <RadialGauge
-                          value={metrics.utilPct}
-                          label="% used"
-                          size={84}
-                          tone={metrics.gaugeTone}
-                        />
-                      </div>
-
-                      {/* Utilization Bar */}
-                      <div className="mt-5">
-                        <div className="mb-1.5 flex items-center justify-between text-xs">
-                          <span className="text-[#64748B] dark:text-[#A4B1C4]">
-                            Utilization:{' '}
-                            <AnimatedPercent
-                              value={metrics.utilPct}
-                              className="font-medium text-[#172033] dark:text-[#F3F6FC]"
-                            />{' '}
-                            · {metrics.utilStatusLabel}
-                          </span>
-                          <span className="text-[#64748B] dark:text-[#A4B1C4]">
-                            Recommended cap: 30%
-                          </span>
-                        </div>
-                        <div className="h-2 w-full overflow-hidden rounded-full bg-[#EEF2F9] dark:bg-[#16243A]">
-                          <motion.div
-                            key={`${card.id}-${metrics.utilPct}`}
-                            initial={{ scaleX: 0 }}
-                            animate={{ scaleX: 1 }}
-                            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                            style={{
-                              width: `${Math.min(100, metrics.utilPct)}%`,
-                              transformOrigin: 'left',
-                            }}
-                            className={`h-full rounded-full ${
-                              metrics.utilPct >= 60
-                                ? 'bg-[#DC2626] dark:bg-[#F87171]'
-                                : metrics.utilPct >= 30
-                                  ? 'bg-[#D97706] dark:bg-[#FBBF24]'
-                                  : 'bg-[#12805C] dark:bg-[#35D399]'
-                            }`}
-                          />
-                        </div>
                       </div>
 
                       {/* Schedule & Notification Status */}
