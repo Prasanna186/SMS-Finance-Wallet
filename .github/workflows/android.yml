@@ -40,6 +40,7 @@ jobs:
       - run: bun run android:sync
         env:
           VITE_API_ORIGIN: ${{ vars.VITE_API_ORIGIN }}
+          VITE_SUPPORT_EMAIL: ${{ vars.VITE_SUPPORT_EMAIL }}
       - name: Install wallet test signing key
         env:
           TEST_KEY: ${{ secrets.ANDROID_TEST_KEYSTORE_BASE64 }}

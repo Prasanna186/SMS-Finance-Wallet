@@ -91,6 +91,7 @@ import {
   deleteUserFromFirestore,
   getUserProfileFromFirestore,
   handleFirestoreError,
+  isAccountDeletionInProgress,
   syncUserLoginToFirestore,
   syncUserPreferencesToFirestore,
 } from './firebase.ts';
@@ -120,6 +121,7 @@ function tsToIso(val: unknown): string {
 }
 
 function requireUid(): string {
+  if (isAccountDeletionInProgress()) throw new Error('Account deletion is in progress.');
   const fbUser = auth.currentUser;
   if (!fbUser || !fbUser.emailVerified) {
     throw new Error('Verified sign-in session is required.');
@@ -461,11 +463,13 @@ export function subscribeToUserWorkspace(
 
   let debounceTimer: number | null = null;
   const triggerSync = () => {
+    if (isAccountDeletionInProgress()) return;
     if (Date.now() < suppressSnapshotUntil) return;
     if (debounceTimer !== null && typeof window !== 'undefined') {
       window.clearTimeout(debounceTimer);
     }
     const fire = () => {
+      if (isAccountDeletionInProgress()) return;
       clearFirestoreCache();
       onRemoteChange();
     };

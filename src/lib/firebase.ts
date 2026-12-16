@@ -2,9 +2,13 @@ import { initializeApp } from 'firebase/app';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import {
   GoogleAuthProvider,
+  EmailAuthProvider,
+  deleteUser,
   getAuth,
   onAuthStateChanged,
   signInWithPopup,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
   signInWithCredential,
   signOut,
   type User as FirebaseUser,
@@ -16,6 +20,7 @@ import {
   getDoc,
   getDocFromServer,
   getDocs,
+  getDocsFromServer,
   getFirestore,
   initializeFirestore,
   limit,
@@ -26,6 +31,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  writeBatch,
   where,
   type Firestore,
   type Timestamp,
@@ -131,6 +137,9 @@ export interface FirestoreLoginHistoryItem {
 
 const recordedLoginSessionUids = new Set<string>();
 const pendingLoginSyncs = new Map<string, Promise<void>>();
+let accountDeletionInProgress = false;
+export const isAccountDeletionInProgress = () => accountDeletionInProgress;
+export const setAccountDeletionInProgress = (value: boolean) => { accountDeletionInProgress = value; };
 
 function sanitizeUid(uid: string): string {
   return uid.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
@@ -153,6 +162,34 @@ export async function signInWithGoogle(): Promise<FirebaseUser> {
   }
   const credential = await signInWithPopup(auth, googleProvider);
   return credential.user;
+}
+
+export type DeletionProvider = 'google' | 'password';
+
+export async function reauthenticateForDeletion(provider: DeletionProvider, password?: string): Promise<FirebaseUser> {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) throw new Error('Sign in to your verified account first.');
+  if (!user.providerData.some(p => p.providerId === (provider === 'google' ? 'google.com' : 'password'))) {
+    throw new Error('This sign-in method is not linked to your account.');
+  }
+  if (provider === 'password') {
+    if (!user.email || !password) throw new Error('Enter your password to continue.');
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+  } else if (Capacitor.getPlatform() === 'android') {
+    const { idToken } = await walletGoogle.signIn({ clientId: firebaseConfig.oAuthClientId });
+    await reauthenticateWithCredential(user, GoogleAuthProvider.credential(idToken));
+  } else {
+    await reauthenticateWithPopup(user, googleProvider);
+  }
+  if (auth.currentUser?.uid !== user.uid) throw new Error('Your session changed. Sign in again.');
+  return user;
+}
+
+export async function deleteFirebaseLogin(user: FirebaseUser): Promise<void> {
+  if (auth.currentUser?.uid !== user.uid) throw new Error('Your session changed. Sign in again.');
+  await deleteUser(user);
+  recordedLoginSessionUids.clear();
+  pendingLoginSyncs.clear();
 }
 
 export async function signOutFirebase(): Promise<void> {
@@ -454,12 +491,11 @@ const USER_SUBCOLLECTIONS = [
 
 export async function deleteUserFromFirestore(): Promise<void> {
   const fbUser = auth.currentUser;
-  if (!fbUser || !fbUser.emailVerified) return;
+  if (!fbUser || !fbUser.emailVerified) throw new Error('Sign in to delete your account.');
 
   const uid = sanitizeUid(fbUser.uid);
 
   for (const sub of USER_SUBCOLLECTIONS) {
-    const subPath = `users/${uid}/${sub.name}`;
     try {
       while (true) {
         const q = query(
@@ -467,22 +503,20 @@ export async function deleteUserFromFirestore(): Promise<void> {
           where(sub.ownerField, '==', uid),
           limit(200)
         );
-        const snap = await getDocs(q);
+        const snap = await getDocsFromServer(q);
         if (snap.empty) break;
-        await Promise.all(
-          snap.docs.map((d) => deleteDoc(doc(db, 'users', uid, sub.name, d.id)))
-        );
-        if (snap.docs.length < 200) break;
+        const batch = writeBatch(db);
+        snap.docs.forEach(d => batch.delete(d.ref));
+        await batch.commit();
       }
-    } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, subPath);
+    } catch {
+      throw new Error('Unable to remove wallet data from the server. Check your connection and retry.');
     }
   }
 
-  const userPath = `users/${uid}`;
   try {
     await deleteDoc(doc(db, 'users', uid));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, userPath);
+  } catch {
+    throw new Error('Unable to remove the wallet profile. Retry deletion.');
   }
 }

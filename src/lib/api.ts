@@ -28,7 +28,7 @@ import type {
   WorkspaceBackupBundle,
   WorkspaceRestoreSummary,
 } from '../../shared/types.ts';
-import { auth } from './firebase.ts';
+import { auth, deleteFirebaseLogin, reauthenticateForDeletion, setAccountDeletionInProgress, type DeletionProvider } from './firebase.ts';
 import {
   clearFirestoreCache,
   firestoreDb,
@@ -179,15 +179,22 @@ export const api = {
           body: JSON.stringify(payload),
         }),
 
-  deleteAccount: async () => {
+  deleteAccount: async (provider: DeletionProvider, password?: string) => {
     if (isFirestoreSession()) {
-      await firestoreDb.deleteAccount();
+      const user = await reauthenticateForDeletion(provider, password);
+      setAccountDeletionInProgress(true);
+      try {
+      // Google sign-in may also have created a legacy server account.
       if (authToken) {
-        await request<{ deleted: boolean }>('/api/v1/users/me', { method: 'DELETE' }).catch(() => {});
+        const firebaseIdToken = await user.getIdToken(true);
+        await request<{ deleted: boolean }>('/api/v1/users/me', { method: 'DELETE', body: JSON.stringify({ firebaseIdToken }) });
       }
+      await firestoreDb.deleteAccount();
+      await deleteFirebaseLogin(user);
       return { deleted: true };
+      } finally { setAccountDeletionInProgress(false); }
     }
-    return request<{ deleted: boolean }>('/api/v1/users/me', { method: 'DELETE' });
+    return request<{ deleted: boolean }>('/api/v1/users/me', { method: 'DELETE', body: JSON.stringify({ password }) });
   },
 
   getDashboard: (range: TimeRangePreset, start?: string, end?: string) => {

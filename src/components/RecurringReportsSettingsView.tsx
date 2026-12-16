@@ -1,3 +1,4 @@
+import { AccountPrivacyControls } from './AccountPrivacyControls.tsx';
 import { recurringSummary, recurringHistory } from '../../shared/recurring';
 import { BillCalendar } from './BillCalendar.tsx';
 import { walletDate } from '../../shared/financeEngine';
@@ -10,7 +11,6 @@ import {
   Plus,
   Printer,
   Repeat,
-  ShieldAlert,
 } from 'lucide-react';
 import type {
   AccountRecord,
@@ -25,7 +25,6 @@ import { api } from '../lib/api.ts';
 import {
   auth,
   fetchRecentLoginHistoryFromFirestore,
-  signOutFirebase,
   type FirestoreLoginHistoryItem,
 } from '../lib/firebase.ts';
 import { formatAccountOptionLabel, formatInrFromPaise, formatShortDate } from '../lib/format.ts';
@@ -84,7 +83,6 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
   const [incomeTargetInr, setIncomeTargetInr] = useState(
     String(user.preferences.monthlyIncomeTargetPaise / 100)
   );
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -265,22 +263,6 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
       setStatusMsg('Preferences saved.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save settings.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleDeleteAccount = async () => {
-    setError(null);
-    setBusy(true);
-    try {
-      await api.deleteAccount();
-      if (auth.currentUser) {
-        await signOutFirebase().catch(() => {});
-      }
-      onLoggedOut();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to delete account.');
     } finally {
       setBusy(false);
     }
@@ -924,43 +906,7 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] pt-4 dark:border-[#26364D]">
-                <div>
-                  <div className="fw-text-expense flex items-center gap-1.5 text-sm font-semibold">
-                    <ShieldAlert className="h-4 w-4" /> Delete Account & Financial Data
-                  </div>
-                  <p className="text-xs text-[#64748B] dark:text-[#A4B1C4]">
-                    Permanently removes your profile, accounts, ledger entries, and scenarios.
-                  </p>
-                </div>
-                {!confirmDelete ? (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmDelete(true)}
-                    className="rounded-[10px] border border-[#DC2626]/40 px-3 py-1.5 text-xs font-medium text-[#DC2626] transition-colors hover:bg-[#DC2626]/10 dark:border-[#F87171]/40 dark:text-[#F87171] dark:hover:bg-[#F87171]/10"
-                  >
-                    Delete Data
-                  </button>
-                ) : (
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={handleDeleteAccount}
-                      className="rounded-[10px] bg-[#DC2626] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50 dark:bg-[#F87171] dark:text-[#08111F]"
-                    >
-                      Confirm Permanent Delete
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDelete(false)}
-                      className="fw-btn-secondary px-3 py-1.5 text-xs"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                )}
-              </div>
+              <AccountPrivacyControls demo={user.isDemo} onDeleted={onLoggedOut} />
             </div>
           </div>
         </div>

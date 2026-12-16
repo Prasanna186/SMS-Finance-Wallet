@@ -6,6 +6,15 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    build: {
+      rollupOptions: {
+        input: {
+          main: path.resolve(__dirname, 'index.html'),
+          privacy: path.resolve(__dirname, 'privacy.html'),
+          deletion: path.resolve(__dirname, 'delete-account.html'),
+        },
+      },
+    },
     plugins: [
       react(),
       tailwindcss(),

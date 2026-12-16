@@ -464,9 +464,33 @@ export function registerApiRoutes(app: Express): void {
     res.json({ user: sanitizeUser(user) });
   });
 
-  app.delete('/api/v1/users/me', requireAuth, async (req: AuthedRequest, res) => {
+  app.delete('/api/v1/users/me', async (req: AuthedRequest, res, next) => {
+    if (!req.body?.firebaseIdToken) { requireAuth(req, res, next); return; }
+    try {
+      const decoded = await verifyFirebaseIdToken(String(req.body.firebaseIdToken));
+      if (!decoded.email_verified || !Number.isFinite(decoded.auth_time) ||
+          Math.abs(Date.now() / 1000 - decoded.auth_time) > 300) throw new Error('Recent sign-in required');
+      const account = loadDb().users.find(u => u.firebaseUid === decoded.uid);
+      // A previous attempt may already have removed the linked server account.
+      if (!account) { res.json({ deleted: true }); return; }
+      req.userId = account.id;
+      next();
+    } catch {
+      res.status(401).json({ error: 'Sign in again before deleting your account.' });
+    }
+  }, async (req: AuthedRequest, res) => {
     const db = loadDb();
     const uid = req.userId!;
+    const account = db.users.find(u => u.id === uid);
+    if (!account || account.isDemo) {
+      res.status(403).json({ error: 'This account cannot be deleted here.' });
+      return;
+    }
+    if (!req.body?.firebaseIdToken && (account.authProvider === 'google' || typeof req.body?.password !== 'string' ||
+      !verifyPassword(req.body.password, account.passwordHash, account.passwordSalt))) {
+      res.status(401).json({ error: 'Confirm your account credentials before deleting.' });
+      return;
+    }
     db.users = db.users.filter((u) => u.id !== uid);
     db.sessions = db.sessions.filter((s) => s.userId !== uid);
     db.accounts = db.accounts.filter((a) => a.userId !== uid);

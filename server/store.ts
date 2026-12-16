@@ -47,7 +47,9 @@ export interface WalletDatabase {
   notifications: NotificationItem[];
 }
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = process.env.WALLET_DATA_DIR
+  ? path.resolve(process.env.WALLET_DATA_DIR)
+  : path.resolve(process.cwd(), 'data');
 const DB_PATH = path.resolve(DATA_DIR, 'wallet-db.json');
 const BACKUP_DB_PATH = path.resolve(DATA_DIR, 'wallet-db.bak.json');
 
