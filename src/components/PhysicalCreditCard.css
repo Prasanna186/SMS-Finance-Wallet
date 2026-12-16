@@ -1,0 +1,111 @@
+.physical-card-target {
+  container-type: inline-size;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.physical-card-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-width: 1px;
+  border-radius: 5cqw;
+  box-shadow: 0 12px 24px #0a173a40, inset 0 1px 1px #ffffff45;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.physical-card-front {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 6cqw;
+  transform: rotateY(0deg);
+}
+
+.physical-card-foil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(125deg, transparent 0 12px, #ffffff0b 13px 14px, transparent 15px 26px),
+    radial-gradient(ellipse at 90% 0%, #ffffff35, transparent 50%);
+}
+
+.physical-card-top, .physical-card-chip, .physical-card-number, .physical-card-bottom {
+  position: relative;
+  z-index: 1;
+}
+
+.physical-card-top, .physical-card-bottom, .physical-card-chip,
+.physical-card-back-heading, .physical-card-back-details {
+  display: flex;
+  align-items: center;
+}
+
+.physical-card-top, .physical-card-bottom, .physical-card-back-heading, .physical-card-back-details {
+  justify-content: space-between;
+  gap: 2cqw;
+}
+
+.physical-card-bank { font-size: 6cqw; font-weight: 750; letter-spacing: -.035em; }
+.physical-card-kind, .physical-card-back-heading span {
+  font-size: 2.8cqw;
+  font-weight: 600;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  opacity: .8;
+}
+.physical-card-chip { gap: 2cqw; }
+.physical-card-chip-icon { width: 11cqw; height: 8cqw; }
+.physical-card-contactless { width: 5.5cqw; height: 5.5cqw; opacity: .85; }
+.physical-card-number {
+  font: 600 5cqw/1.2 ui-monospace, monospace;
+  letter-spacing: .08em;
+  white-space: nowrap;
+  text-shadow: 0 1px 1px #0005;
+}
+.physical-card-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 3.3cqw;
+  font-weight: 650;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.physical-card-back {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.5cqw;
+  padding: 4cqw 0;
+  transform: rotateY(180deg);
+}
+.physical-card-back-heading, .physical-card-back-details, .physical-card-back-balance {
+  margin: 0 6cqw;
+}
+.physical-card-back-heading { font-size: 4.3cqw; font-weight: 700; }
+.physical-card-stripe {
+  height: 10cqw;
+  flex-shrink: 0;
+  background: repeating-linear-gradient(0deg, #15171b 0 2px, #25282d 3px 4px);
+  box-shadow: inset 0 1px 2px #0008;
+}
+.physical-card-signature {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 6cqw;
+  padding: 1.2cqw 2cqw;
+  color: #273348;
+  background: repeating-linear-gradient(-12deg, #f2efe6 0 3px, #d7d9d9 4px 5px);
+  border-radius: 2px;
+  font-size: 2.5cqw;
+}
+.physical-card-signature strong { background: #fff; padding: 0 1cqw; letter-spacing: .1em; }
+.physical-card-back-details { font-size: 3cqw; }
+.physical-card-back-details div { display: flex; flex-direction: column; }
+.physical-card-back-details div span { font-size: 2.4cqw; opacity: .8; }
+.physical-card-back-balance { font-size: 2.7cqw; opacity: .9; }

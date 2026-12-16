@@ -2,6 +2,7 @@ import { CardWallet } from './CardWallet';
 import { cardBilling } from '../../shared/cardBilling.ts';
 import { cardUtilization } from '../../shared/cardUtilization';
 import { cardGesture, isCardDoubleTap } from '../lib/gestures';
+import './PhysicalCreditCard.css';
 import { walletDate } from '../../shared/financeEngine.ts';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -716,6 +717,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
   const cardSectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const lastTapMapRef = useRef<Record<string, { time: number; x: number; y: number } | null>>({});
   const pointerStartRef = useRef<Record<string, { id: number; time: number; x: number; y: number } | null>>({});
+  const lastGestureAtRef = useRef<Record<string, number>>({});
   const audioCtxRef = useRef<AudioContext | null>(null);
 
   const [activeCardPanel, setActiveCardPanel] = useState<{
@@ -907,17 +909,23 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
   };
 
   const handleCardPointerDown = (cardId: string, e: React.PointerEvent<HTMLDivElement>) => {
-    if (!e.isPrimary || e.button !== 0) return;
+    if (e.pointerType === 'touch' || !e.isPrimary || e.button !== 0) return;
     pointerStartRef.current[cardId] = { id: e.pointerId, time: Date.now(), x: e.clientX, y: e.clientY };
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* Pointer already released. */ }
   };
 
   const handleCardPointerUp = (cardId: string, e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') return;
+    finishCardGesture(cardId, e.pointerId, e.clientX, e.clientY);
+  };
+
+  const finishCardGesture = (cardId: string, pointerId: number, x: number, y: number) => {
     const start = pointerStartRef.current[cardId];
     pointerStartRef.current[cardId] = null;
-    if (!start || start.id !== e.pointerId) return;
+    if (!start || start.id !== pointerId) return;
     const now = Date.now();
-    const gesture = cardGesture(e.clientX - start.x, e.clientY - start.y);
+    lastGestureAtRef.current[cardId] = now;
+    const gesture = cardGesture(x - start.x, y - start.y);
     if (gesture === 'swipe') {
       lastTapMapRef.current[cardId] = null;
       toggleCardFlip(cardId);
@@ -928,7 +936,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
       return;
     }
     const prev = lastTapMapRef.current[cardId];
-    const tap = { time: now, x: e.clientX, y: e.clientY };
+    const tap = { time: now, x, y };
     if (isCardDoubleTap(prev ?? null, tap)) {
       lastTapMapRef.current[cardId] = null;
       toggleCardFlip(cardId);
@@ -1659,32 +1667,43 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
               >
                 <div className="mx-auto mb-5 w-full max-w-[400px]">
                   <div role="button" tabIndex={0} aria-label={`${card.name}: flip card`} aria-pressed={isCardFlipped}
-                    className="aspect-[1.586/1] cursor-pointer select-none rounded-[19px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-500"
+                    className="physical-card-target aspect-[1.586/1] cursor-pointer select-none rounded-[19px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-500"
                     style={{touchAction:'pan-y', perspective:1000}}
                     onPointerDown={e=>handleCardPointerDown(card.id,e)} onPointerUp={e=>handleCardPointerUp(card.id,e)}
-                    onPointerCancel={()=>{pointerStartRef.current[card.id]=null; lastTapMapRef.current[card.id]=null;}}
+                    onPointerCancel={e=>{if(e.pointerType!=='touch') {pointerStartRef.current[card.id]=null; lastTapMapRef.current[card.id]=null;}}}
+                    onTouchStart={e=>{
+                      if(e.touches.length!==1) {pointerStartRef.current[card.id]=null; lastTapMapRef.current[card.id]=null; return;}
+                      const t=e.touches[0];
+                      pointerStartRef.current[card.id]={id:t.identifier,time:Date.now(),x:t.clientX,y:t.clientY};
+                    }}
+                    onTouchEnd={e=>{
+                      const start=pointerStartRef.current[card.id];
+                      const t=Array.from(e.changedTouches).find(t=>t.identifier===start?.id);
+                      if(t) finishCardGesture(card.id,t.identifier,t.clientX,t.clientY);
+                    }}
+                    onTouchCancel={()=>{pointerStartRef.current[card.id]=null; lastTapMapRef.current[card.id]=null;}}
                     onKeyDown={e=>{if (e.key === 'Enter' || e.key === ' ') {e.preventDefault(); toggleCardFlip(card.id);}}}
-                    onClick={e=>{if (e.detail === 0) toggleCardFlip(card.id);}} onDoubleClick={e=>e.preventDefault()}>
+                    onClick={e=>{if (e.detail === 0 && Date.now()-(lastGestureAtRef.current[card.id]??0)>800) toggleCardFlip(card.id);}} onDoubleClick={e=>e.preventDefault()}>
                     <motion.div className="relative h-full w-full" style={{transformStyle:'preserve-3d'}}
                       animate={{rotateY:isCardFlipped?180:0}} transition={{duration:0.42, ease:'easeInOut'}}>
-                  <div className={["absolute inset-0 isolate flex flex-col justify-between overflow-hidden rounded-[19px] border p-[6%] shadow-xl",visual.primaryText,visual.surfaceBorder].join(" ")} style={{background:visual.gradientBg,backfaceVisibility:'hidden'}}>
-          <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"><div className="absolute inset-0 bg-[linear-gradient(125deg,transparent_20%,rgba(255,255,255,0.18)_45%,transparent_65%)]"/><ContactlessWavesOverlay lightSurface={visual.isLightSurface}/></div>
-          <div className="flex items-start justify-between gap-2"><span className="truncate text-base font-bold sm:text-xl">{card.institution}</span><span className="text-[10px] uppercase tracking-widest">Credit</span></div>
-          <div className="space-y-2"><GoldEmvChip chipId={"wallet-"+card.id} className="h-8 w-11"/><div className="font-mono text-sm tracking-widest sm:text-lg">•••• &nbsp;•••• &nbsp;•••• &nbsp;{card.accountMask?.slice(-4)||"••••"}</div></div>
-          <div className="flex items-end justify-between gap-2"><div className="min-w-0"><p className="text-[9px] uppercase tracking-widest opacity-70">Card name</p><p className="truncate text-xs font-semibold uppercase tracking-wider">{card.name}</p></div><NetworkBadge network={card.cardNetwork} lightSurface={visual.isLightSurface}/></div>
-                  </div>
-                  <div className="absolute inset-0 flex flex-col justify-between overflow-hidden rounded-[19px] border border-white/20 bg-[#172033] text-white shadow-xl"
-                    style={{transform:'rotateY(180deg)', backfaceVisibility:'hidden'}}>
-                    <div className="mt-5 h-9 bg-[#080D16]"/>
-                    <div className="space-y-2 px-5 pb-4 text-sm">
-                      <p className="text-xs text-white/70">{card.institution} · ••{card.accountMask?.slice(-4)||'••••'}</p>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div><p className="text-xs text-white/70">Outstanding</p><strong>{money(metrics.outstandingPaise)}</strong></div>
-                        <div><p className="text-xs text-white/70">Available credit</p><strong>{metrics.availablePaise === null ? 'Not set' : money(metrics.availablePaise)}</strong></div>
-                      </div>
-                      <p className="text-xs text-white/70">Valid {metrics.validFrom} – {metrics.validThru}</p>
+                    <div className={`physical-card-face physical-card-front ${visual.primaryText} ${visual.surfaceBorder}`} style={{background:visual.gradientBg}}>
+                      <div aria-hidden className="physical-card-foil"><ContactlessWavesOverlay lightSurface={visual.isLightSurface}/></div>
+                      <div className="physical-card-top"><span className="physical-card-bank">{card.institution}</span><span className="physical-card-kind">Credit</span></div>
+                      <div className="physical-card-chip"><GoldEmvChip chipId={'wallet-'+card.id} className="physical-card-chip-icon"/><ContactlessSymbol className="physical-card-contactless"/></div>
+                      <div className="physical-card-number">•••• &nbsp;•••• &nbsp;•••• &nbsp;{card.accountMask?.slice(-4)||'••••'}</div>
+                      <div className="physical-card-bottom"><span className="physical-card-name">{card.name}</span><NetworkBadge network={card.cardNetwork} lightSurface={visual.isLightSurface}/></div>
                     </div>
-                  </div>
+                    <div className={`physical-card-face physical-card-back ${visual.primaryText} ${visual.surfaceBorder}`} style={{background:visual.gradientBg}}>
+                      <div className="physical-card-back-heading">{card.institution}<span>Credit</span></div>
+                      <div className="physical-card-stripe" aria-hidden/>
+                      <div className="physical-card-signature"><span>Authorized signature</span><strong>•••</strong></div>
+                      <div className="physical-card-back-details">
+                        <div><span>Card ending</span><strong>••{card.accountMask?.slice(-4)||'••••'}</strong></div>
+                        <div><span>Valid thru</span><strong>{metrics.validThru}</strong></div>
+                        <NetworkBadge network={card.cardNetwork} lightSurface={visual.isLightSurface}/>
+                      </div>
+                      <div className="physical-card-back-balance">Outstanding {money(metrics.outstandingPaise)} · Available {metrics.availablePaise===null?'Not set':money(metrics.availablePaise)}</div>
+                    </div>
                     </motion.div>
                   </div>
                   <div className="mt-3 flex items-center justify-between gap-2 text-xs opacity-80">
