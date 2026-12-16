@@ -1,16 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import {
-  ArrowRight,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Database,
   Download,
   LogOut,
   RefreshCw,
-  RotateCcw,
   Upload,
+  ChevronRight,
+  Cloud,
+  Pencil,
+  ShieldCheck,
+  SlidersHorizontal,
+  History,
+  UserRound,
 } from 'lucide-react';
 import { DEMO_ID_PREFIX, sanitizeWorkspaceBackupBundle } from '../../shared/financeEngine.ts';
 import type {
@@ -34,8 +38,8 @@ import {
   type FirestoreLoginHistoryItem,
 } from '../lib/firebase.ts';
 import { formatShortDate } from '../lib/format.ts';
-import { AnimatedInr } from './AnimatedNumber.tsx';
 import { ThemeSwitcher } from './ThemeSwitcher.tsx';
+import { ProfileDialog } from './ProfileDialog.tsx';
 
 interface ProfileViewProps {
   user: UserProfile;
@@ -73,12 +77,21 @@ function summarizeBrowser(ua: string): string {
   return 'Web Browser';
 }
 
+function ProfileAction({ icon: Icon, title, description, onClick, disabled = false }: {
+  icon: typeof Download; title: string; description: string; onClick: () => void; disabled?: boolean;
+}) {
+  return <button type="button" disabled={disabled} onClick={onClick}
+    className="flex min-h-16 w-full items-center gap-3 rounded-lg py-2 text-left hover:bg-slate-400/10 disabled:opacity-50">
+    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--fw-secondary-soft)] text-[var(--fw-secondary)]"><Icon size={19} /></span>
+    <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{title}</span><span className="block text-xs text-[var(--fw-text-muted)]">{description}</span></span>
+    <ChevronRight size={17} className="shrink-0 text-[var(--fw-text-muted)]" />
+  </button>;
+}
+
 export const ProfileView: React.FC<ProfileViewProps> = ({
   user,
-  dashboard,
   accounts,
   transactions,
-  hideBalances,
   onUserUpdated,
   onNavigate,
   onLoggedOut,
@@ -98,6 +111,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [prefBusy, setPrefBusy] = useState(false);
   const [demoBusy, setDemoBusy] = useState(false);
   const [syncBusy, setSyncBusy] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false);
@@ -182,6 +197,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         },
       });
       onUserUpdated(res.user);
+      setEditing(false);
       setStatusMsg('Profile updated.');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to save profile.');
@@ -192,12 +208,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   const handleQuickPrefToggle = async (patch: Partial<UserProfile['preferences']>) => {
     setErrorMsg(null);
+    setStatusMsg(null);
+    setPrefBusy(true);
     try {
       const res = await api.updateMe({ preferences: patch });
       onUserUpdated(res.user);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to update preference.');
-    }
+    } finally { setPrefBusy(false); }
   };
 
   const handleLoadDemo = async () => {
@@ -381,463 +399,152 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     }
   };
 
-  return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      {/* Status Feedback */}
-      {statusMsg && (
-        <div className="flex items-center gap-2 rounded-[10px] border border-[#12805C]/30 bg-[#12805C]/10 px-4 py-3 text-sm text-[#12805C] dark:border-[#35D399]/30 dark:bg-[#35D399]/10 dark:text-[#35D399]">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{statusMsg}</span>
-        </div>
-      )}
+  const openEdit = () => {
+    setFullName(user.name);
+    setCountry(user.preferences.country || 'India');
+    setTimezone(user.preferences.timezone || 'Asia/Kolkata');
+    setDateFormat(user.preferences.dateFormat);
+    setIncomeTargetInr(user.preferences.monthlyIncomeTargetPaise > 0 ? String(user.preferences.monthlyIncomeTargetPaise / 100) : '');
+    setErrorMsg(null);
+    setEditing(true);
+  };
+  const openExport = () => {
+    setEncryptedBackup(null); setPendingBackup(null); setCryptoError(null);
+    setBackupPassword(''); setConfirmPassword(''); setErrorMsg(null); setShowBackupOptions(true);
+  };
+  const closeExport = () => {
+    setShowBackupOptions(false); setBackupPassword(''); setConfirmPassword(''); setCryptoError(null);
+  };
+  const closeImport = () => {
+    setEncryptedBackup(null); setPendingBackup(null); setUnlockPassword(''); setCryptoError(null); setErrorMsg(null);
+  };
+  const fieldClass = 'fw-input mt-1.5 w-full px-3 py-2.5 text-sm';
+  return <div className="mx-auto max-w-2xl space-y-4 pb-6">
+    <header className="mb-5">
+      <h1 className="font-display text-2xl font-semibold">Profile</h1>
+      <p className="mt-1 text-sm text-[var(--fw-text-muted)]">Manage your account, appearance and wallet data.</p>
+    </header>
+    {statusMsg && <p role="status" className="rounded-xl bg-emerald-500/10 px-4 py-3 text-sm text-[var(--fw-accent)]"><CheckCircle2 size={16} className="mr-2 inline" />{statusMsg}</p>}
+    {errorMsg && <p role="alert" className="rounded-xl bg-red-500/10 px-4 py-3 text-sm text-[var(--fw-expense)]">{errorMsg}</p>}
 
-      {errorMsg && (
-        <div className="rounded-[10px] border border-[#DC2626]/30 bg-[#DC2626]/10 px-4 py-3 text-sm text-[#DC2626] dark:border-[#F87171]/30 dark:bg-[#F87171]/10 dark:text-[#F87171]">
-          {errorMsg}
-        </div>
-      )}
-
-      {/* 1. Clean Identity Header */}
-      <section className="fw-card flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
-        <div className="flex min-w-0 items-center gap-4">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#E2E8F0] bg-[#EEF2F9] text-lg font-semibold text-[#0B1F4D] dark:border-[#26364D] dark:bg-[#16243A] dark:text-[#8AB4FF]">
-            {user.avatarUrl && !avatarFailed ? (
-              <img
-                src={user.avatarUrl}
-                alt={user.name}
-                referrerPolicy="no-referrer"
-                onError={() => setAvatarFailed(true)}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <span className="font-display">{initials}</span>
-            )}
-          </div>
-
-          <div className="min-w-0">
-            <h1 className="font-display truncate text-xl font-semibold text-[#172033] dark:text-[#F3F6FC]">
-              {user.name}
-            </h1>
-            <p className="mt-0.5 truncate text-xs text-[#64748B] dark:text-[#A4B1C4]">
-              {user.email} · {user.authProvider === 'google' ? 'Google Account' : 'Email Account'} ·
-              Joined {formatShortDate(user.createdAt.slice(0, 10), user.preferences.dateFormat)}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex w-full items-center justify-between gap-4 border-t border-[#E2E8F0] pt-3.5 sm:w-auto sm:justify-end sm:border-t-0 sm:pt-0 dark:border-[#26364D]">
-          <div className="text-left sm:text-right">
-            <div className="text-[11px] font-medium text-[#64748B] dark:text-[#A4B1C4]">
-              Net Worth
-            </div>
-            <div className="font-mono-num text-lg font-bold text-[#172033] dark:text-[#F3F6FC]">
-              <AnimatedInr paise={dashboard.netWorthPaise} hideBalances={hideBalances} />
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onLoggedOut}
-            className="fw-btn-secondary inline-flex min-h-[40px] items-center gap-1.5 px-3.5 py-2 text-xs"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Sign Out
-          </button>
-        </div>
-      </section>
-
-      {/* 2. Two-Column Core: Personal Info (Left) + Preferences & Backup (Right) */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left: Personal & Regional Details */}
-        <form onSubmit={handleSaveProfile} className="fw-card p-5 sm:p-6 lg:col-span-7">
-          <h2 className="font-display mb-4 text-base font-semibold text-[#172033] dark:text-[#F3F6FC]">
-            Personal Details
-          </h2>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[#64748B] dark:text-[#A4B1C4]">
-                Full Name
-              </label>
-              <input
-                type="text"
-                required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className="fw-input w-full px-3 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[#64748B] dark:text-[#A4B1C4]">
-                Email Address
-              </label>
-              <input
-                type="email"
-                disabled
-                value={user.email}
-                className="w-full cursor-not-allowed rounded-[10px] border border-[#E2E8F0] bg-[#EEF2F9] px-3 py-2 text-sm text-[#64748B] dark:border-[#26364D] dark:bg-[#08111F] dark:text-[#A4B1C4]"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[#64748B] dark:text-[#A4B1C4]">
-                Country
-              </label>
-              <select
-                value={country}
-                onChange={(e) => setCountry(e.target.value)}
-                className="fw-input w-full px-3 py-2 text-sm"
-              >
-                {COUNTRY_OPTIONS.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[#64748B] dark:text-[#A4B1C4]">
-                Timezone
-              </label>
-              <select
-                value={timezone}
-                onChange={(e) => setTimezone(e.target.value)}
-                className="fw-input w-full px-3 py-2 text-sm"
-              >
-                {TIMEZONE_OPTIONS.map((tz) => (
-                  <option key={tz.value} value={tz.value}>
-                    {tz.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[#64748B] dark:text-[#A4B1C4]">
-                Date Format
-              </label>
-              <select
-                value={dateFormat}
-                onChange={(e) => setDateFormat(e.target.value as 'DD/MM/YYYY' | 'YYYY-MM-DD')}
-                className="fw-input w-full px-3 py-2 text-sm"
-              >
-                <option value="DD/MM/YYYY">DD/MM/YYYY (India)</option>
-                <option value="YYYY-MM-DD">YYYY-MM-DD (ISO)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[#64748B] dark:text-[#A4B1C4]">
-                Monthly Income Target (₹)
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="1"
-                value={incomeTargetInr}
-                onChange={(e) => setIncomeTargetInr(e.target.value)}
-                placeholder="Optional"
-                className="fw-input font-mono-num w-full px-3 py-2 text-sm"
-              />
-            </div>
-          </div>
-
-          <div className="mt-5 flex items-center justify-between border-t border-[#E2E8F0] pt-4 dark:border-[#26364D]">
-            <span className="text-xs text-[#64748B] dark:text-[#A4B1C4]">
-              Currency: {user.preferences.currency}
-            </span>
-            <button
-              type="submit"
-              disabled={saving}
-              className="fw-btn-primary px-4 py-2 text-xs disabled:opacity-50"
-            >
-              {saving ? 'Saving...' : 'Save Changes'}
-            </button>
-          </div>
-        </form>
-
-        {/* Right: Preferences & Data Backup */}
-        <div className="space-y-6 lg:col-span-5">
-          {/* Preferences */}
-          <section className="fw-card p-5 sm:p-6">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-display text-base font-semibold text-[#172033] dark:text-[#F3F6FC]">
-                Preferences
-              </h2>
-              <button
-                type="button"
-                onClick={() => onNavigate('settings')}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline dark:text-[#5B91FF]"
-              >
-                More settings <ArrowRight className="h-3 w-3" />
-              </button>
-            </div>
-
-            <div className="space-y-4 text-sm">
-              <div className="space-y-1.5">
-                <span className="block text-xs font-medium text-[#64748B] dark:text-[#A4B1C4]">
-                  Theme
-                </span>
-                <ThemeSwitcher
-                  value={user.preferences.theme}
-                  onChange={(theme) => handleQuickPrefToggle({ theme })}
-                />
-              </div>
-
-              <label className="flex cursor-pointer items-center justify-between gap-3 border-t border-[#E2E8F0] pt-3 dark:border-[#26364D]">
-                <span className="text-xs font-medium text-[#172033] dark:text-[#F3F6FC]">
-                  Mask ₹ Balances
-                </span>
-                <input
-                  type="checkbox"
-                  checked={user.preferences.privacyHideBalances}
-                  onChange={(e) =>
-                    handleQuickPrefToggle({ privacyHideBalances: e.target.checked })
-                  }
-                  className="h-4 w-4 accent-[#0B1F4D] dark:accent-[#8AB4FF]"
-                />
-              </label>
-
-              <label className="flex cursor-pointer items-center justify-between gap-3 border-t border-[#E2E8F0] pt-3 dark:border-[#26364D]">
-                <span className="text-xs font-medium text-[#172033] dark:text-[#F3F6FC]">
-                  SMS Detection Consent
-                </span>
-                <input
-                  type="checkbox"
-                  checked={user.preferences.smsDetectionConsent}
-                  onChange={(e) =>
-                    handleQuickPrefToggle({ smsDetectionConsent: e.target.checked })
-                  }
-                  className="h-4 w-4 accent-[#0B1F4D] dark:accent-[#8AB4FF]"
-                />
-              </label>
-            </div>
-          </section>
-
-          {/* Data, Backup & Activity */}
-          <section className="fw-card p-5 sm:p-6">
-            <h2 className="font-display mb-3 text-base font-semibold text-[#172033] dark:text-[#F3F6FC]">
-              Data &amp; Backup
-            </h2>
-            <p className="mb-3 text-xs text-[#64748B] dark:text-[#A4B1C4]">
-              Protect your financial data with a password when saving a recovery copy.
-            </p>
-
-            <input
-              ref={restoreInputRef}
-              type="file"
-              accept="application/json,.json"
-              onChange={(e) => void handleRestoreBackupFile(e)}
-              className="hidden"
-            />
-
-            <div className="divide-y divide-[#E2E8F0] text-xs dark:divide-[#26364D]">
-              <button
-                type="button"
-                onClick={() => void handleRefreshFromDb()}
-                disabled={syncBusy}
-                className="flex w-full items-center justify-between py-2.5 text-left text-[#172033] hover:text-[#2563EB] disabled:opacity-50 dark:text-[#F3F6FC] dark:hover:text-[#5B91FF]"
-              >
-                <span className="inline-flex items-center gap-2 font-medium">
-                  <RefreshCw className={`h-3.5 w-3.5 ${syncBusy ? 'animate-spin' : ''}`} />
-                  {syncBusy ? 'Syncing...' : 'Sync Live Data'}
-                </span>
-                <span className="text-[#64748B] dark:text-[#A4B1C4]">Cloud DB</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setShowBackupOptions(true);
-                  setEncryptedBackup(null);
-                  setUnlockPassword('');
-                  setPendingBackup(null);
-                  setCryptoError(null);
-                  setErrorMsg(null);
-                }}
-                disabled={backupBusy}
-                className="flex w-full items-center justify-between py-2.5 text-left text-[#172033] hover:text-[#2563EB] disabled:opacity-50 dark:text-[#F3F6FC] dark:hover:text-[#5B91FF]"
-              >
-                <span className="inline-flex items-center gap-2 font-medium">
-                  <Download className="h-3.5 w-3.5" />
-                  {backupBusy ? 'Preparing...' : 'Create Backup'}
-                </span>
-                <span className="text-[#64748B] dark:text-[#A4B1C4]">Export</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => restoreInputRef.current?.click()}
-                disabled={restoreBusy}
-                className="flex w-full items-center justify-between py-2.5 text-left text-[#172033] hover:text-[#2563EB] disabled:opacity-50 dark:text-[#F3F6FC] dark:hover:text-[#5B91FF]"
-              >
-                <span className="inline-flex items-center gap-2 font-medium">
-                  <Upload className="h-3.5 w-3.5" />
-                  {restoreBusy ? 'Restoring...' : 'Restore from Backup'}
-                </span>
-                <span className="text-[#64748B] dark:text-[#A4B1C4]">Import JSON</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={hasDemoData ? handleClearDemo : handleLoadDemo}
-                disabled={demoBusy}
-                className="flex w-full items-center justify-between py-2.5 text-left text-[#172033] hover:text-[#2563EB] disabled:opacity-50 dark:text-[#F3F6FC] dark:hover:text-[#5B91FF]"
-              >
-                <span className="inline-flex items-center gap-2 font-medium">
-                  {hasDemoData ? (
-                    <RotateCcw className="h-3.5 w-3.5" />
-                  ) : (
-                    <Database className="h-3.5 w-3.5" />
-                  )}
-                  {demoBusy
-                    ? 'Updating...'
-                    : hasDemoData
-                      ? 'Remove Sample Demo Data'
-                      : 'Load Sample Demo Data'}
-                </span>
-                <span className="text-[#64748B] dark:text-[#A4B1C4]">
-                  {hasDemoData ? 'Active' : 'Testing'}
-                </span>
-              </button>
-
-              {loginHistory.length > 0 && (
-                <div className="pt-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setShowLogins((v) => !v)}
-                    className="flex w-full items-center justify-between text-left text-[#64748B] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:text-[#F3F6FC]"
-                  >
-                    <span className="font-medium">Recent Sign-In Activity</span>
-                    {showLogins ? (
-                      <ChevronUp className="h-3.5 w-3.5" />
-                    ) : (
-                      <ChevronDown className="h-3.5 w-3.5" />
-                    )}
-                  </button>
-
-                  {showLogins && (
-                    <div className="mt-2 space-y-1.5 border-t border-[#E2E8F0] pt-2 dark:border-[#26364D]">
-                      {loginHistory.slice(0, 4).map((item) => (
-                        <div
-                          key={item.id}
-                          className="flex items-center justify-between gap-2 text-[11px] text-[#64748B] dark:text-[#A4B1C4]"
-                        >
-                          <span className="truncate">
-                            {item.provider === 'google' ? 'Google' : 'Password'} ·{' '}
-                            {summarizeBrowser(item.userAgent)}
-                          </span>
-                          <span className="font-mono-num shrink-0">
-                            {item.loggedInAt
-                              ? new Date(item.loggedInAt).toLocaleDateString('en-IN')
-                              : 'Active'}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {showBackupOptions && (
-              <form onSubmit={handleEncryptedExport} className="mt-3 space-y-3 rounded-xl border border-[#CBD5E1] p-3 text-xs dark:border-[#26364D]">
-                <h3 className="text-sm font-semibold">Password-protected backup</h3>
-                <p>Use at least 12 characters. Keep the password safe. It cannot be recovered.</p>
-                <label className="block space-y-1">
-                  <span>Backup password</span>
-                  <input type="password" autoComplete="new-password" maxLength={256} required value={backupPassword}
-                    onChange={e => setBackupPassword(e.target.value)} className="w-full rounded-lg border bg-transparent px-3 py-2" />
-                </label>
-                <label className="block space-y-1">
-                  <span>Confirm password</span>
-                  <input type="password" autoComplete="new-password" maxLength={256} required value={confirmPassword}
-                    onChange={e => setConfirmPassword(e.target.value)} className="w-full rounded-lg border bg-transparent px-3 py-2" />
-                </label>
-                {cryptoError && <p role="alert" className="text-red-600 dark:text-red-400">{cryptoError}</p>}
-                <div className="flex flex-wrap gap-2">
-                  <button type="submit" disabled={backupBusy} className="rounded-lg bg-[#0B1F4D] px-3 py-2 font-semibold text-white disabled:opacity-50">
-                    {backupBusy ? 'Saving...' : 'Save encrypted backup'}
-                  </button>
-                  <button type="button" disabled={backupBusy} onClick={() => {
-                    setShowBackupOptions(false); setBackupPassword(''); setConfirmPassword(''); setCryptoError(null);
-                  }} className="rounded-lg border px-3 py-2">Cancel</button>
-                </div>
-                <button type="button" disabled={backupBusy} onClick={() => void handleDownloadBackup()}
-                  className="underline text-[#64748B] dark:text-[#A4B1C4]">Save unencrypted JSON instead</button>
-                <p>Unencrypted files can be read by anyone who has a copy.</p>
-              </form>
-            )}
-
-            {encryptedBackup && (
-              <form onSubmit={e => void handleUnlockBackup(e)} className="mt-3 space-y-3 rounded-xl border border-[#CBD5E1] p-3 text-xs dark:border-[#26364D]">
-                <h3 className="text-sm font-semibold">Unlock backup</h3>
-                <label className="block space-y-1">
-                  <span>Backup password</span>
-                  <input type="password" autoComplete="current-password" maxLength={256} required value={unlockPassword}
-                    onChange={e => setUnlockPassword(e.target.value)} className="w-full rounded-lg border bg-transparent px-3 py-2" />
-                </label>
-                {cryptoError && <p role="alert" className="text-red-600 dark:text-red-400">{cryptoError}</p>}
-                <div className="flex gap-2">
-                  <button type="submit" disabled={restoreBusy} className="rounded-lg bg-[#0B1F4D] px-3 py-2 font-semibold text-white disabled:opacity-50">
-                    {restoreBusy ? 'Unlocking...' : 'Unlock and review'}
-                  </button>
-                  <button type="button" disabled={restoreBusy} onClick={() => {
-                    setEncryptedBackup(null); setUnlockPassword(''); setCryptoError(null);
-                  }} className="rounded-lg border px-3 py-2">Cancel</button>
-                </div>
-              </form>
-            )}
-
-            {pendingBackup && (
-              <div className="mt-3 space-y-3 rounded-xl border border-[#CBD5E1] p-3 text-xs dark:border-[#26364D]">
-                <h3 className="text-sm font-semibold">Review backup</h3>
-                <p>Backup version {pendingBackup.schemaVersion} · {formatShortDate(pendingBackup.exportedAt.slice(0, 10))}</p>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {[
-                    ['Accounts', pendingBackup.accounts.length],
-                    ['Categories', pendingBackup.categories.length],
-                    ['Transactions', pendingBackup.transactions.length],
-                    ['Recycle bin', pendingBackup.recycled?.length ?? 0],
-                    ['Budgets', pendingBackup.budgets.length],
-                    ['Goals', pendingBackup.goals.length],
-                    ['Recurring payments', pendingBackup.recurringPayments.length],
-                    ['Saved scenarios', pendingBackup.scenarios?.length ?? 0],
-                    ['Loans', pendingBackup.loans?.length ?? 0],
-                  ].map(([label, count]) => (
-                    <div key={label} className="rounded-lg bg-black/5 px-2 py-2 dark:bg-white/5">
-                      <span className="block font-semibold">{count}</span>{label}
-                    </div>
-                  ))}
-                </div>
-                <p>Existing records with matching IDs are kept. Only missing records are added.</p>
-                {pendingBackup.schemaVersion === 1 && <p>This older backup does not include the recycle bin or saved scenarios.</p>}
-                <label className="flex items-start gap-2">
-                  <input type="checkbox" checked={restorePreferences} onChange={e => setRestorePreferences(e.target.checked)} />
-                  Restore display, region and income preferences
-                </label>
-                <p>Keep this JSON file private. It contains financial information.</p>
-                <div className="flex gap-3">
-                  <button type="button" disabled={restoreBusy} onClick={() => void handleConfirmRestore()} className="rounded-lg bg-[#0B1F4D] px-3 py-2 font-semibold text-white disabled:opacity-50">
-                    {restoreBusy ? 'Restoring...' : 'Confirm restore'}
-                  </button>
-                  <button type="button" disabled={restoreBusy} onClick={() => setPendingBackup(null)} className="rounded-lg border px-3 py-2">Cancel</button>
-                </div>
-              </div>
-            )}
-
-            {restoreSummary && (
-              <p className="mt-3 border-t border-[#E2E8F0] pt-2.5 text-[11px] text-[#64748B] dark:border-[#26364D] dark:text-[#A4B1C4]">
-                Restored +{restoreSummary.restoredAccounts} accounts, +
-                {restoreSummary.restoredTransactions} transactions, +{restoreSummary.restoredBudgets}{' '}
-                budgets, +{restoreSummary.restoredGoals} goals.
-              </p>
-            )}
-          </section>
-        </div>
+    <section className="fw-card flex items-center gap-3 p-4 sm:p-5">
+      <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-[var(--fw-primary-soft)] text-lg font-semibold text-[var(--fw-primary)]">
+        {user.avatarUrl && !avatarFailed ? <img src={user.avatarUrl} alt="" referrerPolicy="no-referrer" onError={() => setAvatarFailed(true)} className="size-full object-cover" /> : initials}
       </div>
-    </div>
-  );
+      <div className="min-w-0 flex-1">
+        <h2 className="truncate font-semibold">{user.name}</h2>
+        <p className="truncate text-sm text-[var(--fw-text-muted)]">{user.email}</p>
+        <p className="mt-0.5 text-xs text-[var(--fw-text-muted)]">{user.authProvider === 'google' ? 'Google account' : 'Email account'}</p>
+      </div>
+      <button type="button" onClick={openEdit} className="fw-btn-secondary inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-sm"><Pencil size={15} /> Edit</button>
+    </section>
+
+    <section className="fw-card space-y-4 p-4 sm:p-5">
+      <div className="flex items-center gap-2"><SlidersHorizontal size={18} className="text-[var(--fw-secondary)]" /><h2 className="font-semibold">Appearance</h2></div>
+      <div>
+        <p className="mb-2 text-sm text-[var(--fw-text-muted)]">Theme</p>
+        <ThemeSwitcher value={user.preferences.theme} disabled={prefBusy} onChange={theme => void handleQuickPrefToggle({ theme })} />
+      </div>
+      <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 border-t border-slate-400/20 pt-3">
+        <span><span className="block text-sm font-medium">Hide balances</span><span className="block text-xs text-[var(--fw-text-muted)]">Mask amounts across the wallet</span></span>
+        <input type="checkbox" role="switch" checked={user.preferences.privacyHideBalances} disabled={prefBusy} onChange={e => void handleQuickPrefToggle({ privacyHideBalances: e.target.checked })} className="size-5 accent-[var(--fw-secondary)]" />
+      </label>
+    </section>
+
+    <section className="fw-card overflow-hidden">
+      <div className="px-4 pt-4 sm:px-5 sm:pt-5">
+        <h2 className="font-semibold">Your data</h2>
+        <p className="mt-1 text-xs text-[var(--fw-text-muted)]">Save a recovery copy or restore an existing backup.</p>
+      </div>
+      <div className="mt-2 divide-y divide-slate-400/15 px-4 pb-2 sm:px-5">
+        <ProfileAction icon={Download} title="Export data" description="Save a JSON backup, with optional encryption" onClick={openExport} disabled={backupBusy} />
+        <ProfileAction icon={Upload} title="Import data" description="Review and restore a backup file" onClick={() => restoreInputRef.current?.click()} disabled={restoreBusy} />
+        <ProfileAction icon={Cloud} title="Refresh cloud data" description="Reload your wallet from the cloud" onClick={() => void handleRefreshFromDb()} disabled={syncBusy} />
+      </div>
+      <input ref={restoreInputRef} type="file" accept="application/json,.json" onChange={e => void handleRestoreBackupFile(e)} className="hidden" />
+    </section>
+
+    <section className="fw-card overflow-hidden">
+      <div className="px-4 pt-4 sm:px-5 sm:pt-5"><h2 className="font-semibold">Account &amp; security</h2></div>
+      <div className="px-4 pb-2 sm:px-5">
+        <ProfileAction icon={ShieldCheck} title="Privacy & security" description="Privacy controls, account deletion and alerts" onClick={() => onNavigate('settings')} />
+        {loginHistory.length > 0 && <div className="border-t border-slate-400/15">
+          <button type="button" onClick={() => setShowLogins(v => !v)} aria-expanded={showLogins} className="flex min-h-14 w-full items-center gap-3 py-2 text-left">
+            <History size={18} className="text-[var(--fw-text-muted)]" /><span className="flex-1 text-sm font-medium">Recent sign-ins</span>{showLogins ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </button>
+          {showLogins && <div className="space-y-2 pb-3">
+            {loginHistory.slice(0, 5).map(item => <div key={item.id} className="flex justify-between gap-2 text-xs text-[var(--fw-text-muted)]">
+              <span>{item.provider === 'google' ? 'Google' : 'Password'} · {summarizeBrowser(item.userAgent)}</span>
+              <span>{item.loggedInAt ? new Date(item.loggedInAt).toLocaleDateString('en-IN') : 'Active'}</span>
+            </div>)}
+          </div>}
+        </div>}
+      </div>
+    </section>
+    <details className="fw-card px-4 sm:px-5">
+      <summary className="flex min-h-14 cursor-pointer items-center gap-3 text-sm font-medium"><UserRound size={18} /> Sample data</summary>
+      <div className="pb-4">
+        <p className="mb-3 text-xs text-[var(--fw-text-muted)]">Add or remove sample records for testing.</p>
+        <button type="button" disabled={demoBusy} onClick={() => void (hasDemoData ? handleClearDemo() : handleLoadDemo())} className="fw-btn-secondary px-3 py-2 text-sm">
+          {hasDemoData ? 'Remove sample data' : 'Load sample data'}
+        </button>
+      </div>
+    </details>
+    <button type="button" onClick={onLoggedOut} className="fw-btn-secondary flex min-h-11 w-full items-center justify-center gap-2 text-sm"><LogOut size={16} /> Sign out</button>
+
+    {editing && <ProfileDialog title="Edit profile" onClose={() => setEditing(false)} busy={saving}>
+      <form onSubmit={handleSaveProfile} className="space-y-4">
+        <label className="block text-sm font-medium">Full name<input required value={fullName} onChange={e => setFullName(e.target.value)} className={fieldClass} /></label>
+        <label className="block text-sm font-medium">Country<select value={country} onChange={e => setCountry(e.target.value)} className={fieldClass}>
+          {[...new Set([...COUNTRY_OPTIONS, country])].map(c => <option key={c}>{c}</option>)}
+        </select></label>
+        <label className="block text-sm font-medium">Timezone<select value={timezone} onChange={e => setTimezone(e.target.value)} className={fieldClass}>
+          {!TIMEZONE_OPTIONS.some(tz => tz.value === timezone) && <option value={timezone}>{timezone}</option>}
+          {TIMEZONE_OPTIONS.map(tz => <option key={tz.value} value={tz.value}>{tz.label}</option>)}
+        </select></label>
+        <label className="block text-sm font-medium">Date format<select value={dateFormat} onChange={e => setDateFormat(e.target.value as typeof dateFormat)} className={fieldClass}>
+          <option value="DD/MM/YYYY">DD/MM/YYYY</option><option value="YYYY-MM-DD">YYYY-MM-DD</option>
+        </select></label>
+        <label className="block text-sm font-medium">Monthly income target (₹)<input type="number" min="0" step="0.01" placeholder="Optional" value={incomeTargetInr} onChange={e => setIncomeTargetInr(e.target.value)} className={fieldClass} /></label>
+        {errorMsg && <p role="alert" className="text-sm text-[var(--fw-expense)]">{errorMsg}</p>}
+        <button type="submit" disabled={saving} className="fw-btn-primary min-h-11 w-full px-4 text-sm">{saving ? 'Saving…' : 'Save changes'}</button>
+      </form>
+    </ProfileDialog>}
+    {showBackupOptions && <ProfileDialog title="Export data" onClose={closeExport} busy={backupBusy}>
+      <form onSubmit={handleEncryptedExport} className="space-y-4">
+        <p className="text-sm text-[var(--fw-text-muted)]">Protect your backup with a password of at least 12 characters. Keep it safe because it cannot be recovered.</p>
+        <label className="block text-sm font-medium">Backup password<input type="password" autoComplete="new-password" maxLength={256} required value={backupPassword} onChange={e => setBackupPassword(e.target.value)} className={fieldClass} /></label>
+        <label className="block text-sm font-medium">Confirm password<input type="password" autoComplete="new-password" maxLength={256} required value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} className={fieldClass} /></label>
+        {(cryptoError || errorMsg) && <p role="alert" className="text-sm text-[var(--fw-expense)]">{cryptoError || errorMsg}</p>}
+        <button type="submit" disabled={backupBusy} className="fw-btn-primary min-h-11 w-full px-4 text-sm">{backupBusy ? 'Saving…' : 'Save encrypted backup'}</button>
+        <button type="button" disabled={backupBusy} onClick={() => void handleDownloadBackup()} className="fw-btn-secondary min-h-11 w-full px-4 text-sm">Save unencrypted JSON</button>
+        <p className="text-xs text-[var(--fw-text-muted)]">Unencrypted files can be read by anyone who has a copy.</p>
+      </form>
+    </ProfileDialog>}
+    {encryptedBackup && <ProfileDialog title="Unlock backup" onClose={closeImport} busy={restoreBusy}>
+      <form onSubmit={e => void handleUnlockBackup(e)} className="space-y-4">
+        <label className="block text-sm font-medium">Backup password<input type="password" autoComplete="current-password" maxLength={256} required value={unlockPassword} onChange={e => setUnlockPassword(e.target.value)} className={fieldClass} /></label>
+        {cryptoError && <p role="alert" className="text-sm text-[var(--fw-expense)]">{cryptoError}</p>}
+        <button type="submit" disabled={restoreBusy} className="fw-btn-primary min-h-11 w-full px-4 text-sm">{restoreBusy ? 'Unlocking…' : 'Unlock and review'}</button>
+      </form>
+    </ProfileDialog>}
+    {pendingBackup && <ProfileDialog title="Review import" onClose={closeImport} busy={restoreBusy}>
+      <div className="space-y-4 text-sm">
+        <p className="text-[var(--fw-text-muted)]">Backup from {formatShortDate(pendingBackup.exportedAt.slice(0, 10))}. Existing records with matching IDs are kept.</p>
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            ['Accounts', pendingBackup.accounts.length], ['Categories', pendingBackup.categories.length],
+            ['Transactions', pendingBackup.transactions.length], ['Recycle bin', pendingBackup.recycled?.length ?? 0],
+            ['Budgets', pendingBackup.budgets.length], ['Goals', pendingBackup.goals.length],
+            ['Recurring payments', pendingBackup.recurringPayments.length], ['Scenarios', pendingBackup.scenarios?.length ?? 0],
+            ['Loans', pendingBackup.loans?.length ?? 0],
+          ].map(([label, count]) => <div key={label} className="rounded-lg bg-slate-400/10 p-2"><strong className="block">{count}</strong><span className="text-xs">{label}</span></div>)}
+        </div>
+        {pendingBackup.schemaVersion === 1 && <p className="text-xs">This older backup lacks recycle-bin and scenario data.</p>}
+        <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={restorePreferences} onChange={e => setRestorePreferences(e.target.checked)} /> Restore display, region and income preferences</label>
+        {errorMsg && <p role="alert" className="text-[var(--fw-expense)]">{errorMsg}</p>}
+        <button type="button" disabled={restoreBusy} onClick={() => void handleConfirmRestore()} className="fw-btn-primary min-h-11 w-full px-4 text-sm">{restoreBusy ? 'Importing…' : 'Confirm import'}</button>
+      </div>
+    </ProfileDialog>}
+  </div>;
 };

@@ -1,0 +1,23 @@
+import React, { useEffect, useRef, type ReactNode } from 'react';
+import { X } from 'lucide-react';
+
+export function ProfileDialog({ title, onClose, busy = false, children }: {
+  title: string; onClose: () => void; busy?: boolean; children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    dialog.showModal();
+    return () => { if (dialog.open) dialog.close(); };
+  }, []);
+  return <dialog ref={ref} aria-label={title} onCancel={e => { e.preventDefault(); if (!busy) onClose(); }}
+    style={{ width: 'min(30rem, calc(100% - 2rem))' }}
+    className="m-auto max-h-[85dvh] overflow-y-auto rounded-2xl border border-slate-400/25 bg-[var(--fw-surface,#fff)] p-0 text-[var(--fw-text)] shadow-xl backdrop:bg-black/45">
+    <div className="flex items-center justify-between gap-3 border-b border-slate-400/20 px-5 py-4">
+      <h2 className="font-display text-lg font-semibold">{title}</h2>
+      <button type="button" aria-label="Close dialog" disabled={busy} onClick={onClose} className="grid size-10 place-items-center rounded-xl hover:bg-slate-400/15 disabled:opacity-40"><X size={19} /></button>
+    </div>
+    <div className="p-5">{children}</div>
+  </dialog>;
+}
