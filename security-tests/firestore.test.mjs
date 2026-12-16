@@ -32,6 +32,24 @@ const loan = (uid) => ({
   createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
 });
 
+test('profile photos are private, bounded and owner managed', async () => {
+  const alice = signedIn('alice');
+  const path = 'users/alice/profileImages/avatar';
+  const data = { userId: 'alice', dataUrl: 'data:image/jpeg;base64,YWJj', updatedAt: serverTimestamp() };
+  await assertSucceeds(setDoc(doc(alice, path), data));
+  await assertSucceeds(getDocFromServer(doc(alice, path)));
+  await assertSucceeds(getDocsFromServer(query(collection(alice, 'users/alice/profileImages'), where('userId', '==', 'alice'))));
+  for (const other of [signedIn('bob'), signedIn('alice', false), env.unauthenticatedContext().firestore()]) {
+    await assertFails(getDocFromServer(doc(other, path)));
+    await assertFails(setDoc(doc(other, path), data));
+    await assertFails(deleteDoc(doc(other, path)));
+  }
+  await assertFails(setDoc(doc(alice, path), { ...data, dataUrl: 'data:image/svg+xml;base64,YWJj' }));
+  await assertFails(setDoc(doc(alice, path), { ...data, dataUrl: 'data:image/jpeg;base64,' + 'A'.repeat(100000) }));
+  await assertFails(setDoc(doc(alice, 'users/alice/profileImages/other'), data));
+  await assertSucceeds(deleteDoc(doc(alice, path)));
+});
+
 test('owner can create, read, query, update and delete a loan', async () => {
   const db = signedIn('alice');
   const ref = doc(db, 'users/alice/loans/loan1');

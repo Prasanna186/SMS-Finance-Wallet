@@ -547,6 +547,18 @@ service cloud.firestore {
         && (isUserLoginSyncAction() || isUserPreferencesUpdateAction());
       allow delete: if isOwner(userId) && isValidId(userId);
 
+      match /profileImages/{imageId} {
+        allow get: if isOwner(userId) && isValidId(userId) && imageId == 'avatar';
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create, update: if isOwner(userId) && isValidId(userId) && imageId == 'avatar'
+          && incoming().keys().hasOnly(['userId', 'dataUrl', 'updatedAt'])
+          && incoming().userId == userId
+          && incoming().dataUrl is string && incoming().dataUrl.size() <= 100000
+          && incoming().dataUrl.matches('^data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}$')
+          && incoming().updatedAt == request.time;
+        allow delete: if isOwner(userId) && imageId == 'avatar';
+      }
+
       // /users/{userId}/loginHistory/{eventId}
       match /loginHistory/{eventId} {
         allow get: if isOwner(userId) && isValidId(userId) && isValidId(eventId);

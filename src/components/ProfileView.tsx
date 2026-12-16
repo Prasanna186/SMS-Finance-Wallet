@@ -43,6 +43,7 @@ import { ThemeSwitcher } from './ThemeSwitcher.tsx';
 import { ProfileDialog } from './ProfileDialog.tsx';
 import { UpdateSettings } from './UpdateSettings';
 import { PersonalizationSettings } from './PersonalizationSettings';
+import { ProfilePhotoEditor } from './ProfilePhotoEditor';
 import type { WalletPersonalization } from '../../shared/personalization';
 
 interface ProfileViewProps {
@@ -490,6 +491,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       </div>
       <button type="button" onClick={openEdit} className="fw-btn-secondary inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-sm"><Pencil size={15} /> Edit</button>
     </section>
+
+    <ProfilePhotoEditor user={user} onUpdated={onUserUpdated} />
 
     <section className="fw-card space-y-4 p-4 sm:p-5">
       <div className="flex items-center gap-2"><SlidersHorizontal size={18} className="text-[var(--fw-secondary)]" /><h2 className="font-semibold">Appearance</h2></div>

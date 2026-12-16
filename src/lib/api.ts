@@ -174,6 +174,11 @@ export const api = {
       ? firestoreDb.getMe()
       : request<{ user: UserProfile }>('/api/v1/users/me'),
 
+  setProfilePhoto: (photo: string | null) => {
+    if (!isFirestoreSession()) throw new Error('Sign in with a verified account to update your photo.');
+    return firestoreDb.setProfilePhoto(photo);
+  },
+
   updateMe: (payload: { name?: string; preferences?: Partial<UserPreferences> }) =>
     isFirestoreSession()
       ? firestoreDb.updateMe(payload)

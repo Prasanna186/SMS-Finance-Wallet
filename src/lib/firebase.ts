@@ -38,6 +38,7 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import type { UserProfile } from '../../shared/types.ts';
+import { isProfilePhoto } from '../../shared/profilePhoto';
 
 const app = initializeApp(firebaseConfig);
 configureAppCheck(app);
@@ -356,6 +357,14 @@ export async function getUserProfileFromFirestore(): Promise<UserProfile | null>
     const snap = await getDoc(doc(db, 'users', uid));
     if (!snap.exists()) return null;
     const data = snap.data() as Record<string, unknown>;
+    let customPhoto = '';
+    try {
+      const photo = await getDoc(doc(db, 'users', uid, 'profileImages', 'avatar'));
+      const value = photo.data()?.dataUrl;
+      if (isProfilePhoto(value)) customPhoto = value;
+    } catch {
+      // Older deployed rules may not yet allow profile photos.
+    }
     const createdAtTs = data.createdAt as Timestamp | undefined;
     const email = typeof data.email === 'string' ? data.email : fbUser.email.trim();
     return {
@@ -364,10 +373,11 @@ export async function getUserProfileFromFirestore(): Promise<UserProfile | null>
       email,
       isDemo: false,
       authProvider: data.authProvider === 'password' ? 'password' : 'google',
-      avatarUrl:
+      hasCustomAvatar: !!customPhoto,
+      avatarUrl: customPhoto ||
         (typeof data.photoUrl === 'string' && data.photoUrl) ||
         fbUser.photoURL ||
-        '/src/assets/images/avatar_indian_professional_1796641853566.jpg',
+        '',
       createdAt: createdAtTs?.toDate ? createdAtTs.toDate().toISOString() : new Date().toISOString(),
       preferences: extractFullPreferences(data),
     };
@@ -465,6 +475,7 @@ const USER_SUBCOLLECTIONS = [
   { name: 'importBatches', ownerField: 'userId' },
   { name: 'notifications', ownerField: 'userId' },
   { name: 'cloudSnapshots', ownerField: 'userId' },
+  { name: 'profileImages', ownerField: 'userId' },
 ] as const;
 
 export async function deleteUserFromFirestore(): Promise<void> {

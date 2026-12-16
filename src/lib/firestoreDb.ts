@@ -1,4 +1,5 @@
 import { nextRecurringDate } from '../../shared/recurring.ts';
+import { isProfilePhoto } from '../../shared/profilePhoto';
 import { getWorkspaceSyncStatus, shouldRefreshLoanSnapshot, type CollectionSyncState, type WorkspaceSyncStatus } from '../../shared/workspaceSync';
 export type { WorkspaceSyncStatus } from '../../shared/workspaceSync';
 import { goalError, recordSavings } from '../../shared/savings.ts';
@@ -1027,6 +1028,18 @@ export const firestoreDb = {
     await deleteDoc(doc(db, 'users', uid, 'loans', id));
   },
   // --- Users ---
+  async setProfilePhoto(photo: string | null): Promise<{ user: UserProfile }> {
+    if (photo !== null && !isProfilePhoto(photo)) throw new Error('Invalid profile photo.');
+    const { uid, store } = await ensureStoreLoaded();
+    const user = store.users.find(u => u.id === uid);
+    if (!user || auth.currentUser?.uid !== uid) throw new Error('Sign in to update your photo.');
+    const ref = doc(db, 'users', uid, 'profileImages', 'avatar');
+    if (photo) await setDoc(ref, { userId: uid, dataUrl: photo, updatedAt: serverTimestamp() });
+    else await deleteDoc(ref);
+    user.hasCustomAvatar = !!photo;
+    user.avatarUrl = photo || auth.currentUser?.photoURL || '';
+    return { user: { ...user } };
+  },
   async getMe(): Promise<{ user: UserProfile }> {
     const { uid, store } = await ensureStoreLoaded();
     const user = store.users.find((u) => u.id === uid);

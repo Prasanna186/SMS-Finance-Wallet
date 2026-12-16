@@ -101,7 +101,7 @@ export function WalletSetup({user, accounts, hasBudget, hasGoal, done, update}: 
         <form key={step} onSubmit={save} className="p-5 text-sm sm:p-6">
           <fieldset disabled={busy} className="grid min-w-0 gap-4">
           {step===0 && <>
-            <div className="flex items-center gap-3"><img className="size-12 rounded-full object-cover" referrerPolicy="no-referrer" src={user.avatarUrl} alt=""/><div className="min-w-0"><strong>Welcome, {user.name.split(' ')[0]}</strong><p className="truncate">{user.email}</p></div></div>
+            <div className="flex items-center gap-3">{user.avatarUrl && <img className="size-12 rounded-full object-cover" referrerPolicy="no-referrer" src={user.avatarUrl} alt=""/>}<div className="min-w-0"><strong>Welcome, {user.name.split(' ')[0]}</strong><p className="truncate">{user.email}</p></div></div>
             <label>Display name<input className={input} name="name" required maxLength={120} defaultValue={user.name}/></label>
             <label>Appearance<select className={input} name="theme" defaultValue={prefs.theme}><option value="system">Use device setting</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
             <p>Currency · Indian rupee (₹ INR)</p>

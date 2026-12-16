@@ -653,12 +653,12 @@ export default function App() {
                 title="Open Profile"
               >
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#E2E8F0] bg-[#EEF2F9] dark:border-[#26364D] dark:bg-[#16243A]">
-                  <img
+                  {user.avatarUrl ? <img
                     src={user.avatarUrl}
                     alt={user.name}
                     referrerPolicy="no-referrer"
                     className="h-full w-full object-cover"
-                  />
+                  /> : <User className="size-5" aria-label={user.name} />}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium text-[#172033] dark:text-[#F3F6FC]">
@@ -771,12 +771,12 @@ export default function App() {
                     className="flex w-full items-center gap-2.5 rounded-[10px] px-2 py-1.5 text-left hover:bg-[#F5F7FC] dark:hover:bg-[#16243A]"
                   >
                     <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-[#E2E8F0] bg-[#EEF2F9] dark:border-[#26364D] dark:bg-[#16243A]">
-                      <img
+                      {user.avatarUrl ? <img
                         src={user.avatarUrl}
                         alt={user.name}
                         referrerPolicy="no-referrer"
                         className="h-full w-full object-cover"
-                      />
+                      /> : <User className="m-2 size-5" aria-label={user.name} />}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-xs font-semibold text-[#172033] dark:text-[#F3F6FC]">

@@ -66,6 +66,7 @@ export interface UserProfile {
   isDemo: boolean;
   authProvider?: 'google' | 'password';
   avatarUrl: string;
+  hasCustomAvatar?: boolean;
   createdAt: string;
   preferences: UserPreferences;
 }
