@@ -1676,10 +1676,13 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                   <div className="absolute inset-0 flex flex-col justify-between overflow-hidden rounded-[19px] border border-white/20 bg-[#172033] text-white shadow-xl"
                     style={{transform:'rotateY(180deg)', backfaceVisibility:'hidden'}}>
                     <div className="mt-5 h-9 bg-[#080D16]"/>
-                    <div className="space-y-1 px-5 pb-4 text-sm">
-                      <p className="text-xs text-white/65">{card.institution} · Card ending {card.accountMask?.slice(-4)||'••••'}</p>
-                      <p className="font-semibold">Valid {metrics.validFrom} – {metrics.validThru}</p>
-                      <p className="text-xs text-white/65">{card.name}</p>
+                    <div className="space-y-2 px-5 pb-4 text-sm">
+                      <p className="text-xs text-white/70">{card.institution} · ••{card.accountMask?.slice(-4)||'••••'}</p>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div><p className="text-xs text-white/70">Outstanding</p><strong>{money(metrics.outstandingPaise)}</strong></div>
+                        <div><p className="text-xs text-white/70">Available credit</p><strong>{metrics.availablePaise === null ? 'Not set' : money(metrics.availablePaise)}</strong></div>
+                      </div>
+                      <p className="text-xs text-white/70">Valid {metrics.validFrom} – {metrics.validThru}</p>
                     </div>
                   </div>
                     </motion.div>
