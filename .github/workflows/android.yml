@@ -39,6 +39,10 @@ jobs:
         run: |
           test -n "$FIREBASE_CONFIG" || { echo "Missing FIREBASE_WEB_CONFIG"; exit 1; }
           printf '%s' "$FIREBASE_CONFIG" > firebase-applet-config.json
+      - name: Prepare optional Android App Check configuration
+        env:
+          FIREBASE_ANDROID_CONFIG: ${{ secrets.FIREBASE_ANDROID_CONFIG }}
+        run: node scripts/prepare-android-app-check.mjs
       - run: bun run android:sync
         env:
           VITE_API_ORIGIN: ${{ vars.VITE_API_ORIGIN }}

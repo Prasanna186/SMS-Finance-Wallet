@@ -28,6 +28,7 @@ import type {
   WorkspaceBackupBundle,
 } from '../../shared/types.ts';
 import { api } from '../lib/api.ts';
+import { cloudSnapshotsEnabled, createCloudSnapshot, listCloudSnapshots, readCloudSnapshot, setCloudSnapshotsEnabled } from '../lib/cloudSnapshots';
 import {
   decryptBackup, encryptBackup, isEncryptedBackup, MAX_BACKUP_BYTES, MAX_BACKUP_FILE_BYTES,
   type EncryptedBackup,
@@ -121,6 +122,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [pendingBackup, setPendingBackup] = useState<WorkspaceBackupBundle | null>(null);
   const [restorePreferences, setRestorePreferences] = useState(false);
   const [showBackupOptions, setShowBackupOptions] = useState(false);
+  const [snapshotsEnabled, setSnapshotsEnabled] = useState(() => cloudSnapshotsEnabled(user.id));
+  const [snapshotList, setSnapshotList] = useState<Array<{ id: string; updatedAt: string }> | null>(null);
   const [backupPassword, setBackupPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [encryptedBackup, setEncryptedBackup] = useState<EncryptedBackup | null>(null);
@@ -279,6 +282,34 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     } finally {
       setSyncBusy(false);
     }
+  };
+
+  const toggleCloudSnapshots = async (enabled: boolean) => {
+    setErrorMsg(null); setStatusMsg(null); setSyncBusy(true);
+    try {
+      if (enabled) await createCloudSnapshot();
+      setCloudSnapshotsEnabled(user.id, enabled);
+      setSnapshotsEnabled(enabled);
+      setStatusMsg(enabled ? 'Daily snapshots enabled while the app is open.' : 'Automatic snapshots turned off. Existing snapshots remain available.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to enable cloud snapshots.');
+    } finally { setSyncBusy(false); }
+  };
+
+  const openCloudSnapshots = async () => {
+    setErrorMsg(null); setStatusMsg(null); setSyncBusy(true);
+    try { setSnapshotList(await listCloudSnapshots()); }
+    catch (err) { setErrorMsg(err instanceof Error ? err.message : 'Unable to load cloud snapshots.'); }
+    finally { setSyncBusy(false); }
+  };
+
+  const reviewCloudSnapshot = async (id: string) => {
+    setRestoreBusy(true); setErrorMsg(null);
+    try {
+      const bundle = await readCloudSnapshot(id);
+      setRestorePreferences(false); setSnapshotList(null); setPendingBackup(bundle);
+    } catch (err) { setErrorMsg(err instanceof Error ? err.message : 'Unable to read cloud snapshot.'); }
+    finally { setRestoreBusy(false); }
   };
 
   const handleDownloadBackup = async (password?: string) => {
@@ -475,6 +506,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <ProfileAction icon={Upload} title="Import data" description="Review and restore a backup file" onClick={() => restoreInputRef.current?.click()} disabled={restoreBusy} />
         <ProfileAction icon={Cloud} title="Refresh cloud data" description="Reload your wallet from the cloud" onClick={() => void handleRefreshFromDb()} disabled={syncBusy} />
         <ProfileAction icon={ShieldCheck} title="Verify cloud data" description="Read wallet records from the server to check access" onClick={() => void handleVerifyCloudData()} disabled={syncBusy} />
+        <label className="flex min-h-16 items-center justify-between gap-3 py-2 text-sm">
+          <span><strong className="block">Automatic cloud snapshots</strong><span className="block text-xs text-[var(--fw-text-muted)]">Up to 3 daily snapshots while this app is open. Uses Firestore quota.</span></span>
+          <input type="checkbox" role="switch" className="size-5 accent-[var(--fw-secondary)]" checked={snapshotsEnabled} disabled={syncBusy} onChange={e => void toggleCloudSnapshots(e.target.checked)} />
+        </label>
+        <ProfileAction icon={History} title="Recover cloud snapshot" description="Review a saved snapshot before merging" onClick={() => void openCloudSnapshots()} disabled={syncBusy} />
       </div>
       <input ref={restoreInputRef} type="file" accept="application/json,.json" onChange={e => void handleRestoreBackupFile(e)} className="hidden" />
     </section>
@@ -542,6 +578,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         {cryptoError && <p role="alert" className="text-sm text-[var(--fw-expense)]">{cryptoError}</p>}
         <button type="submit" disabled={restoreBusy} className="fw-btn-primary min-h-11 w-full px-4 text-sm">{restoreBusy ? 'Unlocking…' : 'Unlock and review'}</button>
       </form>
+    </ProfileDialog>}
+    {snapshotList && <ProfileDialog title="Cloud snapshots" onClose={() => setSnapshotList(null)} busy={restoreBusy}>
+      <div className="space-y-3 text-sm">
+        {snapshotList.length === 0 && <p>No cloud snapshots yet.</p>}
+        {snapshotList.map(snapshot => <button key={snapshot.id} type="button" disabled={restoreBusy} onClick={() => void reviewCloudSnapshot(snapshot.id)} className="fw-btn-secondary block min-h-11 w-full px-3 text-left">Review {new Date(snapshot.updatedAt).toLocaleString()}</button>)}
+        {errorMsg && <p role="alert">{errorMsg}</p>}
+      </div>
     </ProfileDialog>}
     {pendingBackup && <ProfileDialog title="Review import" onClose={closeImport} busy={restoreBusy}>
       <div className="space-y-4 text-sm">

@@ -1,4 +1,5 @@
 import { initializeApp } from 'firebase/app';
+import { configureAppCheck } from './appCheck';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import {
   GoogleAuthProvider,
@@ -39,6 +40,7 @@ import firebaseConfig from '../../firebase-applet-config.json';
 import type { UserProfile } from '../../shared/types.ts';
 
 const app = initializeApp(firebaseConfig);
+configureAppCheck(app);
 
 function createFirestoreInstance(): Firestore {
   try {
@@ -462,6 +464,7 @@ const USER_SUBCOLLECTIONS = [
   { name: 'scenarios', ownerField: 'userId' },
   { name: 'importBatches', ownerField: 'userId' },
   { name: 'notifications', ownerField: 'userId' },
+  { name: 'cloudSnapshots', ownerField: 'userId' },
 ] as const;
 
 export async function deleteUserFromFirestore(): Promise<void> {

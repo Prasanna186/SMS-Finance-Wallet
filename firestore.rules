@@ -778,6 +778,23 @@ service cloud.firestore {
         allow delete: if isOwner(userId) && isValidId(userId) && isValidId(batchId);
       }
 
+      // Optional per-user recovery snapshots, limited to three rotating slots.
+      match /cloudSnapshots/{slotId} {
+        function validSnapshot() {
+          return incoming().keys().hasOnly(['userId', 'payload', 'updatedAt'])
+            && incoming().keys().hasAll(['userId', 'payload', 'updatedAt'])
+            && incoming().userId == userId
+            && incoming().payload is string
+            && incoming().payload.size() > 0 && incoming().payload.size() <= 150000
+            && incoming().updatedAt == request.time;
+        }
+        allow get: if isOwner(userId) && slotId in ['slot0', 'slot1', 'slot2'];
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create, update: if isOwner(userId) && slotId in ['slot0', 'slot1', 'slot2']
+          && parentUserExists(userId) && validSnapshot();
+        allow delete: if isOwner(userId) && slotId in ['slot0', 'slot1', 'slot2'];
+      }
+
       // /users/{userId}/notifications/{notificationId}
       match /notifications/{notificationId} {
         allow get: if isOwner(userId) && isValidId(userId) && isValidId(notificationId);

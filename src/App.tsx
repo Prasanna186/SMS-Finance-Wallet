@@ -74,6 +74,7 @@ import { SmsImportView } from './components/SmsImportView.tsx';
 import { TransactionModal } from './components/TransactionModal.tsx';
 import { TransactionsView } from './components/TransactionsView.tsx';
 import { api, getAuthToken, setAuthToken } from './lib/api.ts';
+import { cloudSnapshotsEnabled, createCloudSnapshot } from './lib/cloudSnapshots';
 import { formatInrFromPaise } from './lib/format.ts';
 import {
   signOutFirebase,
@@ -337,6 +338,26 @@ export default function App() {
       void loadWorkspaceRef.current();
     }, status => setWorkspaceSync({ uid, status }), () => setLoanSyncRevision(n => n + 1));
   }, [user?.id]);
+
+  const cloudReady = workspaceSync?.uid === user?.id && workspaceSync?.status === 'connected';
+  useEffect(() => {
+    if (!user?.id || !cloudReady) return;
+    const uid = user.id;
+    const attempt = () => {
+      try {
+        if (navigator.onLine && cloudSnapshotsEnabled(uid)) void createCloudSnapshot().catch(() => {});
+      } catch { /* Storage may be unavailable in private browsing. */ }
+    };
+    attempt();
+    const timer = window.setInterval(attempt, 60 * 60 * 1000);
+    window.addEventListener('online', attempt);
+    document.addEventListener('visibilitychange', attempt);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('online', attempt);
+      document.removeEventListener('visibilitychange', attempt);
+    };
+  }, [user?.id, cloudReady]);
 
   const handleToggleHideBalances = async () => {
     if (!user) return;

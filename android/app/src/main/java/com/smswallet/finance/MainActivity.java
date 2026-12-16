@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WalletGooglePlugin.class);
         registerPlugin(BankAlertsPlugin.class);
         registerPlugin(DevicePlugin.class);
+        registerPlugin(WalletAppCheckPlugin.class);
         super.onCreate(state);
         if (locked()) cover();
     }

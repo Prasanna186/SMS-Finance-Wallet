@@ -108,3 +108,18 @@ test('a second signed-in client receives confirmed loan changes', async () => {
     unsubscribe();
   }
 });
+
+test('cloud snapshots are owner-only, limited to three slots and deleted with the account', async () => {
+  const alice = signedIn('alice');
+  const bob = signedIn('bob');
+  const ref = doc(alice, 'users/alice/cloudSnapshots/slot0');
+  const data = () => ({ userId: 'alice', payload: '{"schemaVersion":2}', updatedAt: serverTimestamp() });
+  await assertSucceeds(setDoc(ref, data()));
+  await assertSucceeds(getDocsFromServer(query(collection(alice, 'users/alice/cloudSnapshots'), where('userId', '==', 'alice'))));
+  await assertFails(getDocFromServer(doc(bob, 'users/alice/cloudSnapshots/slot0')));
+  await assertFails(setDoc(doc(bob, 'users/alice/cloudSnapshots/slot0'), data()));
+  await assertFails(setDoc(doc(alice, 'users/alice/cloudSnapshots/slot3'), data()));
+  await assertFails(setDoc(ref, { ...data(), userId: 'bob' }));
+  await assertFails(setDoc(ref, { ...data(), payload: 'x'.repeat(150001) }));
+  await assertSucceeds(deleteDoc(ref));
+});

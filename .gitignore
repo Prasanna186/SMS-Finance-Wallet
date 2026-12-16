@@ -9,6 +9,7 @@ coverage/
 data/
 .aistudio/
 firebase-applet-config.json
+android/app/google-services.json
 *.jks
 *.keystore
 *.p12
