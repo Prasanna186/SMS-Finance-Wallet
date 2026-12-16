@@ -16,6 +16,29 @@ bun run android:debug
 
 The installable test file will be at `android/app/build/outputs/apk/debug/app-debug.apk`.
 
+## Direct production APK distribution
+
+The production key is kept locally in `.signing/` and is excluded from Git. On Windows the generated password is protected by the current Windows account. Make a portable encrypted backup before distributing the APK:
+
+```powershell
+./scripts/backup-release-key.ps1 -Destination 'E:/secure-backup/wallet-release.p12'
+```
+
+Choose a strong backup password when prompted and store it separately. Keep the backup in a secure location. Losing the signing key prevents normal updates for installed copies. Never commit or upload the key or password.
+
+1. Set the version in `release-version.json`. Use `major.minor.patch` with minor and patch below 100. The code is `major * 10000 + minor * 100 + patch` and must increase for every release. Tests check the mapping.
+2. Run **Build unsigned production APK** in GitHub Actions and download the `wallet-unsigned-release` artifact.
+3. Sign locally using Android SDK Build Tools `apksigner` and the local key:
+
+```powershell
+./scripts/sign-release.ps1 -UnsignedApk 'C:/path/app-release-unsigned.apk' -ApkSigner 'C:/Android/Sdk/build-tools/36.0.0/apksigner.bat'
+```
+
+4. Verify the signed APK on a real device, including Google sign-in, sync and an in-place upgrade. Existing debug installs use a different key and cannot be upgraded in place. Export or verify cloud recovery before removing them.
+5. Create a GitHub release with the matching tag, such as `v1.0.0`, and upload the signed file as `sms-finance-wallet.apk`. Include release notes and the SHA-256 printed by the signing script. Publish only after testing. Profile → App updates checks the latest published release and opens its APK download. Android handles installation and signature checks.
+
+The update checker contacts GitHub only when the user selects **Check for updates**. It accepts only the expected release asset from this repository. No installation permission is requested by the wallet.
+
 ## Build with GitHub Actions
 
 Open Actions → Android debug APK → Run workflow. Download the SMS-Finance-Wallet-debug artifact after a successful run and extract the APK. The workflow uses ANDROID_TEST_KEYSTORE_BASE64 and checks the signing certificate before upload. CI test builds starting with the accounts update can replace one another. Earlier builds and locally signed builds may use different keys. Export and verify any local data before removing an old installation. Use a separate private release key for production.

@@ -1,6 +1,21 @@
 apply plugin: 'com.android.application'
 
+def walletVersion = new groovy.json.JsonSlurper().parse(rootProject.file('../release-version.json'))
+def releaseStore = System.getenv("WALLET_RELEASE_KEYSTORE")
+def releasePassword = System.getenv("WALLET_RELEASE_PASSWORD")
+def releaseAlias = System.getenv("WALLET_RELEASE_ALIAS")
+
 android {
+    if (releaseStore && releasePassword && releaseAlias) {
+        signingConfigs {
+            release {
+                storeFile file(releaseStore)
+                storePassword releasePassword
+                keyAlias releaseAlias
+                keyPassword releasePassword
+            }
+        }
+    }
     if (System.getenv("WALLET_TEST_KEYSTORE")) {
         signingConfigs {
             debug {
@@ -18,8 +33,8 @@ android {
         applicationId "com.smswallet.finance"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode walletVersion.versionCode as Integer
+        versionName walletVersion.versionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -29,6 +44,9 @@ android {
     }
     buildTypes {
         release {
+            if (releaseStore && releasePassword && releaseAlias) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

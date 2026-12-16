@@ -41,6 +41,7 @@ import {
 import { formatShortDate } from '../lib/format.ts';
 import { ThemeSwitcher } from './ThemeSwitcher.tsx';
 import { ProfileDialog } from './ProfileDialog.tsx';
+import { UpdateSettings } from './UpdateSettings';
 
 interface ProfileViewProps {
   user: UserProfile;
@@ -541,6 +542,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </button>
       </div>
     </details>
+    <UpdateSettings />
     <button type="button" onClick={onLoggedOut} className="fw-btn-secondary flex min-h-11 w-full items-center justify-center gap-2 text-sm"><LogOut size={16} /> Sign out</button>
 
     {editing && <ProfileDialog title="Edit profile" onClose={() => setEditing(false)} busy={saving}>

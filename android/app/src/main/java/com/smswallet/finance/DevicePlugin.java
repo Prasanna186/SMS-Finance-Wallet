@@ -21,6 +21,20 @@ import java.util.concurrent.TimeUnit;
     @Permission(alias="notifications", strings={"android.permission.POST_NOTIFICATIONS"})
 })
 public class DevicePlugin extends Plugin {
+    @PluginMethod public void openUpdate(PluginCall call) {
+        String version = call.getString("version", "");
+        if (!version.matches("(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]?)\\.(0|[1-9][0-9]?)")) {
+            call.reject("Invalid release version.");
+            return;
+        }
+        android.net.Uri url = android.net.Uri.parse("https://github.com/Prasanna186/SMS-Finance-Wallet/releases/download/v"
+            + version + "/sms-finance-wallet.apk");
+        try {
+            getActivity().startActivity(new Intent(Intent.ACTION_VIEW, url));
+            call.resolve();
+        } catch (Exception e) { call.reject("Unable to open the release download."); }
+    }
+
     @PluginMethod public void saveBackup(PluginCall call) {
         openDocumentPicker(call, "application/json", "wallet-backup.json");
     }

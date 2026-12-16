@@ -18,4 +18,6 @@ android/app/google-services.json
 local.properties
 *.apk
 *.aab
+.signing/
+release-output/
 backend/target/
