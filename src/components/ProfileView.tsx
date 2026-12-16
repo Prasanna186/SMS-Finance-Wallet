@@ -267,6 +267,20 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     }
   };
 
+  const handleVerifyCloudData = async () => {
+    setErrorMsg(null);
+    setStatusMsg(null);
+    setSyncBusy(true);
+    try {
+      const result = await api.verifyCloudData();
+      setStatusMsg(`Cloud verified. ${result.documents} wallet documents are readable from the server.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to verify cloud data.');
+    } finally {
+      setSyncBusy(false);
+    }
+  };
+
   const handleDownloadBackup = async (password?: string) => {
     setErrorMsg(null);
     setStatusMsg(null);
@@ -460,6 +474,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <ProfileAction icon={Download} title="Export data" description="Save a JSON backup, with optional encryption" onClick={openExport} disabled={backupBusy} />
         <ProfileAction icon={Upload} title="Import data" description="Review and restore a backup file" onClick={() => restoreInputRef.current?.click()} disabled={restoreBusy} />
         <ProfileAction icon={Cloud} title="Refresh cloud data" description="Reload your wallet from the cloud" onClick={() => void handleRefreshFromDb()} disabled={syncBusy} />
+        <ProfileAction icon={ShieldCheck} title="Verify cloud data" description="Read wallet records from the server to check access" onClick={() => void handleVerifyCloudData()} disabled={syncBusy} />
       </div>
       <input ref={restoreInputRef} type="file" accept="application/json,.json" onChange={e => void handleRestoreBackupFile(e)} className="hidden" />
     </section>

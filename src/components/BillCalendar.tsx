@@ -13,12 +13,13 @@ const COLORS: Record<BillCalendarEvent['kind'], string> = {
   RECURRING: 'bg-blue-500', CARD_DUE: 'bg-amber-500', CARD_EMI: 'bg-purple-500', LOAN_EMI: 'bg-emerald-500',
 };
 
-export function BillCalendar({ recurring, accounts, today, hideBalances, dateFormat }: {
+export function BillCalendar({ recurring, accounts, today, hideBalances, dateFormat, loanRevision = 0 }: {
   recurring: RecurringPaymentRecord[];
   accounts: AccountRecord[];
   today: string;
   hideBalances: boolean;
   dateFormat: 'DD/MM/YYYY' | 'YYYY-MM-DD';
+  loanRevision?: number;
 }) {
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState(today);
@@ -29,7 +30,7 @@ export function BillCalendar({ recurring, accounts, today, hideBalances, dateFor
     try { setLoans(await api.getLoans()); setLoanError(false); }
     catch { setLoans([]); setLoanError(true); }
   }, []);
-  useEffect(() => { void loadLoans(); }, [loadLoans]);
+  useEffect(() => { void loadLoans(); }, [loadLoans, loanRevision]);
   const days = useMemo(() => calendarMonthDays(month), [month]);
   const events = useMemo(() => billCalendarEvents(month, today, recurring, accounts, loans), [month, today, recurring, accounts, loans]);
   const visible = useMemo(() => events.filter(e => kind === 'ALL' || e.kind === kind), [events, kind]);

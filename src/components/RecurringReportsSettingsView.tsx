@@ -32,6 +32,7 @@ import { generateMonthlySummaryPdf } from '../lib/pdfExport.ts';
 import { ThemeSwitcher } from './ThemeSwitcher.tsx';
 
 interface RecurringReportsSettingsViewProps {
+  loanRevision?: number;
   activeSection: 'recurring' | 'reports' | 'settings';
   user: UserProfile;
   dashboard: DashboardResponse;
@@ -47,6 +48,7 @@ interface RecurringReportsSettingsViewProps {
 }
 
 export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsViewProps> = ({
+  loanRevision,
   activeSection,
   user,
   dashboard,
@@ -403,7 +405,7 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
           </form>
         )}
 
-        <BillCalendar recurring={recurringPayments} accounts={accounts} today={walletDate()}
+        <BillCalendar loanRevision={loanRevision} recurring={recurringPayments} accounts={accounts} today={walletDate()}
           hideBalances={hideBalances} dateFormat={user.preferences.dateFormat} />
 
         <div className="fw-card">

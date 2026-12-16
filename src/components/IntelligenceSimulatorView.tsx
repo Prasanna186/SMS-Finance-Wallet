@@ -27,6 +27,7 @@ import { formatInrFromPaise, formatShortDate } from '../lib/format.ts';
 import { ForecastLineChart, ScenarioCompareChart } from './Charts.tsx';
 
 interface IntelligenceSimulatorViewProps {
+  loanRevision?: number;
   insights: FinancialInsight[];
   forecast: ForecastSummary;
   recurringPayments?: RecurringPaymentRecord[];
@@ -57,6 +58,7 @@ const SCENARIO_OPTIONS: Array<{ value: ScenarioType; label: string; defaultName:
 ];
 
 export const IntelligenceSimulatorView: React.FC<IntelligenceSimulatorViewProps> = ({
+  loanRevision,
   insights,
   forecast,
   recurringPayments = [],
@@ -101,7 +103,7 @@ export const IntelligenceSimulatorView: React.FC<IntelligenceSimulatorViewProps>
       if (active) { setLoans([]); setLoanStatus('error'); }
     });
     return () => { active = false; };
-  }, [loanReload]);
+  }, [loanReload, loanRevision]);
 
   useEffect(() => {
     if (!activeResult && savedScenarios.length > 0) {

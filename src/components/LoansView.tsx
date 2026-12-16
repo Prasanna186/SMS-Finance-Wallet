@@ -11,7 +11,7 @@ const emptyForm = (): Form => ({ name: '', principal: '', outstanding: '', rate:
 const rupees = (paise: number) => String(paise / 100);
 const paise = (value: string) => value.trim() ? Math.round(Number(value) * 100) : NaN;
 
-export function LoansView({ hidden, dateFormat, onLoansChanged }: { hidden: boolean; dateFormat: 'DD/MM/YYYY' | 'YYYY-MM-DD'; onLoansChanged?: () => void }) {
+export function LoansView({ hidden, dateFormat, loanRevision = 0, onLoansChanged }: { hidden: boolean; dateFormat: 'DD/MM/YYYY' | 'YYYY-MM-DD'; loanRevision?: number; onLoansChanged?: () => void }) {
   const [loans, setLoans] = useState<LoanRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -33,7 +33,7 @@ export function LoansView({ hidden, dateFormat, onLoansChanged }: { hidden: bool
         : e instanceof Error ? e.message : 'Unable to load loans.');
     } finally { setLoading(false); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); }, [load, loanRevision]);
   const money = (n: number) => formatInrFromPaise(n, hidden);
   const change = (key: keyof Form, value: string) => setForm(f => f ? { ...f, [key]: value } : f);
   const details = (): LoanDetails => {

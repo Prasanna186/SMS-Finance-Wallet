@@ -1,5 +1,5 @@
 import { nextRecurringDate } from '../../shared/recurring.ts';
-import { getWorkspaceSyncStatus, type CollectionSyncState, type WorkspaceSyncStatus } from '../../shared/workspaceSync';
+import { getWorkspaceSyncStatus, shouldRefreshLoanSnapshot, type CollectionSyncState, type WorkspaceSyncStatus } from '../../shared/workspaceSync';
 export type { WorkspaceSyncStatus } from '../../shared/workspaceSync';
 import { goalError, recordSavings } from '../../shared/savings.ts';
 import { recordLoanInstallment, undoLoanInstallment, validateLoanBackup, validateLoanDetails, type LoanDetails } from '../../shared/loans.ts';
@@ -11,7 +11,9 @@ import {
   deleteField,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
+  getDocsFromServer,
   onSnapshot,
   query,
   runTransaction,
@@ -19,6 +21,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  waitForPendingWrites,
   writeBatch,
   type Timestamp,
   type Unsubscribe,
@@ -433,6 +436,11 @@ let cachedStore: WalletDataStore | null = null;
 let loadingPromise: Promise<WalletDataStore> | null = null;
 let legacyTokenGetter: (() => string | null) | null = null;
 
+const workspaceCollections = [
+  'accounts', 'categories', 'transactions', 'ledgerEntries', 'budgets', 'goals',
+  'recurringPayments', 'scenarios', 'importBatches', 'notifications', 'loans',
+] as const;
+
 export function registerLegacyTokenGetter(getter: () => string | null): void {
   legacyTokenGetter = getter;
 }
@@ -445,17 +453,15 @@ export function clearFirestoreCache(): void {
 
 export function subscribeToUserWorkspace(
   onRemoteChange: () => void,
-  onStatus?: (status: WorkspaceSyncStatus) => void
+  onStatus?: (status: WorkspaceSyncStatus) => void,
+  onLoansChanged?: () => void
 ): () => void {
   const fbUser = auth.currentUser;
   if (!fbUser || !fbUser.emailVerified) {
     return () => {};
   }
   const uid = sanitizeUid(fbUser.uid);
-  const subscriptions = [
-    'accounts', 'categories', 'transactions', 'ledgerEntries', 'budgets', 'goals',
-    'recurringPayments', 'scenarios', 'importBatches', 'notifications',
-  ];
+  const subscriptions = workspaceCollections;
   const states = new Map<string, CollectionSyncState>();
   const reportStatus = () => {
     onStatus?.(getWorkspaceSyncStatus([...states.values()], subscriptions.length));
@@ -482,6 +488,7 @@ export function subscribeToUserWorkspace(
 
   const unsubs: Unsubscribe[] = subscriptions.map((subName) => {
     let isInitial = true;
+    let hadPendingWrites = false;
     const subPath = `users/${uid}/${subName}`;
     const q = query(
       collection(db, 'users', uid, subName),
@@ -493,6 +500,17 @@ export function subscribeToUserWorkspace(
       (snapshot) => {
         states.set(subName, { fromCache: snapshot.metadata.fromCache, pending: snapshot.metadata.hasPendingWrites });
         reportStatus();
+        if (subName === 'loans') {
+          const confirmedChange = shouldRefreshLoanSnapshot(
+            { fromCache: snapshot.metadata.fromCache, pending: snapshot.metadata.hasPendingWrites },
+            snapshot.docChanges().length, hadPendingWrites
+          );
+          if (!snapshot.metadata.fromCache) hadPendingWrites = snapshot.metadata.hasPendingWrites;
+          else if (snapshot.metadata.hasPendingWrites) hadPendingWrites = true;
+          if (confirmedChange) onLoansChanged?.();
+          isInitial = false;
+          return;
+        }
         if (isInitial) {
           isInitial = false;
           return;
@@ -508,7 +526,7 @@ export function subscribeToUserWorkspace(
         try {
           handleFirestoreError(error, OperationType.LIST, subPath);
         } catch {
-          // Handled and logged via structured FirestoreErrorInfo
+          // The sync indicator reports the error.
         }
       }
     );
@@ -952,6 +970,32 @@ function loanFields(loan: LoanDetails & { payments: LoanRecord['payments'] }) {
 }
 
 export const firestoreDb = {
+  async verifyCloudData(): Promise<{ documents: number; checkedAt: string }> {
+    const uid = requireUid();
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        waitForPendingWrites(db),
+        new Promise<never>((_, reject) => {
+          timeout = setTimeout(() => reject(new Error('Changes are still waiting to sync. Connect to the internet and try again.')), 15000);
+        }),
+      ]);
+    } finally {
+      if (timeout) clearTimeout(timeout);
+    }
+    const [profile, ...collections] = await Promise.all([
+      getDocFromServer(doc(db, 'users', uid)),
+      ...workspaceCollections.map(name => getDocsFromServer(query(
+        collection(db, 'users', uid, name), where('userId', '==', uid)
+      ))),
+    ]);
+    if (requireUid() !== uid) throw new Error('Your session changed. Sign in again.');
+    if (!profile.exists()) throw new Error('Your cloud profile was not found.');
+    if (profile.metadata.hasPendingWrites || collections.some(snapshot => snapshot.metadata.hasPendingWrites)) {
+      throw new Error('Changes are still waiting to sync. Try again shortly.');
+    }
+    return { documents: 1 + collections.reduce((sum, snapshot) => sum + snapshot.size, 0), checkedAt: new Date().toISOString() };
+  },
   async getLoans(): Promise<LoanRecord[]> {
     const { uid } = await ensureStoreLoaded();
     return fetchLoans(uid);

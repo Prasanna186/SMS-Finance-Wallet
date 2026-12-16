@@ -89,6 +89,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  verifyCloudData: () => isFirestoreSession()
+    ? firestoreDb.verifyCloudData()
+    : Promise.reject(new Error('Sign in to your Firebase account to verify cloud data.')),
   getLoans: () => isFirestoreSession()
     ? firestoreDb.getLoans()
     : request<LoanRecord[]>('/api/v1/loans'),
@@ -735,6 +738,6 @@ export const api = {
     clearFirestoreCache();
   },
 
-  subscribeRealtimeSync: (onRemoteChange: () => void, onStatus?: (status: WorkspaceSyncStatus) => void) =>
-    isFirestoreSession() ? subscribeToUserWorkspace(onRemoteChange, onStatus) : () => {},
+  subscribeRealtimeSync: (onRemoteChange: () => void, onStatus?: (status: WorkspaceSyncStatus) => void, onLoansChanged?: () => void) =>
+    isFirestoreSession() ? subscribeToUserWorkspace(onRemoteChange, onStatus, onLoansChanged) : () => {},
 };

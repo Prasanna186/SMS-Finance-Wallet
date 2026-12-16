@@ -335,7 +335,7 @@ export default function App() {
     const uid = user.id;
     return api.subscribeRealtimeSync(() => {
       void loadWorkspaceRef.current();
-    }, status => setWorkspaceSync({ uid, status }));
+    }, status => setWorkspaceSync({ uid, status }), () => setLoanSyncRevision(n => n + 1));
   }, [user?.id]);
 
   const handleToggleHideBalances = async () => {
@@ -1109,7 +1109,7 @@ export default function App() {
                   />
                 )}
 
-                {activeTab === 'loans' && <LoansView hidden={hideBalances} dateFormat={user.preferences.dateFormat} onLoansChanged={() => setLoanSyncRevision(n => n + 1)} />}
+                {activeTab === 'loans' && <LoansView hidden={hideBalances} dateFormat={user.preferences.dateFormat} loanRevision={loanSyncRevision} onLoansChanged={() => setLoanSyncRevision(n => n + 1)} />}
 
                 {activeTab === 'credit-cards' && (
                   <CreditCardsView
@@ -1195,6 +1195,7 @@ export default function App() {
 
                 {activeTab === 'intelligence' && (
                   <IntelligenceSimulatorView
+                    loanRevision={loanSyncRevision}
                     insights={dashboard.insights}
                     forecast={dashboard.forecast}
                     recurringPayments={recurringPayments}
@@ -1241,6 +1242,7 @@ export default function App() {
                   activeTab === 'reports' ||
                   activeTab === 'settings') && (
                   <RecurringReportsSettingsView
+                    loanRevision={loanSyncRevision}
                     activeSection={activeTab}
                     user={user}
                     dashboard={dashboard}

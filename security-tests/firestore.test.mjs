@@ -1,7 +1,8 @@
 import { after, before, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocFromServer, getDocs, getDocsFromServer, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 
 // A demo project ID keeps these tests isolated from any live Firebase project.
 const projectId = 'demo-wallet-security';
@@ -71,4 +72,39 @@ test('every financial collection denies access to another account', async () => 
     await assertFails(setDoc(doc(bob, `users/alice/${name}/item1`), { userId: 'alice' }));
   }
   await assertFails(getDoc(doc(bob, 'users/alice')));
+});
+
+test('a fresh signed-in client can retrieve a previously synced loan from the server', async () => {
+  const firstDevice = signedIn('alice');
+  await assertSucceeds(setDoc(doc(firstDevice, 'users/alice/loans/loan1'), loan('alice')));
+  const newDevice = signedIn('alice');
+  const restored = await assertSucceeds(getDocFromServer(doc(newDevice, 'users/alice/loans/loan1')));
+  assert.equal(restored.data().outstandingPaise, 9000000);
+  const loans = await assertSucceeds(getDocsFromServer(query(collection(newDevice, 'users/alice/loans'), where('userId', '==', 'alice'))));
+  assert.equal(loans.size, 1);
+  await assertFails(getDocFromServer(doc(signedIn('bob'), 'users/alice/loans/loan1')));
+});
+
+test('a second signed-in client receives confirmed loan changes', async () => {
+  const writer = signedIn('alice');
+  const reader = signedIn('alice');
+  const ref = doc(writer, 'users/alice/loans/loan1');
+  await assertSucceeds(setDoc(ref, loan('alice')));
+  let unsubscribe = () => {};
+  let timer;
+  try {
+    const changed = new Promise((resolve, reject) => {
+      timer = setTimeout(() => reject(new Error('Timed out waiting for loan sync.')), 15000);
+      unsubscribe = onSnapshot(query(collection(reader, 'users/alice/loans'), where('userId', '==', 'alice')),
+        { includeMetadataChanges: true }, snapshot => {
+          if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites &&
+              snapshot.docs[0]?.data().outstandingPaise === 8000000) resolve();
+        }, reject);
+    });
+    await assertSucceeds(updateDoc(ref, { outstandingPaise: 8000000, updatedAt: serverTimestamp() }));
+    await changed;
+  } finally {
+    clearTimeout(timer);
+    unsubscribe();
+  }
 });
