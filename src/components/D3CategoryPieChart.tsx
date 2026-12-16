@@ -119,8 +119,6 @@ export const D3CategoryPieChart: React.FC<D3CategoryPieChartProps> = ({
       .on('mouseenter', function (_event, d) {
         setHoveredId(d.data.categoryId);
         d3.select(this)
-          .transition()
-          .duration(160)
           .attr('d', activeArc(d) ?? '');
       })
       .on('mousemove', (event) => {
@@ -135,8 +133,6 @@ export const D3CategoryPieChart: React.FC<D3CategoryPieChartProps> = ({
         setTooltipPos(null);
         const isSelected = d.data.categoryId === selectedIdRef.current;
         d3.select(this)
-          .transition()
-          .duration(160)
           .attr('d', (isSelected ? activeArc(d) : baseArc(d)) ?? '');
       })
       .on('click', (_event, d) => {
@@ -153,18 +149,8 @@ export const D3CategoryPieChart: React.FC<D3CategoryPieChartProps> = ({
         }
       });
 
-    // Smooth D3 arc sweep entrance animation
-    paths
-      .transition()
-      .duration(520)
-      .ease(d3.easeCubicOut)
-      .attrTween('d', function (d) {
-        const start = { ...d, endAngle: d.startAngle };
-        const interp = d3.interpolate(start, d);
-        const targetArc =
-          d.data.categoryId === selectedIdRef.current ? activeArc : baseArc;
-        return (t) => targetArc(interp(t)) ?? '';
-      });
+    paths.attr('d', d =>
+      (d.data.categoryId === selectedIdRef.current ? activeArc(d) : baseArc(d)) ?? '');
 
     // Slice percentage labels for larger wedges
     sliceGroups
@@ -177,11 +163,7 @@ export const D3CategoryPieChart: React.FC<D3CategoryPieChartProps> = ({
       .style('font-size', '10px')
       .style('font-weight', '600')
       .style('pointer-events', 'none')
-      .style('opacity', 0)
       .text((d) => `${Math.round(d.data.sharePct)}%`)
-      .transition()
-      .delay(280)
-      .duration(220)
       .style('opacity', 0.95);
   }, [chartItems, hideBalances]);
 
@@ -212,8 +194,6 @@ export const D3CategoryPieChart: React.FC<D3CategoryPieChartProps> = ({
         const isDimmed = Boolean(focusId) && !isHighlighted;
         d3.select(this)
           .select('path')
-          .transition()
-          .duration(160)
           .attr('opacity', isDimmed ? 0.42 : 1)
           .attr('d', (isHighlighted ? activeArc(d) : baseArc(d)) ?? '');
       });

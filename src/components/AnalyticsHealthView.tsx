@@ -3,6 +3,8 @@ import { motion } from 'motion/react';
 import { Activity, AlertCircle, CheckCircle2, Info, TrendingUp } from 'lucide-react';
 import type {
   AnalyticsResponse,
+  CategoryRecord,
+  TransactionRecord,
   FinancialHealthScore,
   TimeRangePreset,
 } from '../../shared/types.ts';
@@ -10,6 +12,7 @@ import { formatInrFromPaise, formatShortDate } from '../lib/format.ts';
 import { AnimatedInr, AnimatedPercent } from './AnimatedNumber.tsx';
 import { CategoryDonutChart, MonthlyCashFlowChart, RadialGauge } from './Charts.tsx';
 import { D3MonthlySpendingTrendChart } from './D3MonthlySpendingTrendChart.tsx';
+import { SpendingChanges } from './SpendingChanges';
 
 interface AnalyticsHealthViewProps {
   analytics: AnalyticsResponse;
@@ -18,6 +21,10 @@ interface AnalyticsHealthViewProps {
   hideBalances: boolean;
   dateFormat: 'DD/MM/YYYY' | 'YYYY-MM-DD';
   onRangeChange: (next: TimeRangePreset) => void;
+  transactions: TransactionRecord[];
+  categories: CategoryRecord[];
+  userId: string;
+  onInspectTransactions: (ids: string[]) => void;
 }
 
 export const AnalyticsHealthView: React.FC<AnalyticsHealthViewProps> = ({
@@ -27,6 +34,7 @@ export const AnalyticsHealthView: React.FC<AnalyticsHealthViewProps> = ({
   hideBalances,
   dateFormat,
   onRangeChange,
+  transactions, categories, userId, onInspectTransactions,
 }) => {
   const [hoveredDayIdx, setHoveredDayIdx] = useState<number | null>(null);
 
@@ -92,6 +100,7 @@ export const AnalyticsHealthView: React.FC<AnalyticsHealthViewProps> = ({
         </div>
       </div>
 
+      <SpendingChanges transactions={transactions} categories={categories} userId={userId} hidden={hideBalances} inspect={onInspectTransactions}/>
       {/* Income, Expense, Savings Rate Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="fw-card p-5">

@@ -261,21 +261,10 @@ export const D3MonthlySpendingTrendChart: React.FC<D3MonthlySpendingTrendChartPr
       .attr('stroke', strokeColor)
       .attr('stroke-width', 2.5)
       .attr('stroke-linecap', 'round')
+      .attr('pathLength', 1)
+      .attr('class', 'spending-trend-line')
       .attr('d', lineGen);
 
-    const totalLen = linePath.node()?.getTotalLength() ?? 0;
-    if (totalLen > 0) {
-      linePath
-        .attr('stroke-dasharray', `${totalLen} ${totalLen}`)
-        .attr('stroke-dashoffset', totalLen)
-        .transition()
-        .duration(620)
-        .ease(d3.easeCubicOut)
-        .attr('stroke-dashoffset', 0)
-        .on('end', () => {
-          linePath.attr('stroke-dasharray', null);
-        });
-    }
 
     // X-axis month labels
     g.selectAll('text.x-label')
@@ -399,8 +388,6 @@ export const D3MonthlySpendingTrendChart: React.FC<D3MonthlySpendingTrendChartPr
         const isFocused = activeIdx === i;
         d3.select(this)
           .select('circle.mom-dot')
-          .transition()
-          .duration(140)
           .attr('r', isFocused ? 6.5 : 4.5);
       });
   }, [activeIdx, points]);

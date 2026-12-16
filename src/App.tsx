@@ -1149,6 +1149,8 @@ export default function App() {
                 {activeTab === 'analytics' && analytics && (
                   <AnalyticsHealthView
                     analytics={analytics}
+                    transactions={transactions} categories={categories} userId={user.id}
+                    onInspectTransactions={ids=>{setInsightFilterIds(ids); setActiveTab('transactions');}}
                     healthScore={dashboard.healthScore}
                     range={analyticsRange}
                     hideBalances={hideBalances}
