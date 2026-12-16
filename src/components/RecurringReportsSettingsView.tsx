@@ -1,4 +1,5 @@
 import { recurringSummary, recurringHistory } from '../../shared/recurring';
+import { BillCalendar } from './BillCalendar.tsx';
 import { walletDate } from '../../shared/financeEngine';
 import React, { useEffect, useState } from 'react';
 import {
@@ -419,6 +420,9 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
             )}
           </form>
         )}
+
+        <BillCalendar recurring={recurringPayments} accounts={accounts} today={walletDate()}
+          hideBalances={hideBalances} dateFormat={user.preferences.dateFormat} />
 
         <div className="fw-card">
           <section className="fw-card mb-4 space-y-3 p-4">
