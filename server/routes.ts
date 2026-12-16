@@ -1,3 +1,4 @@
+import { nextRecurringDate } from '../shared/recurring.ts';
 import { goalError, recordSavings } from '../shared/savings.ts';
 import { walletDate } from '../shared/financeEngine.ts';
 import crypto from 'node:crypto';
@@ -1927,7 +1928,7 @@ export function registerApiRoutes(app: Express): void {
     const rec = db.recurringPayments.find(
       (r) => r.id === req.params.id && r.userId === req.userId
     );
-    if (!rec) {
+    if (!rec || !rec.active) {
       res.status(404).json({ error: 'Recurring payment not found.' });
       return;
     }
@@ -1953,7 +1954,7 @@ export function registerApiRoutes(app: Express): void {
       merchant: rec.merchant,
       paymentMethod: rec.paymentMethod,
       tags: ['Recurring'],
-      notes: 'Logged from recurring schedule',
+      notes: 'Recurring schedule: '+rec.id,
       source: 'RECURRING',
       createdAt: new Date().toISOString(),
     };
@@ -1962,14 +1963,7 @@ export function registerApiRoutes(app: Express): void {
     rec.lastPaidDate = today;
 
     // Advance nextDueDate
-    const d = new Date(rec.nextDueDate + 'T12:00:00Z');
-    if (rec.frequency === 'WEEKLY') d.setDate(d.getDate() + 7);
-    else if (rec.frequency === 'QUARTERLY') d.setMonth(d.getMonth() + 3);
-    else if (rec.frequency === 'HALF_YEARLY') d.setMonth(d.getMonth() + 6);
-    else if (rec.frequency === 'YEARLY') d.setFullYear(d.getFullYear() + 1);
-    else if (rec.frequency === 'DAILY') d.setDate(d.getDate() + 1);
-    else d.setMonth(d.getMonth() + 1);
-    rec.nextDueDate = d.toISOString().slice(0, 10);
+    rec.nextDueDate = nextRecurringDate(rec.nextDueDate, rec.frequency);
 
     const budgetNotifs = evaluateBudgetLimitNotifications(db, req.userId!, {
       monthKey: today.slice(0, 7),

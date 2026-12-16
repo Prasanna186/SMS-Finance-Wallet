@@ -1,3 +1,5 @@
+import { recurringSummary, recurringHistory } from '../../shared/recurring';
+import { walletDate } from '../../shared/financeEngine';
 import React, { useEffect, useState } from 'react';
 import {
   Bell,
@@ -123,16 +125,6 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
     };
   }, [activeSection]);
 
-  const monthlyRecurringTotal = recurringPayments
-    .filter((r) => r.active)
-    .reduce((sum, r) => {
-      if (r.frequency === 'DAILY') return sum + r.amountPaise * 30;
-      if (r.frequency === 'WEEKLY') return sum + r.amountPaise * 4;
-      if (r.frequency === 'QUARTERLY') return sum + Math.round(r.amountPaise / 3);
-      if (r.frequency === 'HALF_YEARLY') return sum + Math.round(r.amountPaise / 6);
-      if (r.frequency === 'YEARLY') return sum + Math.round(r.amountPaise / 12);
-      return sum + r.amountPaise;
-    }, 0);
 
   const handleAddRecurring = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -293,6 +285,8 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
     }
   };
 
+  const schedule = recurringSummary(recurringPayments, walletDate());
+  const monthlyRecurringTotal = schedule.monthly;
   if (activeSection === 'recurring') {
     return (
       <div className="space-y-6">
@@ -427,6 +421,14 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
         )}
 
         <div className="fw-card">
+          <section className="fw-card mb-4 space-y-3 p-4">
+            <h2 className="font-semibold">Upcoming bills · next 7 days</h2>
+            <p className="text-xs text-slate-500">Includes overdue active schedules. Reminders appear here while using the app.</p>
+            {schedule.upcoming.length ? schedule.upcoming.map(r=><div key={r.id} className="flex flex-wrap justify-between gap-2 border-t border-slate-400/20 pt-2 text-sm">
+              <span>{r.name} · {schedule.days(r.nextDueDate)<0?'Overdue':schedule.days(r.nextDueDate)===0?'Today':schedule.days(r.nextDueDate)+' days'}</span>
+              <strong>{formatInrFromPaise(r.amountPaise,hideBalances)}</strong>
+            </div>):<p className="text-sm">No bills due soon.</p>}
+          </section>
           {recurringPayments.length === 0 ? (
             <div className="p-8 text-center text-sm text-[#64748B] dark:text-[#A4B1C4]">
               No recurring payments tracked yet.
@@ -471,9 +473,13 @@ export const RecurringReportsSettingsView: React.FC<RecurringReportsSettingsView
                       <div className="font-mono-num text-right text-sm font-semibold text-[#172033] dark:text-[#F3F6FC]">
                         {formatInrFromPaise(r.amountPaise, hideBalances)}
                       </div>
+                      <details className="text-xs">
+                        <summary className="cursor-pointer">Payment history</summary>
+                        {recurringHistory(r,transactions).length ? recurringHistory(r,transactions).map(t=><p key={t.id} className="py-1">{t.date} · {formatInrFromPaise(t.amountPaise,hideBalances)}</p>):<p className="py-1">No linked payments yet.</p>}
+                      </details>
                       <button
                         type="button"
-                        disabled={busy}
+                        disabled={busy || !r.active}
                         onClick={() => handlePayNow(r.id)}
                         className="fw-btn-secondary px-3 py-1.5 text-xs disabled:opacity-50"
                       >

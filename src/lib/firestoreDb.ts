@@ -1,3 +1,4 @@
+import { nextRecurringDate } from '../../shared/recurring.ts';
 import { goalError, recordSavings } from '../../shared/savings.ts';
 import { walletDate } from '../../shared/financeEngine.ts';
 import { apiUrl } from './apiUrl';
@@ -2460,7 +2461,7 @@ export const firestoreDb = {
   ): Promise<{ transaction: TransactionRecord; recurringPayment: RecurringPaymentRecord }> {
     const { uid, store } = await ensureStoreLoaded();
     const rec = store.recurringPayments.find((r) => r.id === id && r.userId === uid);
-    if (!rec) throw new Error('Recurring payment not found.');
+    if (!rec || !rec.active) throw new Error('Recurring payment is missing or paused.');
     const account = store.accounts.find(
       (a) => a.id === rec.accountId && a.userId === uid && !a.archived
     );
@@ -2482,20 +2483,13 @@ export const firestoreDb = {
       merchant: rec.merchant.slice(0, 160),
       paymentMethod: rec.paymentMethod || 'UPI Mandate',
       tags: ['Recurring'],
-      notes: 'Logged from recurring schedule',
+      notes: 'Recurring schedule: '+rec.id,
       source: 'RECURRING',
       createdAt: new Date().toISOString(),
     };
     const entries = buildLedgerForTransaction(tx);
 
-    const d = new Date(rec.nextDueDate + 'T12:00:00Z');
-    if (rec.frequency === 'WEEKLY') d.setDate(d.getDate() + 7);
-    else if (rec.frequency === 'QUARTERLY') d.setMonth(d.getMonth() + 3);
-    else if (rec.frequency === 'HALF_YEARLY') d.setMonth(d.getMonth() + 6);
-    else if (rec.frequency === 'YEARLY') d.setFullYear(d.getFullYear() + 1);
-    else if (rec.frequency === 'DAILY') d.setDate(d.getDate() + 1);
-    else d.setMonth(d.getMonth() + 1);
-    const nextDueDate = d.toISOString().slice(0, 10);
+    const nextDueDate = nextRecurringDate(rec.nextDueDate, rec.frequency);
 
     const budgetNotifs = evaluateBudgetLimitNotifications(
       { ...store, transactions: [...store.transactions, tx] },
