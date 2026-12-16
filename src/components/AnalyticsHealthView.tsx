@@ -14,6 +14,7 @@ import { AnimatedInr, AnimatedPercent } from './AnimatedNumber.tsx';
 import { CategoryDonutChart, MonthlyCashFlowChart, RadialGauge } from './Charts.tsx';
 import { D3MonthlySpendingTrendChart } from './D3MonthlySpendingTrendChart.tsx';
 import { SpendingChanges } from './SpendingChanges';
+import { MerchantExplorer } from './MerchantExplorer';
 import { NetWorthHistory } from './NetWorthHistory.tsx';
 import { walletDate } from '../../shared/financeEngine.ts';
 
@@ -105,6 +106,8 @@ export const AnalyticsHealthView: React.FC<AnalyticsHealthViewProps> = ({
       </div>
 
       <SpendingChanges transactions={transactions} categories={categories} userId={userId} hidden={hideBalances} inspect={onInspectTransactions}/>
+      <MerchantExplorer transactions={transactions} categories={categories} userId={userId} start={analytics.startDate}
+        end={analytics.endDate} hidden={hideBalances} dateFormat={dateFormat} inspect={onInspectTransactions} />
       <NetWorthHistory accounts={accounts} transactions={transactions} today={walletDate()} hidden={hideBalances} />
       {/* Income, Expense, Savings Rate Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -305,27 +308,6 @@ export const AnalyticsHealthView: React.FC<AnalyticsHealthViewProps> = ({
               </div>
             )}
 
-            <div className="border-t border-[#E2E8F0] pt-3 dark:border-[#26364D]">
-              <div className="mb-2 font-medium text-[#172033] dark:text-[#F3F6FC]">
-                Top Merchants by Outflow
-              </div>
-              {analytics.topMerchants.length === 0 ? (
-                <p className="text-[#64748B] dark:text-[#A4B1C4]">No merchant outflows yet.</p>
-              ) : (
-                <div className="space-y-2">
-                  {analytics.topMerchants.slice(0, 5).map((m) => (
-                    <div key={m.merchant} className="flex items-center justify-between">
-                      <span className="truncate text-[#64748B] dark:text-[#A4B1C4]">
-                        {m.merchant} ({m.txCount}x)
-                      </span>
-                      <span className="font-mono-num font-medium text-[#172033] dark:text-[#F3F6FC]">
-                        {formatInrFromPaise(m.amountPaise, hideBalances)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
           </div>
         </div>
       </div>
