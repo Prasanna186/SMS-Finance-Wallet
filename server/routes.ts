@@ -1,5 +1,6 @@
 import { nextRecurringDate } from '../shared/recurring.ts';
 import { goalError, recordSavings } from '../shared/savings.ts';
+import { recordLoanInstallment, undoLoanInstallment, validateLoanDetails, type LoanDetails } from '../shared/loans.ts';
 import { walletDate } from '../shared/financeEngine.ts';
 import crypto from 'node:crypto';
 import type { Express, NextFunction, Request, Response } from 'express';
@@ -10,6 +11,7 @@ import type {
   BudgetRecord,
   CategoryRecord,
   LedgerEntry,
+  LoanRecord,
   RecurringPaymentRecord,
   SavingsGoalRecord,
   ScenarioInput,
@@ -474,6 +476,7 @@ export function registerApiRoutes(app: Express): void {
     db.ledgerEntries = db.ledgerEntries.filter((l) => l.userId !== uid);
     db.budgets = db.budgets.filter((b) => b.userId !== uid);
     db.goals = db.goals.filter((g) => g.userId !== uid);
+    db.loans = (db.loans ?? []).filter(l => l.userId !== uid);
     db.recurringPayments = db.recurringPayments.filter((r) => r.userId !== uid);
     db.scenarios = db.scenarios.filter((s) => s.userId !== uid);
     db.importBatches = db.importBatches.filter((i) => i.userId !== uid);
@@ -1863,6 +1866,46 @@ export function registerApiRoutes(app: Express): void {
   });
 
   // --- Module 13: Subscriptions & Recurring Payments ---
+  app.get('/api/v1/loans', requireAuth, (req: AuthedRequest, res) => {
+    res.json((loadDb().loans ?? []).filter(l => l.userId === req.userId));
+  });
+  app.post('/api/v1/loans', requireAuth, async (req: AuthedRequest, res) => {
+    try {
+      const db = loadDb();
+      const loan: LoanRecord = { ...validateLoanDetails(req.body as LoanDetails), id: 'loan_' + crypto.randomUUID().replace(/-/g, ''),
+        userId: req.userId!, payments: [], createdAt: new Date().toISOString() };
+      (db.loans ??= []).push(loan);
+      await saveDb(db);
+      res.status(201).json(loan);
+    } catch (err) { res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid loan.' }); }
+  });
+  app.patch('/api/v1/loans/:id', requireAuth, async (req: AuthedRequest, res) => {
+    const db = loadDb();
+    const index = (db.loans ?? []).findIndex(l => l.id === req.params.id && l.userId === req.userId);
+    if (index < 0 || !db.loans) { res.status(404).json({ error: 'Loan not found.' }); return; }
+    try {
+      const loan = db.loans[index];
+      const { action, data } = req.body ?? {};
+      let updated: LoanRecord;
+      if (action === 'edit') updated = { ...loan, ...validateLoanDetails(data as LoanDetails) };
+      else if (action === 'undo') updated = undoLoanInstallment(loan);
+      else if (action === 'pay') updated = recordLoanInstallment(loan, data?.amountPaise, data?.date, 'lp_' + crypto.randomUUID().replace(/-/g, ''));
+      else throw new Error('Invalid loan action.');
+      db.loans[index] = updated;
+      await saveDb(db);
+      res.json(updated);
+    } catch (err) { res.status(400).json({ error: err instanceof Error ? err.message : 'Invalid loan update.' }); }
+  });
+  app.delete('/api/v1/loans/:id', requireAuth, async (req: AuthedRequest, res) => {
+    const db = loadDb();
+    if (!(db.loans ?? []).some(l => l.id === req.params.id && l.userId === req.userId)) {
+      res.status(404).json({ error: 'Loan not found.' }); return;
+    }
+    db.loans = (db.loans ?? []).filter(l => l.id !== req.params.id || l.userId !== req.userId);
+    await saveDb(db);
+    res.json({ deleted: true });
+  });
+
   app.get('/api/v1/recurring', requireAuth, (req: AuthedRequest, res) => {
     const db = loadDb();
     res.json({
@@ -2212,6 +2255,7 @@ export function registerApiRoutes(app: Express): void {
       recurringPayments: db.recurringPayments.filter((r) => r.userId === uid),
       recycled: (db.recycled ?? []).filter(t => t.userId === uid),
       scenarios: db.scenarios.filter(s => s.userId === uid),
+      loans: (db.loans ?? []).filter(l => l.userId === uid),
     };
     res.json(bundle);
   });
@@ -2253,6 +2297,8 @@ export function registerApiRoutes(app: Express): void {
       const newBudgets = clean.budgets.filter((b) => !existingBudIds.has(b.id));
       const newRecycled = (clean.recycled ?? []).filter(t => !existingTxIds.has(t.id));
       const newScenarios = (clean.scenarios ?? []).filter(s => !existingScenarioIds.has(s.id));
+      const existingLoanIds = new Set((db.loans ?? []).filter(l => l.userId === uid).map(l => l.id));
+      const newLoans = (clean.loans ?? []).filter(l => !existingLoanIds.has(l.id));
       const newGoals = clean.goals.filter((g) => !existingGoalIds.has(g.id));
       const newRecs = clean.recurringPayments.filter(
         (r) => !existingRecIds.has(r.id) && validAccountIds.has(r.accountId)
@@ -2263,6 +2309,7 @@ export function registerApiRoutes(app: Express): void {
       db.transactions.push(...newTxs);
       (db.recycled ??= []).push(...newRecycled);
       db.scenarios.push(...newScenarios);
+      (db.loans ??= []).push(...newLoans);
       db.ledgerEntries.push(...newLedgers);
       db.budgets.push(...newBudgets);
       db.goals.push(...newGoals);
@@ -2292,7 +2339,7 @@ export function registerApiRoutes(app: Express): void {
         newTxs.length +
         newBudgets.length +
         newGoals.length +
-        newRecs.length + newRecycled.length + newScenarios.length;
+        newRecs.length + newRecycled.length + newScenarios.length + newLoans.length;
 
       res.json({
         restoredAccounts: newAccs.length,
@@ -2303,6 +2350,7 @@ export function registerApiRoutes(app: Express): void {
         restoredRecurring: newRecs.length,
         restoredRecycled: newRecycled.length,
         restoredScenarios: newScenarios.length,
+        restoredLoans: newLoans.length,
         totalRestored,
         preferencesRestored,
         message:

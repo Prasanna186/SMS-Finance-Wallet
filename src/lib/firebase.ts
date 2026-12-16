@@ -445,6 +445,7 @@ const USER_SUBCOLLECTIONS = [
   { name: 'ledgerEntries', ownerField: 'userId' },
   { name: 'budgets', ownerField: 'userId' },
   { name: 'goals', ownerField: 'userId' },
+  { name: 'loans', ownerField: 'userId' },
   { name: 'recurringPayments', ownerField: 'userId' },
   { name: 'scenarios', ownerField: 'userId' },
   { name: 'importBatches', ownerField: 'userId' },

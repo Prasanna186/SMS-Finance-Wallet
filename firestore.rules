@@ -723,6 +723,34 @@ service cloud.firestore {
       }
 
       // /users/{userId}/scenarios/{scenarioId}
+      match /loans/{loanId} {
+        function validLoan(data) {
+          return data.keys().hasAll(['id', 'userId', 'name', 'principalPaise', 'outstandingPaise',
+              'annualRatePct', 'emiPaise', 'tenureMonths', 'nextDueDate', 'payments', 'createdAt', 'updatedAt'])
+            && data.keys().hasOnly(['id', 'userId', 'name', 'principalPaise', 'outstandingPaise',
+              'annualRatePct', 'emiPaise', 'tenureMonths', 'nextDueDate', 'payments', 'createdAt', 'updatedAt'])
+            && data.id == loanId && data.userId == userId
+            && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+            && data.principalPaise is int && data.principalPaise > 0 && data.principalPaise <= 1000000000000
+            && data.outstandingPaise is int && data.outstandingPaise >= 0 && data.outstandingPaise <= data.principalPaise
+            && data.annualRatePct is number && data.annualRatePct >= 0 && data.annualRatePct <= 100
+            && data.emiPaise is int && data.emiPaise > 0 && data.emiPaise <= 1000000000000
+            && data.tenureMonths is int && data.tenureMonths >= 1 && data.tenureMonths <= 600
+            && data.nextDueDate is string && data.nextDueDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+            && data.payments is list && data.payments.size() <= 600
+            && data.createdAt is timestamp && data.updatedAt is timestamp;
+        }
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(loanId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(loanId) && validLoan(incoming())
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time && parentUserExists(userId);
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(loanId) && validLoan(incoming())
+          && incoming().id == existing().id && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(loanId);
+      }
+
+      // /users/{userId}/scenarios/{scenarioId}
       match /scenarios/{scenarioId} {
         allow get: if isOwner(userId) && isValidId(userId) && isValidId(scenarioId);
         allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;

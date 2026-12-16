@@ -2,6 +2,7 @@ import { nextRecurringDate } from '../../shared/recurring.ts';
 import { getWorkspaceSyncStatus, type CollectionSyncState, type WorkspaceSyncStatus } from '../../shared/workspaceSync';
 export type { WorkspaceSyncStatus } from '../../shared/workspaceSync';
 import { goalError, recordSavings } from '../../shared/savings.ts';
+import { recordLoanInstallment, undoLoanInstallment, validateLoanBackup, validateLoanDetails, type LoanDetails } from '../../shared/loans.ts';
 import { walletDate } from '../../shared/financeEngine.ts';
 import { apiUrl } from './apiUrl';
 import {
@@ -38,6 +39,7 @@ import type {
   ForecastSummary,
   ImportBatchRecord,
   LedgerEntry,
+  LoanRecord,
   NotificationItem,
   ParsedSmsCandidate,
   RecurringPaymentRecord,
@@ -932,7 +934,50 @@ async function ensureStoreLoaded(): Promise<{ uid: string; store: WalletDataStor
   }
 }
 
+function loanFromDoc(data: Record<string, unknown>, id: string, uid: string): LoanRecord {
+  return validateLoanBackup([{ ...data, id, createdAt: tsToIso(data.createdAt) }], uid)[0];
+}
+
+async function fetchLoans(uid: string): Promise<LoanRecord[]> {
+  const snapshot = await getDocs(query(collection(db, 'users', uid, 'loans'), where('userId', '==', uid)));
+  return snapshot.docs.map(d => loanFromDoc(d.data(), d.id, uid));
+}
+
+function loanFields(loan: LoanDetails & { payments: LoanRecord['payments'] }) {
+  return { ...validateLoanDetails(loan), payments: loan.payments, updatedAt: serverTimestamp() };
+}
+
 export const firestoreDb = {
+  async getLoans(): Promise<LoanRecord[]> {
+    const { uid } = await ensureStoreLoaded();
+    return fetchLoans(uid);
+  },
+  async createLoan(details: LoanDetails): Promise<LoanRecord> {
+    const { uid } = await ensureStoreLoaded();
+    const id = generateId('loan');
+    const loan: LoanRecord = { ...validateLoanDetails(details), id, userId: uid, payments: [], createdAt: new Date().toISOString() };
+    await setDoc(doc(db, 'users', uid, 'loans', id), { id, userId: uid, ...loanFields(loan), createdAt: serverTimestamp() });
+    return loan;
+  },
+  async changeLoan(id: string, action: 'edit' | 'pay' | 'undo', data?: LoanDetails | { amountPaise: number; date: string }): Promise<LoanRecord> {
+    const { uid } = await ensureStoreLoaded();
+    const ref = doc(db, 'users', uid, 'loans', id);
+    return runTransaction(db, async tx => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) throw new Error('Loan not found.');
+      const loan = loanFromDoc(snap.data(), id, uid);
+      const updated = action === 'edit'
+        ? { ...loan, ...validateLoanDetails(data as LoanDetails) }
+        : action === 'undo' ? undoLoanInstallment(loan)
+        : recordLoanInstallment(loan, (data as { amountPaise: number }).amountPaise, (data as { date: string }).date, generateId('lp'));
+      tx.update(ref, loanFields(updated));
+      return updated;
+    });
+  },
+  async deleteLoan(id: string): Promise<void> {
+    const { uid } = await ensureStoreLoaded();
+    await deleteDoc(doc(db, 'users', uid, 'loans', id));
+  },
   // --- Users ---
   async getMe(): Promise<{ user: UserProfile }> {
     const { uid, store } = await ensureStoreLoaded();
@@ -2783,6 +2828,7 @@ export const firestoreDb = {
       recurringPayments: store.recurringPayments.filter((r) => r.userId === uid),
       recycled: (store.recycled ?? []).filter((t) => t.userId === uid),
       scenarios: store.scenarios.filter((s) => s.userId === uid),
+      loans: await fetchLoans(uid),
     };
   },
 
@@ -2801,6 +2847,7 @@ export const firestoreDb = {
     const existingGoalIds = new Set(store.goals.map((g) => g.id));
     const existingRecIds = new Set(store.recurringPayments.map((r) => r.id));
     const existingScenarioIds = new Set(store.scenarios.map((s) => s.id));
+    const existingLoanIds = new Set((await fetchLoans(uid)).map(l => l.id));
 
     const newCats = clean.categories.filter((c) => !existingCatIds.has(c.id));
     const newAccs = clean.accounts.filter((a) => !existingAccIds.has(a.id));
@@ -2821,6 +2868,7 @@ export const firestoreDb = {
     const newBudgets = clean.budgets.filter((b) => !existingBudIds.has(b.id));
     const newRecycled = (clean.recycled ?? []).filter(t => !existingTxIds.has(t.id));
     const newScenarios = (clean.scenarios ?? []).filter(s => !existingScenarioIds.has(s.id));
+    const newLoans = (clean.loans ?? []).filter(l => !existingLoanIds.has(l.id));
     const newGoals = clean.goals.filter((g) => !existingGoalIds.has(g.id));
     const newRecs = clean.recurringPayments.filter(
       (r) => !existingRecIds.has(r.id) && validAccountIds.has(r.accountId)
@@ -2846,6 +2894,11 @@ export const firestoreDb = {
     }
     for (const s of newScenarios) {
       ops.push((b) => b.set(doc(db, 'users', uid, 'scenarios', s.id), toScenarioDoc(s)));
+    }
+    for (const l of newLoans) {
+      ops.push(b => b.set(doc(db, 'users', uid, 'loans', l.id), {
+        id: l.id, userId: uid, ...loanFields(l), createdAt: serverTimestamp(),
+      }));
     }
     for (const bg of newBudgets) {
       ops.push((b) => b.set(doc(db, 'users', uid, 'budgets', bg.id), toBudgetDoc(bg, true)));
@@ -2892,7 +2945,7 @@ export const firestoreDb = {
       newTxs.length +
       newBudgets.length +
       newGoals.length +
-      newRecs.length + newRecycled.length + newScenarios.length;
+      newRecs.length + newRecycled.length + newScenarios.length + newLoans.length;
 
     return {
       restoredAccounts: newAccs.length,
@@ -2903,6 +2956,7 @@ export const firestoreDb = {
       restoredRecurring: newRecs.length,
       restoredRecycled: newRecycled.length,
       restoredScenarios: newScenarios.length,
+      restoredLoans: newLoans.length,
       totalRestored,
       preferencesRestored,
       message:

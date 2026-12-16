@@ -13,6 +13,7 @@ import {
   Bell,
   Compass,
   CreditCard,
+  Landmark,
   Eye,
   EyeOff,
   FileText,
@@ -57,6 +58,7 @@ import type {
   UserProfile,
 } from '../shared/types.ts';
 import { AccountsView } from './components/AccountsView.tsx';
+import { LoansView } from './components/LoansView.tsx';
 import { AnalyticsHealthView } from './components/AnalyticsHealthView.tsx';
 import { AuthScreen } from './components/AuthScreen.tsx';
 import { BrandLogo } from './components/BrandLogo.tsx';
@@ -87,6 +89,7 @@ type NavTab =
   | 'dashboard'
   | 'accounts'
   | 'credit-cards'
+  | 'loans'
   | 'transactions'
   | 'imports'
   | 'goals'
@@ -108,6 +111,7 @@ const NAV_ITEMS: Array<{
   { id: 'transactions', label: 'Transactions', section: 'Overview', icon: ListOrdered },
   { id: 'accounts', label: 'Accounts & Transfers', section: 'Money & Cards', icon: ArrowLeftRight },
   { id: 'credit-cards', label: 'Credit Cards', section: 'Money & Cards', icon: CreditCard },
+  { id: 'loans', label: 'Loans & EMIs', section: 'Money & Cards', icon: Landmark },
   { id: 'imports', label: 'SMS & Imports', section: 'Money & Cards', icon: MessageSquareText },
   { id: 'goals', label: 'Savings Goals', section: 'Planning & Insights', icon: Target },
   { id: 'budgets', label: 'Budgets', section: 'Planning & Insights', icon: PiggyBank },
@@ -1077,6 +1081,8 @@ export default function App() {
                     onRefresh={loadWorkspaceData}
                   />
                 )}
+
+                {activeTab === 'loans' && <LoansView hidden={hideBalances} dateFormat={user.preferences.dateFormat} />}
 
                 {activeTab === 'credit-cards' && (
                   <CreditCardsView

@@ -805,6 +805,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     ['Goals', pendingBackup.goals.length],
                     ['Recurring payments', pendingBackup.recurringPayments.length],
                     ['Saved scenarios', pendingBackup.scenarios?.length ?? 0],
+                    ['Loans', pendingBackup.loans?.length ?? 0],
                   ].map(([label, count]) => (
                     <div key={label} className="rounded-lg bg-black/5 px-2 py-2 dark:bg-white/5">
                       <span className="block font-semibold">{count}</span>{label}

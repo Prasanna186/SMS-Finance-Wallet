@@ -1,4 +1,5 @@
 import { apiUrl } from './apiUrl';
+import type { LoanDetails } from '../../shared/loans.ts';
 import type {
   AccountRecord,
   AiBudgetAdviceResult,
@@ -12,6 +13,7 @@ import type {
   FinancialInsight,
   ForecastSummary,
   ImportBatchRecord,
+  LoanRecord,
   NotificationItem,
   ParsedSmsCandidate,
   RecurringPaymentRecord,
@@ -87,6 +89,18 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  getLoans: () => isFirestoreSession()
+    ? firestoreDb.getLoans()
+    : request<LoanRecord[]>('/api/v1/loans'),
+  createLoan: (details: LoanDetails) => isFirestoreSession()
+    ? firestoreDb.createLoan(details)
+    : request<LoanRecord>('/api/v1/loans', { method: 'POST', body: JSON.stringify(details) }),
+  changeLoan: (id: string, action: 'edit' | 'pay' | 'undo', data?: LoanDetails | { amountPaise: number; date: string }) => isFirestoreSession()
+    ? firestoreDb.changeLoan(id, action, data)
+    : request<LoanRecord>('/api/v1/loans/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ action, data }) }),
+  deleteLoan: (id: string) => isFirestoreSession()
+    ? firestoreDb.deleteLoan(id)
+    : request<{ deleted: boolean }>('/api/v1/loans/' + encodeURIComponent(id), { method: 'DELETE' }).then(() => {}),
   register: (payload: { name: string; email: string; password: string; monthlyIncomeInr?: number }) => {
     clearFirestoreCache();
     return request<{ token: string; user: UserProfile }>('/api/v1/auth/register', {

@@ -295,6 +295,29 @@ export interface RecurringPaymentRecord {
   paymentMethod: string;
 }
 
+export interface LoanPayment {
+  id: string;
+  date: string;
+  dueDate: string;
+  amountPaise: number;
+  interestPaise: number;
+  principalPaise: number;
+}
+
+export interface LoanRecord {
+  id: string;
+  userId: string;
+  name: string;
+  principalPaise: number;
+  outstandingPaise: number;
+  annualRatePct: number;
+  emiPaise: number;
+  tenureMonths: number;
+  nextDueDate: string;
+  payments: LoanPayment[];
+  createdAt: string;
+}
+
 export interface ScenarioInput {
   name: string;
   scenarioType: ScenarioType;
@@ -557,6 +580,7 @@ export interface WorkspaceBackupBundle {
   recurringPayments: RecurringPaymentRecord[];
   recycled?: TransactionRecord[];
   scenarios?: ScenarioResult[];
+  loans?: LoanRecord[];
 }
 
 export interface WorkspaceRestoreSummary {
@@ -568,6 +592,7 @@ export interface WorkspaceRestoreSummary {
   restoredRecurring: number;
   restoredRecycled?: number;
   restoredScenarios?: number;
+  restoredLoans?: number;
   totalRestored: number;
   preferencesRestored: boolean;
   message: string;

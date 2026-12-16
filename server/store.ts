@@ -7,6 +7,7 @@ import type {
   CategoryRecord,
   ImportBatchRecord,
   LedgerEntry,
+  LoanRecord,
   NotificationItem,
   RecurringPaymentRecord,
   SavingsGoalRecord,
@@ -39,6 +40,7 @@ export interface WalletDatabase {
   ledgerEntries: LedgerEntry[];
   budgets: BudgetRecord[];
   goals: SavingsGoalRecord[];
+  loans?: LoanRecord[];
   recurringPayments: RecurringPaymentRecord[];
   scenarios: ScenarioResult[];
   importBatches: ImportBatchRecord[];
@@ -82,6 +84,7 @@ function normalizeParsedDb(parsed: Partial<WalletDatabase>): WalletDatabase {
     ledgerEntries: Array.isArray(parsed.ledgerEntries) ? parsed.ledgerEntries : [],
     budgets: Array.isArray(parsed.budgets) ? parsed.budgets : [],
     goals: Array.isArray(parsed.goals) ? parsed.goals : [],
+    loans: Array.isArray(parsed.loans) ? parsed.loans : [],
     recurringPayments: Array.isArray(parsed.recurringPayments) ? parsed.recurringPayments : [],
     scenarios: Array.isArray(parsed.scenarios) ? parsed.scenarios : [],
     importBatches: Array.isArray(parsed.importBatches) ? parsed.importBatches : [],

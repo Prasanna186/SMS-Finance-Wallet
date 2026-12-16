@@ -1,4 +1,5 @@
 import { budgetTimeline, budgetPercent, budgetTier } from './monthlyBudget.ts';
+import { validateLoanBackup } from './loans.ts';
 import type {
   AccountRecord,
   AnalyticsResponse,
@@ -3309,6 +3310,7 @@ export function sanitizeWorkspaceBackupBundle(
     recurringPayments,
     recycled,
     scenarios,
+    loans: validateLoanBackup(obj.schemaVersion === 2 ? obj.loans : undefined, targetUserId),
   };
 }
 
