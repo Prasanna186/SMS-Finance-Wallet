@@ -1,6 +1,7 @@
 import { CardWallet } from './CardWallet';
 import { cardBilling } from '../../shared/cardBilling.ts';
 import { cardUtilization } from '../../shared/cardUtilization';
+import { cardGesture, isCardDoubleTap } from '../lib/gestures';
 import { walletDate } from '../../shared/financeEngine.ts';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -714,7 +715,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
   const [pendingFocusCardId, setPendingFocusCardId] = useState<string | null>(null);
   const cardSectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const lastTapMapRef = useRef<Record<string, { time: number; x: number; y: number } | null>>({});
-  const lastTouchFlipAtRef = useRef<Record<string, number>>({});
+  const pointerStartRef = useRef<Record<string, { id: number; time: number; x: number; y: number } | null>>({});
   const audioCtxRef = useRef<AudioContext | null>(null);
 
   const [activeCardPanel, setActiveCardPanel] = useState<{
@@ -905,29 +906,34 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
     }
   };
 
-  const handleCardDoubleClick = (cardId: string) => {
-    const recentTouchFlip = lastTouchFlipAtRef.current[cardId] ?? 0;
-    if (Date.now() - recentTouchFlip < 450) {
-      return;
-    }
-    lastTapMapRef.current[cardId] = null;
-    toggleCardFlip(cardId);
+  const handleCardPointerDown = (cardId: string, e: React.PointerEvent<HTMLDivElement>) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    pointerStartRef.current[cardId] = { id: e.pointerId, time: Date.now(), x: e.clientX, y: e.clientY };
+    e.currentTarget.setPointerCapture(e.pointerId);
   };
 
   const handleCardPointerUp = (cardId: string, e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'mouse') return;
+    const start = pointerStartRef.current[cardId];
+    pointerStartRef.current[cardId] = null;
+    if (!start || start.id !== e.pointerId) return;
     const now = Date.now();
-    const prev = lastTapMapRef.current[cardId];
-    if (
-      prev &&
-      now - prev.time <= 340 &&
-      Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 32
-    ) {
+    const gesture = cardGesture(e.clientX - start.x, e.clientY - start.y);
+    if (gesture === 'swipe') {
       lastTapMapRef.current[cardId] = null;
-      lastTouchFlipAtRef.current[cardId] = now;
+      toggleCardFlip(cardId);
+      return;
+    }
+    if (gesture !== 'tap' || now - start.time > 500) {
+      lastTapMapRef.current[cardId] = null;
+      return;
+    }
+    const prev = lastTapMapRef.current[cardId];
+    const tap = { time: now, x: e.clientX, y: e.clientY };
+    if (isCardDoubleTap(prev ?? null, tap)) {
+      lastTapMapRef.current[cardId] = null;
       toggleCardFlip(cardId);
     } else {
-      lastTapMapRef.current[cardId] = { time: now, x: e.clientX, y: e.clientY };
+      lastTapMapRef.current[cardId] = tap;
     }
   };
 
@@ -1027,7 +1033,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
       setShowAdd(false);
       setDetailCardId(res.account.id);
       setPendingFocusCardId(res.account.id);
-      setStatusMsg('Credit card inserted! Double-tap the card anytime to view limits & valid dates.');
+      setStatusMsg('Credit card added. Double-tap or swipe the card to flip it.');
       onRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to add credit card.');
@@ -1630,7 +1636,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
             No credit cards added yet
           </h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-[#64748B] dark:text-[#A4B1C4]">
-            Fill out the form above to insert your realistic credit card with bill reminders and double-tap protection.
+            Add a credit card to track billing, utilization and payments.
           </p>
         </div>
       ) : (
@@ -1652,11 +1658,36 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                 className="fw-card scroll-mt-20 p-4 sm:p-6"
               >
                 <div className="mx-auto mb-5 w-full max-w-[400px]">
-                  <div className={["relative isolate flex aspect-[1.586/1] flex-col justify-between overflow-hidden rounded-[19px] border p-[6%] shadow-xl",visual.primaryText,visual.surfaceBorder].join(" ")} style={{background:visual.gradientBg}}>
+                  <div role="button" tabIndex={0} aria-label={`${card.name}: flip card`} aria-pressed={isCardFlipped}
+                    className="aspect-[1.586/1] cursor-pointer select-none rounded-[19px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-500"
+                    style={{touchAction:'pan-y', perspective:1000}}
+                    onPointerDown={e=>handleCardPointerDown(card.id,e)} onPointerUp={e=>handleCardPointerUp(card.id,e)}
+                    onPointerCancel={()=>{pointerStartRef.current[card.id]=null; lastTapMapRef.current[card.id]=null;}}
+                    onKeyDown={e=>{if (e.key === 'Enter' || e.key === ' ') {e.preventDefault(); toggleCardFlip(card.id);}}}
+                    onClick={e=>{if (e.detail === 0) toggleCardFlip(card.id);}} onDoubleClick={e=>e.preventDefault()}>
+                    <motion.div className="relative h-full w-full" style={{transformStyle:'preserve-3d'}}
+                      animate={{rotateY:isCardFlipped?180:0}} transition={{duration:0.42, ease:'easeInOut'}}>
+                  <div className={["absolute inset-0 isolate flex flex-col justify-between overflow-hidden rounded-[19px] border p-[6%] shadow-xl",visual.primaryText,visual.surfaceBorder].join(" ")} style={{background:visual.gradientBg,backfaceVisibility:'hidden'}}>
           <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"><div className="absolute inset-0 bg-[linear-gradient(125deg,transparent_20%,rgba(255,255,255,0.18)_45%,transparent_65%)]"/><ContactlessWavesOverlay lightSurface={visual.isLightSurface}/></div>
           <div className="flex items-start justify-between gap-2"><span className="truncate text-base font-bold sm:text-xl">{card.institution}</span><span className="text-[10px] uppercase tracking-widest">Credit</span></div>
           <div className="space-y-2"><GoldEmvChip chipId={"wallet-"+card.id} className="h-8 w-11"/><div className="font-mono text-sm tracking-widest sm:text-lg">•••• &nbsp;•••• &nbsp;•••• &nbsp;{card.accountMask?.slice(-4)||"••••"}</div></div>
           <div className="flex items-end justify-between gap-2"><div className="min-w-0"><p className="text-[9px] uppercase tracking-widest opacity-70">Card name</p><p className="truncate text-xs font-semibold uppercase tracking-wider">{card.name}</p></div><NetworkBadge network={card.cardNetwork} lightSurface={visual.isLightSurface}/></div>
+                  </div>
+                  <div className="absolute inset-0 flex flex-col justify-between overflow-hidden rounded-[19px] border border-white/20 bg-[#172033] text-white shadow-xl"
+                    style={{transform:'rotateY(180deg)', backfaceVisibility:'hidden'}}>
+                    <div className="mt-5 h-9 bg-[#080D16]"/>
+                    <div className="space-y-1 px-5 pb-4 text-sm">
+                      <p className="text-xs text-white/65">{card.institution} · Card ending {card.accountMask?.slice(-4)||'••••'}</p>
+                      <p className="font-semibold">Valid {metrics.validFrom} – {metrics.validThru}</p>
+                      <p className="text-xs text-white/65">{card.name}</p>
+                    </div>
+                  </div>
+                    </motion.div>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-2 text-xs opacity-80">
+                    <span>Double-tap or swipe left / right to flip</span>
+                    <button type="button" className="fw-btn-secondary min-h-9 px-3" aria-pressed={isCardFlipped}
+                      onClick={()=>toggleCardFlip(card.id)}><RotateCw className="mr-1 inline h-3.5 w-3.5"/>Flip</button>
                   </div>
                 </div>
                 <CardWallet utilization={metrics.utilization} history={card.statementDay?metrics.billing.history:[]}
@@ -1750,7 +1781,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                                 <span>
                                   <strong>Available Limit</strong>,{' '}
                                   <strong>Outstanding Amount</strong>, and{' '}
-                                  <strong>Valid Dates</strong> are hidden until you double-tap this card.
+                                  <strong>Valid Dates</strong> can be shown by flipping the card.
                                 </span>
                               </div>
                               <button
