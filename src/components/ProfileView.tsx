@@ -608,7 +608,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             ['Transactions', pendingBackup.transactions.length], ['Recycle bin', pendingBackup.recycled?.length ?? 0],
             ['Budgets', pendingBackup.budgets.length], ['Goals', pendingBackup.goals.length],
             ['Recurring payments', pendingBackup.recurringPayments.length], ['Scenarios', pendingBackup.scenarios?.length ?? 0],
-            ['Loans', pendingBackup.loans?.length ?? 0],
+            ['Loans', pendingBackup.loans?.length ?? 0], ['Shared expenses', pendingBackup.walletExtras?.sharedExpenses.length ?? 0],
           ].map(([label, count]) => <div key={label} className="rounded-lg bg-slate-400/10 p-2"><strong className="block">{count}</strong><span className="text-xs">{label}</span></div>)}
         </div>
         {pendingBackup.schemaVersion === 1 && <p className="text-xs">This older backup lacks recycle-bin and scenario data.</p>}

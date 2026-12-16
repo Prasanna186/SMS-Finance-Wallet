@@ -16,7 +16,7 @@ import java.util.Arrays;
 
 final class WalletNotifications {
     static final String ROUTE = "wallet_notification_route";
-    private static final Set<String> ROUTES = new HashSet<>(Arrays.asList("imports", "budgets", "credit-cards", "loans", "goals", "analytics", "recurring", "settings"));
+    private static final Set<String> ROUTES = new HashSet<>(Arrays.asList("dashboard", "imports", "budgets", "credit-cards", "loans", "goals", "analytics", "recurring", "settings"));
     static boolean validRoute(String route) { return ROUTES.contains(route); }
     static boolean enabled(Context c) {
         return c.getSharedPreferences("wallet_device", 0).getBoolean("systemNotifications", false);
@@ -75,7 +75,8 @@ final class WalletNotifications {
         prefs.edit().putStringSet(ownerKey, seen).putStringSet("posted", posted).apply();
     }
     static void bankReview(Context c) {
-        if (enabled(c)) show(c, 873, "imports", "Bank alert ready", "Open SMS & Imports to review the new alert.", "imports");
+        if (enabled(c) && c.getSharedPreferences("wallet_device", 0).getBoolean("notifyBank", true))
+            show(c, 873, "imports", "Bank alert ready", "Open SMS & Imports to review the new alert.", "imports");
     }
     static void cancelEvents(Context c) {
         NotificationManager manager = c.getSystemService(NotificationManager.class);

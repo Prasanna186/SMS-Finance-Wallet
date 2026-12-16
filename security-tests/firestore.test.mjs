@@ -47,6 +47,21 @@ test('only the owner can change category keywords', async () => {
   await assertFails(updateDoc(ref, { merchantKeywords: Array(41).fill('x') }));
 });
 
+test('wallet extras are private and bounded', async () => {
+  const alice = signedIn('alice');
+  const bob = signedIn('bob');
+  const path = 'users/alice/walletExtras/settings';
+  const data = () => ({ userId: 'alice', payload: '{"version":1}', updatedAt: serverTimestamp() });
+  await assertSucceeds(setDoc(doc(alice, path), data()));
+  await assertSucceeds(getDocFromServer(doc(alice, path)));
+  await assertFails(getDocFromServer(doc(bob, path)));
+  await assertFails(setDoc(doc(bob, path), data()));
+  await assertFails(setDoc(doc(alice, 'users/alice/walletExtras/other'), data()));
+  await assertFails(setDoc(doc(alice, path), { ...data(), payload: 'x'.repeat(80001) }));
+  await assertFails(setDoc(doc(alice, path), { ...data(), userId: 'bob' }));
+  await assertSucceeds(deleteDoc(doc(alice, path)));
+});
+
 test('profile photos are private, bounded and owner managed', async () => {
   const alice = signedIn('alice');
   const path = 'users/alice/profileImages/avatar';

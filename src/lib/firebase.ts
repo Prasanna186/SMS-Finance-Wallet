@@ -476,6 +476,7 @@ const USER_SUBCOLLECTIONS = [
   { name: 'notifications', ownerField: 'userId' },
   { name: 'cloudSnapshots', ownerField: 'userId' },
   { name: 'profileImages', ownerField: 'userId' },
+  { name: 'walletExtras', ownerField: 'userId' },
 ] as const;
 
 export async function deleteUserFromFirestore(): Promise<void> {

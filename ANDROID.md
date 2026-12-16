@@ -68,3 +68,13 @@ Open Settings & Alerts → On this phone and enable System notifications. Grant 
 Bill and loan reminders have a separate toggle. They are scheduled by Android WorkManager and may be delayed by device battery restrictions. Bank alert notifications require SMS detection and show a generic review prompt. Budget and other wallet alerts are delivered when the app loads updated wallet data. Remote push delivery while the app is closed is not configured.
 
 Notification text omits transaction amounts and merchant names. Android controls lock-screen display and notification channel behavior.
+
+## Optional wallet tools
+
+- Open Settings & Alerts → On this phone to add the Android home-screen widget. It shows the current budget and upcoming card alert count. Tracked assets can be shown with a separate opt-in toggle. Balance hiding also masks the widget. The widget refreshes when the wallet loads updated data.
+- Open Shared expenses to record each person's share, settle it, or reopen it. These balances are tracked separately from wallet transactions.
+- In Add transaction, enter a foreign amount and your own INR exchange rate to convert it. The original amount and rate are retained in the transaction notes. The wallet uses INR as its accounting currency.
+- Settings & Alerts includes category notification preferences. Budget, payment, bank, savings and insight alerts can be controlled separately.
+- Open an account's reconciliation panel to review a CSV statement. Check matches and select missing entries before importing. Review suggested matches manually.
+
+Shared expenses and notification preferences sync with the signed-in owner's wallet and are included in wallet backups. Test widget placement, privacy masking and notification delivery on an Android phone before publishing.

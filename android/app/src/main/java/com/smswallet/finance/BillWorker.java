@@ -16,7 +16,7 @@ public class BillWorker extends Worker {
         SharedPreferences prefs = context.getSharedPreferences("wallet_device",0);
         Calendar now = Calendar.getInstance(TimeZone.getTimeZone("Asia/Kolkata"));
         int stamp = now.get(Calendar.YEAR)*1000 + now.get(Calendar.DAY_OF_YEAR);
-        if (!prefs.getBoolean("alerts",false)
+        if (!prefs.getBoolean("alerts",false) || !prefs.getBoolean("notifyPayment",true)
             || now.get(Calendar.HOUR_OF_DAY)<8 || now.get(Calendar.HOUR_OF_DAY)>=21) return Result.success();
         String cardTiming = stamp == prefs.getInt("last",0) ? "" : BillDates.timing(now,prefs.getString("days",""));
         String loanTiming = stamp == prefs.getInt("lastLoan",0) ? "" : BillDates.loanTiming(now,prefs.getString("loanDates",""));

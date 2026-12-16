@@ -133,6 +133,7 @@ public class DevicePlugin extends Plugin {
         JSObject state = new JSObject();
         state.put("locked", ((MainActivity)getActivity()).locked());
         state.put("systemNotifications", WalletNotifications.enabled(getContext()) && WalletNotifications.permitted(getContext()));
+        state.put("widgetBalances", prefs().getBoolean("widgetBalances",false));
         state.put("lockAvailable", ((MainActivity)getActivity()).canUseLock());
         state.put("alerts", prefs().getBoolean("alerts",false) &&
             (Build.VERSION.SDK_INT < 33 || getPermissionState("notifications")==PermissionState.GRANTED));
@@ -169,7 +170,46 @@ public class DevicePlugin extends Plugin {
 
     @PluginMethod public void clearNotifications(PluginCall call) {
         WalletNotifications.cancelEvents(getContext());
+        WalletWidget.clear(getContext());
+        prefs().edit().putBoolean("notifyBank",false).putBoolean("notifyPayment",false).apply();
         call.resolve();
+    }
+
+    @PluginMethod public void syncNotificationTypes(PluginCall call) {
+        prefs().edit().putBoolean("notifyBank",call.getBoolean("bank",true))
+            .putBoolean("notifyPayment",call.getBoolean("payment",true)).apply();
+        call.resolve();
+    }
+
+    @PluginMethod public void syncWidget(PluginCall call) {
+        WalletWidget.update(getContext(),call.getString("budget","Open wallet to update"),
+            call.getString("payments","Your upcoming payments"),
+            prefs().getBoolean("widgetBalances",false) ? call.getString("balance","") : "");
+        call.resolve();
+    }
+
+    @PluginMethod public void widgetBalances(PluginCall call) {
+        boolean enable = call.getBoolean("enable",false);
+        prefs().edit().putBoolean("widgetBalances",enable).apply();
+        if (!enable) WalletWidget.clear(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod public void clearWidget(PluginCall call) {
+        WalletWidget.clear(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod public void addWidget(PluginCall call) {
+        JSObject result = new JSObject();
+        boolean requested = false;
+        if (Build.VERSION.SDK_INT >= 26) {
+            android.appwidget.AppWidgetManager manager = android.appwidget.AppWidgetManager.getInstance(getContext());
+            if (manager.isRequestPinAppWidgetSupported()) requested = manager.requestPinAppWidget(
+                new android.content.ComponentName(getContext(),WalletWidget.class),null,null);
+        }
+        result.put("requested",requested);
+        call.resolve(result);
     }
 
     @PluginMethod public void notificationEvent(PluginCall call) {

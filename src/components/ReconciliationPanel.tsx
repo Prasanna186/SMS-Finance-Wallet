@@ -3,9 +3,10 @@ import type { AccountRecord, TransactionRecord } from '../../shared/types';
 import { parseStatementBalance, reconciliationDifference } from '../../shared/reconciliation';
 import { formatInrFromPaise, formatShortDate } from '../lib/format';
 import { api } from '../lib/api';
+import { StatementReview } from './StatementReview';
 
-export function ReconciliationPanel({ account, hidden, onCancel, onPosted }: {
-  account: AccountRecord; hidden: boolean; onCancel: () => void; onPosted: () => void;
+export function ReconciliationPanel({ account, transactions, hidden, onCancel, onPosted, onImported }: {
+  account: AccountRecord; transactions: TransactionRecord[]; hidden: boolean; onCancel: () => void; onPosted: () => void; onImported: () => void;
 }) {
   const [input, setInput] = useState('');
   const [cardKind, setCardKind] = useState<'owed' | 'credit'>('owed');
@@ -36,6 +37,7 @@ export function ReconciliationPanel({ account, hidden, onCancel, onPosted }: {
     } finally { setBusy(false); }
   }
   return <div className="mt-4 space-y-3 border-t border-[var(--fw-border)] pt-3">
+    <StatementReview account={account} transactions={transactions} hidden={hidden} onImported={onImported} />
     {account.type === 'CREDIT_CARD' && <label className="block text-sm font-medium">Card balance type
       <select className="fw-input mt-1 block min-h-11 w-full px-3" value={cardKind} disabled={busy}
         onChange={e => { setCardKind(e.target.value as typeof cardKind); setReviewedBalance(null); }}>

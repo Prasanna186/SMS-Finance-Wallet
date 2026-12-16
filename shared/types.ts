@@ -568,6 +568,7 @@ export interface AnalyticsResponse {
 }
 
 export interface WorkspaceBackupBundle {
+  walletExtras?: import('./walletExtras.ts').WalletExtras;
   schemaVersion: 1 | 2;
   exportedAt: string;
   user: {
@@ -596,6 +597,7 @@ export interface WorkspaceRestoreSummary {
   restoredRecycled?: number;
   restoredScenarios?: number;
   restoredLoans?: number;
+  restoredSharedExpenses?: number;
   totalRestored: number;
   preferencesRestored: boolean;
   message: string;

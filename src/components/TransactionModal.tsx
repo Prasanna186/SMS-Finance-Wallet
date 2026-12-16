@@ -8,6 +8,7 @@ import type {
 } from '../../shared/types.ts';
 import { api } from '../lib/api.ts';
 import { matchMerchantCategory } from '../../shared/financeEngine.ts';
+import { ForeignCurrencyInput } from './ForeignCurrencyInput';
 import { formatAccountOptionLabel } from '../lib/format.ts';
 
 interface TransactionModalProps {
@@ -55,6 +56,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [paymentMethod, setPaymentMethod] = useState(editingTx?.paymentMethod ?? 'UPI');
   const [tagsInput, setTagsInput] = useState(editingTx?.tags.join(', ') ?? '');
   const [notes, setNotes] = useState(editingTx?.notes ?? '');
+  const [fxDetails, setFxDetails] = useState('');
   const [useSplit, setUseSplit] = useState(Boolean(editingTx?.splits?.length));
   const [splits, setSplits] = useState<Array<{ categoryId: string; amountInr: string }>>(
     editingTx?.splits?.map((s) => ({
@@ -248,6 +250,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   }, [editingTx, canAiCategorize, manualCategoryPicked, matchedRuleCategory, merchant, description, txType, runAiCategorize]);
 
   const handleTypeChange = (next: TransactionType) => {
+    setFxDetails('');
     setTxType(next);
     setAiSuggestion(null);
     setAiError(null);
@@ -290,6 +293,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     e.preventDefault();
     setError(null);
     const numAmt = Number(amountInr);
+    const effectiveNotes = fxDetails ? [fxDetails, notes.trim()].filter(Boolean).join(' ') : notes;
+    if (effectiveNotes.length > 500) { setError('Notes and currency details must fit within 500 characters.'); return; }
     if (!Number.isFinite(numAmt) || numAmt <= 0) {
       setError('Enter a valid amount greater than ₹0.');
       return;
@@ -355,7 +360,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           description: description.trim() || merchant.trim() || 'Transaction',
           categoryId: effectiveCategoryId,
           paymentMethod,
-          notes,
+          notes: effectiveNotes,
           tags: tagsInput
             .split(',')
             .map((t) => t.trim())
@@ -388,7 +393,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             .split(',')
             .map((t) => t.trim())
             .filter(Boolean),
-          notes,
+          notes: effectiveNotes,
           splits: useSplit ? parsedSplits : undefined,
         });
       }
@@ -515,7 +520,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     min="0.01"
                     required
                     value={amountInr}
-                    onChange={(e) => setAmountInr(e.target.value)}
+                    onChange={(e) => { setAmountInr(e.target.value); setFxDetails(''); }}
                     placeholder="850"
                     className="fw-input font-mono-num w-full px-3 py-2 text-sm"
                   />
@@ -534,6 +539,8 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   />
                 </div>
               </div>
+              {!editingTx && ['EXPENSE', 'INCOME', 'REFUND'].includes(txType) &&
+                <ForeignCurrencyInput onApply={(paise, details) => { setAmountInr((paise / 100).toFixed(2)); setFxDetails(details); }} />}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="tx-account" className="mb-1 block text-xs font-medium text-[#172033] dark:text-[#F3F6FC]">

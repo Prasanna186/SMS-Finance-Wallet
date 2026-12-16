@@ -1,3 +1,4 @@
+import { sanitizeWalletExtras } from './walletExtras.ts';
 import { budgetTimeline, budgetPercent, budgetTier } from './monthlyBudget.ts';
 import { validateLoanBackup } from './loans.ts';
 import type {
@@ -3300,6 +3301,7 @@ export function sanitizeWorkspaceBackupBundle(
   }
 
   return {
+    walletExtras: obj.walletExtras === undefined ? undefined : sanitizeWalletExtras(obj.walletExtras),
     schemaVersion: obj.schemaVersion,
     exportedAt: typeof obj.exportedAt === 'string' ? obj.exportedAt : nowIso,
     user: {

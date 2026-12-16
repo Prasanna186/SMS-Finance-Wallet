@@ -70,6 +70,9 @@ import { CreditCardsView } from './components/CreditCardsView.tsx';
 import { DashboardView } from './components/DashboardView.tsx';
 import { IntelligenceSimulatorView } from './components/IntelligenceSimulatorView.tsx';
 import { ProfileView } from './components/ProfileView.tsx';
+import { SharedExpensesView } from './components/SharedExpensesView';
+import { NotificationPreferences } from './components/NotificationPreferences';
+import { useWalletExtras } from './lib/walletExtras';
 import { MerchantRulesSettings } from './components/MerchantRulesSettings.tsx';
 import { RecurringReportsSettingsView } from './components/RecurringReportsSettingsView.tsx';
 import { SmsImportView } from './components/SmsImportView.tsx';
@@ -96,6 +99,7 @@ type NavTab =
   | 'credit-cards'
   | 'loans'
   | 'transactions'
+  | 'shared-expenses'
   | 'imports'
   | 'goals'
   | 'budgets'
@@ -114,6 +118,7 @@ const NAV_ITEMS: Array<{
 }> = [
   { id: 'dashboard', label: 'Dashboard', section: 'Overview', icon: LayoutDashboard },
   { id: 'transactions', label: 'Transactions', section: 'Overview', icon: ListOrdered },
+  { id: 'shared-expenses', label: 'Shared expenses', section: 'Money & Cards', icon: ArrowLeftRight },
   { id: 'accounts', label: 'Accounts & Transfers', section: 'Money & Cards', icon: ArrowLeftRight },
   { id: 'credit-cards', label: 'Credit Cards', section: 'Money & Cards', icon: CreditCard },
   { id: 'loans', label: 'Loans & EMIs', section: 'Money & Cards', icon: Landmark },
@@ -138,6 +143,7 @@ const NAV_SECTIONS: Array<'Overview' | 'Money & Cards' | 'Planning & Insights' |
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const { personalization, updatePersonalization } = useWalletPersonalization(user?.id);
+  const walletExtras = useWalletExtras(user && !user.isDemo ? user.id : undefined);
   const [loanSyncRevision, setLoanSyncRevision] = useState(0);
   const [workspaceSync, setWorkspaceSync] = useState<{ uid: string; status: WorkspaceSyncStatus }>();
   const [pendingAlerts, setPendingAlerts] = useState(0);
@@ -184,7 +190,7 @@ export default function App() {
     if (!androidAlerts || !user) return;
     let active = true;
     let remove: (() => Promise<void>) | undefined;
-    const routes: NavTab[] = ['imports', 'budgets', 'credit-cards', 'loans', 'goals', 'analytics', 'recurring', 'settings'];
+    const routes: NavTab[] = ['dashboard', 'imports', 'budgets', 'credit-cards', 'loans', 'goals', 'analytics', 'recurring', 'settings'];
     const open = async () => {
       try {
         const { route } = await device.consumeNotificationRoute();
@@ -210,6 +216,7 @@ export default function App() {
   const [analyticsRange, setAnalyticsRange] = useState<TimeRangePreset>('3m');
 
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
+  const [workspaceDataOwner, setWorkspaceDataOwner] = useState<string | null>(null);
   const [categories, setCategories] = useState<CategoryRecord[]>([]);
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [budgets, setBudgets] = useState<BudgetRecord[]>([]);
@@ -222,6 +229,9 @@ export default function App() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   const [authRestoring, setAuthRestoring] = useState(true);
+  useEffect(() => {
+    if (androidAlerts && !authRestoring && !user) void device.clearNotifications().catch(() => {});
+  }, [authRestoring, user?.id]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [showTxModal, setShowTxModal] = useState(false);
@@ -333,6 +343,7 @@ export default function App() {
       ]);
 
       setDashboard(dashRes);
+      setWorkspaceDataOwner(user.id);
       if (setupChecked.current !== user.id) {
         setupChecked.current = user.id;
         if (!user.isDemo && !localStorage.getItem(setupKey(user.id)) &&
@@ -450,6 +461,7 @@ export default function App() {
     setAuthToken(null);
     setUser(null);
     setDashboard(null);
+    setWorkspaceDataOwner(null);
     applyThemeMode(getStoredThemeMode(), false);
   };
 
@@ -487,7 +499,7 @@ export default function App() {
       .sort((a, b) => Number(b.isExceeded) - Number(a.isExceeded) || b.utilizationPct - a.utilizationPct);
   }, [dashboard, user, currentMonthKey]);
 
-  const billDays = user && dashboard && user.preferences.notifyUpcomingBills !== false
+  const billDays = user && dashboard && user.preferences.notifyUpcomingBills !== false && walletExtras.value.notificationTypes.payment
     ? [...new Set(dashboard.accounts.filter(a => a.type === 'CREDIT_CARD' && !a.archived && a.dueDay).map(a => a.dueDay))].join(',')
     : '';
   useEffect(() => {
@@ -497,7 +509,7 @@ export default function App() {
   },[billDays,authRestoring,user,dashboard]);
 
   const reminderUserId = user?.id;
-  const loanRemindersEnabled = !!user && user.preferences.notifyUpcomingBills !== false;
+  const loanRemindersEnabled = !!user && user.preferences.notifyUpcomingBills !== false && walletExtras.value.notificationTypes.payment;
   useEffect(() => {
     if (!androidAlerts || authRestoring) return;
     let active = true;
@@ -531,18 +543,46 @@ export default function App() {
     [budgetCategoryAlerts, dismissedBudgetAlerts]
   );
 
+  useEffect(() => {
+    if (!androidAlerts || !user || !walletExtras.ready) return;
+    void device.syncNotificationTypes({ bank: walletExtras.value.notificationTypes.bank,
+      payment: walletExtras.value.notificationTypes.payment }).catch(() => {});
+  }, [user?.id, walletExtras.ready, walletExtras.value.notificationTypes]);
+
+  useEffect(() => {
+    if (!androidAlerts) return;
+    if (!user || !dashboard || user.isDemo || workspaceDataOwner !== user.id) {
+      void device.clearWidget().catch(() => {});
+      return;
+    }
+    const hidden = user.preferences.privacyHideBalances;
+    const usage = dashboard.budgetUtilization;
+    const budget = hidden ? 'Balances hidden' : usage.totalLimitPaise > 0
+      ? `Monthly budget · ${Math.round(usage.totalSpentPaise / usage.totalLimitPaise * 100)}% used` : 'No monthly budget set';
+    const cards = new Set(getCreditCardDueAlerts(dashboard.accounts, new Date(), 5).map(a => a.cardId)).size;
+    let active = true;
+    void (async () => {
+      const status = await device.status();
+      if (!active) return;
+      await device.syncWidget({ budget, payments: hidden ? 'Open wallet for details' : `${cards} upcoming card alerts`,
+        balance: !hidden && status.widgetBalances ? `Tracked assets · ${formatInrFromPaise(dashboard.totalTrackedAssetsPaise)}` : '' });
+    })().catch(() => {});
+    if (hidden) void device.clearWidget().catch(() => {});
+    return () => { active = false; };
+  }, [user?.id, user?.preferences.privacyHideBalances, dashboard, workspaceDataOwner, notificationRevision]);
+
   const activeCardToastAlerts = useMemo(
     () => creditCardAlerts.filter((item) => !dismissedCardAlerts.has(item.key)),
     [creditCardAlerts, dismissedCardAlerts]
   );
 
   useEffect(() => {
-    if (!androidAlerts || !user || user.isDemo) return;
+    if (!androidAlerts || !user || user.isDemo || !walletExtras.ready || workspaceDataOwner !== user.id) return;
     let active = true;
     const deliver = async () => {
       try {
         if (!(await device.status()).systemNotifications || !active) return;
-        if (user.preferences.notifyBudgetAlerts) {
+        if (user.preferences.notifyBudgetAlerts && walletExtras.value.notificationTypes.budget) {
           for (const alert of budgetCategoryAlerts.slice(0, 3)) {
             if (!active) return;
             await device.notificationEvent({ owner: user.id, key: getBudgetAlertKey(alert), route: 'budgets' });
@@ -551,13 +591,14 @@ export default function App() {
         for (const item of notifications.filter(n => notificationRoute(n, user.id)).slice(0, 3)) {
           if (!active) return;
           const route = notificationRoute(item, user.id);
-          if (route) await device.notificationEvent({ owner: user.id, key: item.id, route });
+          if (route && (route === 'recurring' ? walletExtras.value.notificationTypes.payment : route === 'goals' ? walletExtras.value.notificationTypes.savings : walletExtras.value.notificationTypes.insight))
+            await device.notificationEvent({ owner: user.id, key: item.id, route });
         }
       } catch { /* Android may revoke notification access at any time. */ }
     };
     void deliver();
     return () => { active = false; };
-  }, [user?.id, user?.isDemo, user?.preferences.notifyBudgetAlerts, budgetCategoryAlerts, notifications, notificationRevision]);
+  }, [user?.id, user?.isDemo, user?.preferences.notifyBudgetAlerts, budgetCategoryAlerts, notifications, notificationRevision, walletExtras.ready, workspaceDataOwner, walletExtras.value.notificationTypes]);
 
   const handleDismissBudgetAlert = (alertKey: string) => {
     setDismissedBudgetAlerts((prev) => {
@@ -1291,8 +1332,10 @@ export default function App() {
                   />
                 )}
 
+                {activeTab === 'shared-expenses' && <SharedExpensesView uid={user.id} extras={walletExtras.value} ready={walletExtras.ready} error={walletExtras.error || (user.isDemo ? 'Sign in to sync shared expenses.' : undefined)} hidden={hideBalances} />}
+                {activeTab === 'settings' && <NotificationPreferences uid={user.id} extras={walletExtras.value} ready={walletExtras.ready} error={walletExtras.error} />}
                 {activeTab === 'settings' && <MerchantRulesSettings categories={categories} onRefresh={loadWorkspaceData} />}
-                {activeTab === 'settings' && androidAlerts && <DeviceSettings bills={user.preferences.notifyUpcomingBills !== false}/>}
+                {activeTab === 'settings' && androidAlerts && <DeviceSettings bills={user.preferences.notifyUpcomingBills !== false && walletExtras.value.notificationTypes.payment}/>}
                 {activeTab === 'profile' && (
                   <div className="fw-card mb-4 flex flex-wrap items-center justify-between gap-3 p-4">
                     <div><strong>Wallet setup</strong>

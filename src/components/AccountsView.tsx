@@ -605,7 +605,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 </div>
 
                 {reconcileId === acc.id ? (
-                  <ReconciliationPanel key={acc.id} account={acc} hidden={hideBalances}
+                    <ReconciliationPanel key={acc.id} account={acc} transactions={transactions} hidden={hideBalances}
+                      onImported={() => { setStatusMsg('Statement import completed.'); onRefresh(); }}
                     onCancel={() => setReconcileId(null)} onPosted={() => {
                       setReconcileId(null);
                       setStatusMsg('Account balance reconciled against statement.');

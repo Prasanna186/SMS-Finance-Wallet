@@ -1,3 +1,4 @@
+import { readWalletExtras, restoreWalletExtras } from './walletExtras';
 import { nextRecurringDate } from '../../shared/recurring.ts';
 import { isProfilePhoto } from '../../shared/profilePhoto';
 import { getWorkspaceSyncStatus, shouldRefreshLoanSnapshot, type CollectionSyncState, type WorkspaceSyncStatus } from '../../shared/workspaceSync';
@@ -2902,6 +2903,7 @@ export const firestoreDb = {
       recycled: (store.recycled ?? []).filter((t) => t.userId === uid),
       scenarios: store.scenarios.filter((s) => s.userId === uid),
       loans: await fetchLoans(uid),
+      walletExtras: await readWalletExtras(uid),
     };
   },
 
@@ -2984,6 +2986,12 @@ export const firestoreDb = {
     }
 
     await commitOperationsInChunks(uid, ops, 'backupRestore', 100);
+    let restoredSharedExpenses = 0;
+    if (clean.walletExtras) {
+      const before = await readWalletExtras(uid);
+      const after = await restoreWalletExtras(uid, clean.walletExtras, restorePreferences);
+      restoredSharedExpenses = Math.max(0, after.sharedExpenses.length - before.sharedExpenses.length);
+    }
 
     let preferencesRestored = false;
     if (restorePreferences) {
@@ -3018,7 +3026,7 @@ export const firestoreDb = {
       newTxs.length +
       newBudgets.length +
       newGoals.length +
-      newRecs.length + newRecycled.length + newScenarios.length + newLoans.length;
+      newRecs.length + newRecycled.length + newScenarios.length + newLoans.length + restoredSharedExpenses;
 
     return {
       restoredAccounts: newAccs.length,
@@ -3030,6 +3038,7 @@ export const firestoreDb = {
       restoredRecycled: newRecycled.length,
       restoredScenarios: newScenarios.length,
       restoredLoans: newLoans.length,
+      restoredSharedExpenses,
       totalRestored,
       preferencesRestored,
       message:

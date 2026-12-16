@@ -1,7 +1,7 @@
 import { registerPlugin } from '@capacitor/core';
 import { useEffect, useState } from 'react';
 
-type Status = {locked:boolean;lockAvailable:boolean;alerts:boolean;systemNotifications:boolean};
+type Status = {locked:boolean;lockAvailable:boolean;alerts:boolean;systemNotifications:boolean;widgetBalances:boolean};
 export const device = registerPlugin<{
   status():Promise<Status>;
   toggleLock():Promise<void>;
@@ -15,6 +15,11 @@ export const device = registerPlugin<{
   addListener(event:'walletNotificationOpened', listener:()=>void):Promise<{remove:()=>Promise<void>}>;
   syncDays(options:{days:string}):Promise<void>;
   syncLoanDates(options:{dates:string}):Promise<void>;
+  syncNotificationTypes(options:{bank:boolean;payment:boolean}):Promise<void>;
+  syncWidget(options:{budget:string;payments:string;balance?:string}):Promise<void>;
+  widgetBalances(options:{enable:boolean}):Promise<void>;
+  clearWidget():Promise<void>;
+  addWidget():Promise<{requested:boolean}>;
 }>('WalletDevice');
 
 export function DeviceSettings({bills}:{bills:boolean}) {
@@ -51,6 +56,23 @@ export function DeviceSettings({bills}:{bills:boolean}) {
       setMessage(e instanceof Error ? e.message : 'Could not update notifications.');
     } finally { setBusy(false); }
   }
+  async function addWidget() {
+    try {
+      const result = await device.addWidget();
+      setMessage(result.requested ? 'Confirm the widget placement on your home screen.' :
+        'Touch and hold your home screen, choose Widgets, then SMS Finance Wallet.');
+    } catch { setMessage('Add the widget from your Android home screen’s Widgets menu.'); }
+  }
+  async function toggleWidgetBalances() {
+    setBusy(true);
+    setMessage('');
+    try {
+      await device.widgetBalances({ enable: !status?.widgetBalances });
+      setStatus(await device.status());
+      window.dispatchEvent(new Event('walletNotificationsChanged'));
+    } catch { setMessage('Could not update widget privacy.'); }
+    finally { setBusy(false); }
+  }
   return <section className="fw-card mb-4 space-y-4 p-4">
     <h2 className="font-semibold">On this phone</h2>
     <div className="flex items-center justify-between gap-4">
@@ -65,6 +87,17 @@ export function DeviceSettings({bills}:{bills:boolean}) {
         onClick={()=>void notificationAction('test')}>Send test notification</button>
       <button className="fw-btn-secondary min-h-11 px-3 text-sm" disabled={busy}
         onClick={()=>void notificationAction('settings')}>Android notification settings</button>
+    </div>
+    <div className="space-y-2">
+      <h3 className="text-sm font-medium">Home-screen widget</h3>
+      <p className="text-xs opacity-75">Add a compact budget and upcoming card summary to your home screen.</p>
+      <button className="fw-btn-secondary min-h-11 px-3 text-sm" onClick={() => void addWidget()}>Add widget</button>
+      <div className="flex items-center justify-between gap-4">
+        <p className="text-xs opacity-75">Show tracked balances on the home screen. Anyone viewing your phone may see them.</p>
+        <button className="fw-btn-secondary min-h-11 min-w-16 text-sm" role="switch" aria-label="Show widget balances"
+          aria-checked={!!status?.widgetBalances} disabled={busy || !status}
+          onClick={() => void toggleWidgetBalances()}>{status?.widgetBalances ? 'On' : 'Off'}</button>
+      </div>
     </div>
     {(['locked','alerts'] as const).map(key=>{
       const lock=key==='locked';
