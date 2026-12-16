@@ -126,7 +126,7 @@ export function WalletSetup({user, accounts, hasBudget, hasGoal, done, update}: 
             <label><input type="checkbox" name="alerts" defaultChecked={prefs.notifyBudgetAlerts}/> Show budget alerts in the app</label>
             <label><input type="checkbox" name="bills" defaultChecked={prefs.notifyUpcomingBills}/> Show upcoming bill reminders</label>
             <p>{isFirestoreSession()?'Your wallet uses Firestore sync. Deleted items may also disappear from other devices.':'This server account does not sync to Firebase.'}</p>
-            <p>On Android, enable incoming bank alerts in SMS &amp; Imports. Review each transaction before saving. Device notifications, biometric lock and scheduled backups are not enabled.</p>
+            <p>On Android, enable incoming bank alerts in SMS &amp; Imports and review each transaction before saving. You can enable device reminders and biometric lock in Settings, and cloud snapshots in Profile.</p>
           </>}
           {error && <p role="alert" className="text-red-600 dark:text-red-300">{error}</p>}
           <button type="submit" className="fw-btn-primary mt-1 flex min-h-12 items-center justify-center gap-2">{busy?'Saving…':step===2?'Add account':step===3?'Finish setup':'Save and continue'}<ArrowRight size={17}/></button>

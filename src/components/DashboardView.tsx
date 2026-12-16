@@ -218,8 +218,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           ['Accounts', Landmark, () => onNavigate('accounts')],
           ['Import', MessageSquareText, () => onNavigate('imports')],
         ] as const).map(([label,Icon,action]) => (
-          <button key={label} onClick={action} className="flex flex-col items-center justify-center gap-2 rounded-xl py-1 text-xs font-medium hover:bg-emerald-500/10 sm:flex-row sm:text-sm">
-            <span className="rounded-2xl bg-emerald-100 p-3 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"><Icon size={20}/></span>
+          <button key={label} onClick={action} className="dashboard-quick-action">
+            <span className={label === 'Income' ? 'quick-icon income' : label === 'Expense' ? 'quick-icon expense' : 'quick-icon'}><Icon size={20} aria-hidden="true"/></span>
             {label}
           </button>
         ))}

@@ -1324,6 +1324,8 @@ export default function App() {
             <button
               key={item.id}
               type="button"
+              aria-current={isCurrent && item.id !== 'more' ? 'page' : undefined}
+              aria-expanded={item.id === 'more' ? mobileMenuOpen : undefined}
               onClick={() => {
                 if (item.id === 'more') return setMobileMenuOpen(true);
                 if (item.id !== 'transactions') {
