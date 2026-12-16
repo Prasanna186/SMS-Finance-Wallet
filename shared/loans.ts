@@ -26,6 +26,33 @@ export function loanReminderDates(loans: LoanRecord[]): string[] {
     .map(loan => loan.nextDueDate))].sort();
 }
 
+export interface LoanInstallmentProjection {
+  loanId: string;
+  name: string;
+  dueDate: string;
+  amountPaise: number;
+  projected: boolean;
+}
+
+export function loanInstallmentsThrough(loans: LoanRecord[], endDate: string, today: string): LoanInstallmentProjection[] {
+  if (!isLoanDate(endDate) || !isLoanDate(today) || endDate < today) throw new Error('Invalid projection range.');
+  const events: LoanInstallmentProjection[] = [];
+  for (const loan of loans) {
+    if (loan.outstandingPaise <= 0 || !isLoanDate(loan.nextDueDate)) continue;
+    const schedule = estimateLoanSchedule(loan.outstandingPaise, loan.annualRatePct, loan.emiPaise);
+    let dueDate = loan.nextDueDate;
+    for (let i = 0; i < Math.max(1, schedule.rows.length) && dueDate <= endDate; i++) {
+      events.push({ loanId: loan.id, name: loan.name, dueDate, amountPaise: schedule.rows[i]?.paymentPaise ?? loan.emiPaise, projected: i > 0 });
+      dueDate = nextRecurringDate(dueDate, 'MONTHLY');
+      // Past unrecorded installments are not assumed paid. Keep the next saved
+      // installment overdue and resume projections at the next calendar date.
+      for (let skipped = 0; dueDate < today && skipped < 1200; skipped++) dueDate = nextRecurringDate(dueDate, 'MONTHLY');
+      if (dueDate < today) break;
+    }
+  }
+  return events.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.loanId.localeCompare(b.loanId));
+}
+
 export function estimateLoanSchedule(outstandingPaise: number, annualRatePct: number, emiPaise: number) {
   if (![outstandingPaise, annualRatePct, emiPaise].every(Number.isFinite) ||
       outstandingPaise < 0 || annualRatePct < 0 || annualRatePct > 100 || emiPaise <= 0) {

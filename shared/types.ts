@@ -370,6 +370,8 @@ export interface ForecastRecurringEvent {
   date: string;
   frequency: RecurrenceFrequency;
   isEssential: boolean;
+  kind?: 'LOAN';
+  overdue?: boolean;
 }
 
 export interface ForecastPoint {
