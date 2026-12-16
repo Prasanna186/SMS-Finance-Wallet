@@ -24,6 +24,7 @@ import { getCreditCardDueAlerts, walletDate } from '../../shared/financeEngine.t
 import { formatInrFromPaise, formatShortDate } from '../lib/format.ts';
 import { AnimatedInr } from './AnimatedNumber.tsx';
 import { RechartsCategoryPieChart } from './RechartsCategoryPieChart.tsx';
+import { WalletGreeting } from './WalletGreeting';
 
 interface DashboardViewProps {
   user: UserProfile;
@@ -159,6 +160,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   return (
     <div className="space-y-4 sm:space-y-5">
+      <WalletGreeting name={user.name} timezone={user.preferences.timezone} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <select className="fw-input min-h-11 px-3 text-sm font-semibold" aria-label="Spending period"
           value={range} onChange={e => onRangeChange(e.target.value as TimeRangePreset)}>
