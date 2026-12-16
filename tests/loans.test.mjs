@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import express from 'express';
 import {
   estimateLoanSchedule, estimatedPayoffDate, suggestedEmi, validateLoanDetails,
@@ -51,7 +52,7 @@ test('validates loan details and preserves payment history in backups', () => {
 
 test('loan API isolates owners and includes loans in backup recovery', async t => {
   const cwd = process.cwd();
-  const temp = mkdtempSync(join(cwd, 'wallet-test-'));
+  const temp = mkdtempSync(join(tmpdir(), 'wallet-test-'));
   process.chdir(temp);
   const { loadDb, createSession } = await import('../server/store.ts');
   process.chdir(cwd);

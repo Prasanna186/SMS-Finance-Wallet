@@ -1,0 +1,74 @@
+import { after, before, beforeEach, test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
+import { collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
+
+// A demo project ID keeps these tests isolated from any live Firebase project.
+const projectId = 'demo-wallet-security';
+let env;
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId,
+    firestore: { host: '127.0.0.1', port: 8080, rules: readFileSync('firestore.rules', 'utf8') },
+  });
+});
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await Promise.all(['alice', 'bob'].map((uid) => setDoc(doc(db, 'users', uid), { uid })));
+  });
+});
+after(async () => { await env?.cleanup(); });
+
+const signedIn = (uid, verified = true) => env.authenticatedContext(uid, {
+  email: `${uid}@example.com`, email_verified: verified,
+}).firestore();
+const loan = (uid) => ({
+  id: 'loan1', userId: uid, name: 'Home loan', principalPaise: 10000000,
+  outstandingPaise: 9000000, annualRatePct: 8.5, emiPaise: 100000,
+  tenureMonths: 120, nextDueDate: '2026-12-20', payments: [],
+  createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+});
+
+test('owner can create, read, query, update and delete a loan', async () => {
+  const db = signedIn('alice');
+  const ref = doc(db, 'users/alice/loans/loan1');
+  await assertSucceeds(setDoc(ref, loan('alice')));
+  await assertSucceeds(getDoc(ref));
+  await assertSucceeds(getDocs(query(collection(db, 'users/alice/loans'), where('userId', '==', 'alice'))));
+  await assertSucceeds(updateDoc(ref, { outstandingPaise: 8000000, updatedAt: serverTimestamp() }));
+  await assertSucceeds(deleteDoc(ref));
+});
+
+test('other users, unverified users and anonymous clients cannot access owner data', async () => {
+  const alice = signedIn('alice');
+  await assertSucceeds(setDoc(doc(alice, 'users/alice/loans/loan1'), loan('alice')));
+  for (const db of [signedIn('bob'), signedIn('alice', false), env.unauthenticatedContext().firestore()]) {
+    const ref = doc(db, 'users/alice/loans/loan1');
+    await assertFails(getDoc(ref));
+    await assertFails(getDocs(query(collection(db, 'users/alice/loans'), where('userId', '==', 'alice'))));
+    await assertFails(updateDoc(ref, { outstandingPaise: 1, updatedAt: serverTimestamp() }));
+    await assertFails(deleteDoc(ref));
+  }
+});
+
+test('rejects forged ownership, invalid amounts and unknown collections', async () => {
+  const db = signedIn('alice');
+  const ref = doc(db, 'users/alice/loans/loan1');
+  await assertFails(setDoc(ref, loan('bob')));
+  await assertFails(setDoc(ref, { ...loan('alice'), outstandingPaise: 10000001 }));
+  await assertFails(setDoc(doc(db, 'users/alice/unknown/x'), { userId: 'alice' }));
+  await assertFails(getDoc(doc(db, 'test/connection')));
+});
+
+test('every financial collection denies access to another account', async () => {
+  const bob = signedIn('bob');
+  const collections = ['loginHistory', 'accounts', 'categories', 'transactions', 'ledgerEntries',
+    'budgets', 'goals', 'recurringPayments', 'loans', 'scenarios', 'importBatches', 'notifications'];
+  for (const name of collections) {
+    await assertFails(getDoc(doc(bob, `users/alice/${name}/item1`)));
+    await assertFails(setDoc(doc(bob, `users/alice/${name}/item1`), { userId: 'alice' }));
+  }
+  await assertFails(getDoc(doc(bob, 'users/alice')));
+});

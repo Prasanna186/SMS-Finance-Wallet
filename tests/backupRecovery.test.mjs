@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import express from 'express';
 import { sanitizeWorkspaceBackupBundle } from '../shared/financeEngine.ts';
 
@@ -36,7 +37,7 @@ test('backup validation preserves large histories and rejects incomplete or dupl
 
 test('restore merges once, preserves recycle state and rebuilds only active ledgers', async t => {
   const cwd = process.cwd();
-  const temp = mkdtempSync(join(cwd, 'wallet-test-'));
+  const temp = mkdtempSync(join(tmpdir(), 'wallet-test-'));
   process.chdir(temp);
   const { loadDb, createSession } = await import('../server/store.ts');
   process.chdir(cwd);

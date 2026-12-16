@@ -45,6 +45,7 @@ import {
   sanitizeWorkspaceBackupBundle,
 } from './financeEngine.ts';
 import { verifyFirebaseIdToken } from './firebaseAdmin.ts';
+import { createRateLimiter } from './security.ts';
 import {
   adviseMonthlyBudgetWithAi,
   queryFinancialAssistant,
@@ -71,18 +72,23 @@ interface AuthedRequest extends Request {
   tokenHash?: string;
 }
 
-// Simple in-memory rate limiter for auth routes
-const authAttempts = new Map<string, { count: number; resetAt: number }>();
+const authRateLimit = createRateLimiter(30, 60000);
+const aiRateLimit = createRateLimiter(20, 60000);
 function checkAuthRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const rec = authAttempts.get(ip);
-  if (!rec || rec.resetAt < now) {
-    authAttempts.set(ip, { count: 1, resetAt: now + 60000 });
-    return true;
+  return authRateLimit(ip).allowed;
+}
+
+function allowAiRequest(userId: string, res: Response): boolean {
+  const result = aiRateLimit(userId);
+  if (!result.allowed) {
+    res.setHeader('Retry-After', String(result.retryAfter));
+    res.status(429).json({ error: 'Too many AI requests. Please try again shortly.' });
   }
-  if (rec.count >= 30) return false;
-  rec.count += 1;
-  return true;
+  return result.allowed;
+}
+
+function hasOversizedAiContext(value: unknown): boolean {
+  return value != null && Buffer.byteLength(JSON.stringify(value), 'utf8') > 64 * 1024;
 }
 
 const SESSION_COOKIE_NAME = 'fw_session';
@@ -995,6 +1001,7 @@ export function registerApiRoutes(app: Express): void {
     );
 
     if (session) {
+      if (!allowAiRequest(`legacy:${session.userId}`, res)) return;
       const serverCategories: CategorySuggestionCandidate[] =
         clientCategories.length > 0
           ? clientCategories
@@ -1018,25 +1025,24 @@ export function registerApiRoutes(app: Express): void {
         res.json(suggestion);
         return;
       } catch (err) {
-        const message =
-          err instanceof Error ? err.message : 'Unable to suggest category right now.';
-        const status =
-          message.includes('Enter a description') || message.includes('No ') ? 400 : 502;
-        res.status(status).json({ error: message });
+        res.status(502).json({ error: 'Unable to suggest a category right now.' });
         return;
       }
     }
 
+    let authenticated = false;
     try {
       const decoded = await verifyFirebaseIdToken(rawToken);
       if (!decoded.uid || !decoded.email_verified) {
         res.status(401).json({ error: 'Verified authentication session required.' });
         return;
       }
+      authenticated = true;
       if (clientCategories.length === 0) {
         res.status(400).json({ error: 'Category options are required for AI classification.' });
         return;
       }
+      if (!allowAiRequest(`firebase:${decoded.uid}`, res)) return;
       const suggestion = await suggestTransactionCategoryWithAi({
         description,
         merchant,
@@ -1046,14 +1052,9 @@ export function registerApiRoutes(app: Express): void {
       });
       res.json(suggestion);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Authentication failed.';
-      const status =
-        msg.includes('GEMINI_API_KEY') ||
-        msg.includes('AI ') ||
-        msg.includes('Unable to parse')
-          ? 502
-          : 401;
-      res.status(status).json({ error: msg });
+      res.status(authenticated ? 502 : 401).json({
+        error: authenticated ? 'Unable to suggest a category right now.' : 'Authentication failed.',
+      });
     }
   });
 
@@ -1582,6 +1583,10 @@ export function registerApiRoutes(app: Express): void {
       return;
     }
 
+    if (hasOversizedAiContext(req.body?.advisorContext)) {
+      res.status(413).json({ error: 'Financial context is too large.' });
+      return;
+    }
     const goalStyle = String(req.body?.goalStyle ?? 'BALANCED').trim().slice(0, 40);
     const customFocus = String(req.body?.customFocus ?? '').trim().slice(0, 240);
     const rawContext = req.body?.advisorContext as BudgetAdvisorContextPayload | undefined;
@@ -1599,6 +1604,7 @@ export function registerApiRoutes(app: Express): void {
     );
 
     if (session) {
+      if (!allowAiRequest(`legacy:${session.userId}`, res)) return;
       try {
         const contextPayload = hasClientContext
           ? {
@@ -1613,28 +1619,29 @@ export function registerApiRoutes(app: Express): void {
         res.json(advice);
         return;
       } catch (err) {
-        const message =
-          err instanceof Error
-            ? err.message
-            : 'Unable to generate AI budget recommendations right now.';
-        const status = message.includes('Add at least one expense category') ? 400 : 502;
-        res.status(status).json({ error: message });
+        const needsCategory = err instanceof Error && err.message === 'Add at least one expense category before running the AI budget advisor.';
+        res.status(needsCategory ? 400 : 502).json({ error: needsCategory
+          ? 'Add at least one expense category before running the AI budget advisor.'
+          : 'Unable to generate budget recommendations right now.' });
         return;
       }
     }
 
+    let authenticated = false;
     try {
       const decoded = await verifyFirebaseIdToken(rawToken);
       if (!decoded.uid || !decoded.email_verified) {
         res.status(401).json({ error: 'Verified authentication session required.' });
         return;
       }
+      authenticated = true;
       if (!hasClientContext) {
         res.status(400).json({
           error: 'Expense spending context is required to generate tailored budget suggestions.',
         });
         return;
       }
+      if (!allowAiRequest(`firebase:${decoded.uid}`, res)) return;
       const advice = await adviseMonthlyBudgetWithAi(
         {
           ...rawContext,
@@ -1644,14 +1651,8 @@ export function registerApiRoutes(app: Express): void {
       );
       res.json(advice);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Authentication failed.';
-      const status =
-        msg.includes('GEMINI_API_KEY') ||
-        msg.includes('AI ') ||
-        msg.includes('Unable to parse')
-          ? 502
-          : 401;
-      res.status(status).json({ error: msg });
+      res.status(authenticated ? 502 : 401).json({ error: authenticated
+        ? 'Unable to generate budget recommendations right now.' : 'Authentication failed.' });
     }
   });
 
@@ -1681,6 +1682,10 @@ export function registerApiRoutes(app: Express): void {
       return;
     }
 
+    if (hasOversizedAiContext(req.body?.financialContext)) {
+      res.status(413).json({ error: 'Financial context is too large.' });
+      return;
+    }
     const question = String(req.body?.question ?? '').trim().slice(0, 800);
     if (!question) {
       res.status(400).json({ error: 'Please enter a financial question.' });
@@ -1703,6 +1708,7 @@ export function registerApiRoutes(app: Express): void {
       Array.isArray(clientContext.groundedFacts);
 
     if (session) {
+      if (!allowAiRequest(`legacy:${session.userId}`, res)) return;
       try {
         if (hasClientContext) {
           const safeFacts = clientContext.groundedFacts
@@ -1722,24 +1728,25 @@ export function registerApiRoutes(app: Express): void {
         res.json(reply);
         return;
       } catch (err) {
-        const message =
-          err instanceof Error ? err.message : 'Unable to query AI assistant right now.';
-        res.status(502).json({ error: message });
+        res.status(502).json({ error: 'Unable to query the AI assistant right now.' });
         return;
       }
     }
 
     // Fallback: verify Firebase ID token directly (for Firestore-first sessions)
+    let authenticated = false;
     try {
       const decoded = await verifyFirebaseIdToken(rawToken);
       if (!decoded.uid || !decoded.email_verified) {
         res.status(401).json({ error: 'Verified authentication session required.' });
         return;
       }
+      authenticated = true;
       if (!hasClientContext) {
         res.status(400).json({ error: 'Grounded financial context is required.' });
         return;
       }
+      if (!allowAiRequest(`firebase:${decoded.uid}`, res)) return;
       const safeFacts = clientContext.groundedFacts
         .slice(0, 6)
         .map((f: unknown) => String(f).slice(0, 220));
@@ -1752,9 +1759,8 @@ export function registerApiRoutes(app: Express): void {
       );
       res.json(reply);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Authentication failed.';
-      const status = msg.includes('GEMINI_API_KEY') ? 502 : 401;
-      res.status(status).json({ error: msg });
+      res.status(authenticated ? 502 : 401).json({ error: authenticated
+        ? 'Unable to query the AI assistant right now.' : 'Authentication failed.' });
     }
   });
 

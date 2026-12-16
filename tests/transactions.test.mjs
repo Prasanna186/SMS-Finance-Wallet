@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import express from 'express';
 
 test('transfer recycling isolates owners and restores both legs exactly once', async t => {
   const { buildLedgerForTransaction } = await import('../shared/financeEngine.ts');
   const cwd = process.cwd();
-  const temp = mkdtempSync(join(cwd, 'wallet-test-'));
+  const temp = mkdtempSync(join(tmpdir(), 'wallet-test-'));
   t.after(() => { process.chdir(cwd); rmSync(temp, { recursive: true }); });
   process.chdir(temp);
   const { loadDb, createSession } = await import('../server/store.ts');

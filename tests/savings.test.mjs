@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import express from 'express';
 import {goalPlan,goalError,recordSavings} from '../shared/savings.ts';
 import {walletDate} from '../shared/financeEngine.ts';
@@ -25,7 +26,7 @@ test('a full goal history is preserved',()=>{
 
 test('goals isolate users and preserve amounts, dates, notes and ledger balances',async t=>{
   const cwd=process.cwd();
-  const dir=mkdtempSync(join(cwd,'wallet-test-'));
+  const dir=mkdtempSync(join(tmpdir(),'wallet-test-'));
   t.after(()=>{process.chdir(cwd);rmSync(dir,{recursive:true});});
   process.chdir(dir);
   const {loadDb,createSession}=await import('../server/store.ts');
