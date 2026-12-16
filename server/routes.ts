@@ -2197,7 +2197,7 @@ export function registerApiRoutes(app: Express): void {
     }
 
     const bundle: WorkspaceBackupBundle = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       exportedAt: new Date().toISOString(),
       user: {
         name: user.name,
@@ -2210,6 +2210,8 @@ export function registerApiRoutes(app: Express): void {
       budgets: db.budgets.filter((b) => b.userId === uid),
       goals: db.goals.filter((g) => g.userId === uid),
       recurringPayments: db.recurringPayments.filter((r) => r.userId === uid),
+      recycled: (db.recycled ?? []).filter(t => t.userId === uid),
+      scenarios: db.scenarios.filter(s => s.userId === uid),
     };
     res.json(bundle);
   });
@@ -2233,6 +2235,7 @@ export function registerApiRoutes(app: Express): void {
       const existingRecIds = new Set(
         db.recurringPayments.filter((r) => r.userId === uid).map((r) => r.id)
       );
+      const existingScenarioIds = new Set(db.scenarios.filter(s => s.userId === uid).map(s => s.id));
 
       const newCats = clean.categories.filter((c) => !existingCatIds.has(c.id));
       const newAccs = clean.accounts.filter((a) => !existingAccIds.has(a.id));
@@ -2248,6 +2251,8 @@ export function registerApiRoutes(app: Express): void {
         newLedgers.push(...buildLedgerForTransaction(tx));
       }
       const newBudgets = clean.budgets.filter((b) => !existingBudIds.has(b.id));
+      const newRecycled = (clean.recycled ?? []).filter(t => !existingTxIds.has(t.id));
+      const newScenarios = (clean.scenarios ?? []).filter(s => !existingScenarioIds.has(s.id));
       const newGoals = clean.goals.filter((g) => !existingGoalIds.has(g.id));
       const newRecs = clean.recurringPayments.filter(
         (r) => !existingRecIds.has(r.id) && validAccountIds.has(r.accountId)
@@ -2256,17 +2261,26 @@ export function registerApiRoutes(app: Express): void {
       db.categories.push(...newCats);
       db.accounts.push(...newAccs);
       db.transactions.push(...newTxs);
+      (db.recycled ??= []).push(...newRecycled);
+      db.scenarios.push(...newScenarios);
       db.ledgerEntries.push(...newLedgers);
       db.budgets.push(...newBudgets);
       db.goals.push(...newGoals);
       db.recurringPayments.push(...newRecs);
 
       let preferencesRestored = false;
-      if (
-        user.preferences.monthlyIncomeTargetPaise === 0 &&
-        clean.user.preferences.monthlyIncomeTargetPaise > 0
-      ) {
-        user.preferences.monthlyIncomeTargetPaise = clean.user.preferences.monthlyIncomeTargetPaise;
+      if (req.query.preferences === '1') {
+        const prefs = clean.user.preferences;
+        user.preferences = {
+          ...user.preferences,
+          country: prefs.country,
+          currency: prefs.currency,
+          timezone: prefs.timezone,
+          dateFormat: prefs.dateFormat,
+          theme: prefs.theme,
+          monthlyIncomeTargetPaise: prefs.monthlyIncomeTargetPaise,
+          privacyHideBalances: prefs.privacyHideBalances,
+        };
         preferencesRestored = true;
       }
 
@@ -2278,7 +2292,7 @@ export function registerApiRoutes(app: Express): void {
         newTxs.length +
         newBudgets.length +
         newGoals.length +
-        newRecs.length;
+        newRecs.length + newRecycled.length + newScenarios.length;
 
       res.json({
         restoredAccounts: newAccs.length,
@@ -2287,6 +2301,8 @@ export function registerApiRoutes(app: Express): void {
         restoredBudgets: newBudgets.length,
         restoredGoals: newGoals.length,
         restoredRecurring: newRecs.length,
+        restoredRecycled: newRecycled.length,
+        restoredScenarios: newScenarios.length,
         totalRestored,
         preferencesRestored,
         message:

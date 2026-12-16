@@ -9,6 +9,7 @@ async function startServer() {
   const PORT = 3000;
 
   app.set('trust proxy', 1);
+  app.use('/api/v1/backup/restore', express.json({ limit: '20mb' }));
   app.use(express.json({ limit: '2mb' }));
 
   // Baseline security headers

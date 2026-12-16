@@ -542,7 +542,7 @@ export interface AnalyticsResponse {
 }
 
 export interface WorkspaceBackupBundle {
-  schemaVersion: 1;
+  schemaVersion: 1 | 2;
   exportedAt: string;
   user: {
     name: string;
@@ -555,6 +555,8 @@ export interface WorkspaceBackupBundle {
   budgets: BudgetRecord[];
   goals: SavingsGoalRecord[];
   recurringPayments: RecurringPaymentRecord[];
+  recycled?: TransactionRecord[];
+  scenarios?: ScenarioResult[];
 }
 
 export interface WorkspaceRestoreSummary {
@@ -564,6 +566,8 @@ export interface WorkspaceRestoreSummary {
   restoredBudgets: number;
   restoredGoals: number;
   restoredRecurring: number;
+  restoredRecycled?: number;
+  restoredScenarios?: number;
   totalRestored: number;
   preferencesRestored: boolean;
   message: string;

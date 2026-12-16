@@ -2895,8 +2895,14 @@ export function sanitizeWorkspaceBackupBundle(
     throw new Error('Invalid backup file: expected a JSON wallet backup object.');
   }
   const obj = raw as Record<string, unknown>;
-  if (obj.schemaVersion !== 1) {
+  if (obj.schemaVersion !== 1 && obj.schemaVersion !== 2) {
     throw new Error('Unsupported backup format version. Export a fresh backup and try again.');
+  }
+  for (const key of ['accounts', 'categories', 'transactions', 'budgets', 'goals', 'recurringPayments']) {
+    if (!Array.isArray(obj[key])) throw new Error(`Invalid backup: missing ${key}.`);
+  }
+  if (obj.schemaVersion === 2 && (!Array.isArray(obj.recycled) || !Array.isArray(obj.scenarios))) {
+    throw new Error('Invalid backup: missing recycled transactions or scenarios.');
   }
 
   const today = new Date().toISOString().slice(0, 10);
@@ -2947,13 +2953,14 @@ export function sanitizeWorkspaceBackupBundle(
   const accountIdMap = new Map<string, string>();
   const categoryIdMap = new Map<string, string>();
 
-  const rawCategories = Array.isArray(obj.categories) ? obj.categories.slice(0, 100) : [];
+  const rawCategories = Array.isArray(obj.categories) ? obj.categories : [];
   const categories: CategoryRecord[] = [];
   for (const item of rawCategories) {
     if (!item || typeof item !== 'object') continue;
     const c = item as Record<string, unknown>;
     const rawId = typeof c.id === 'string' ? c.id.trim() : '';
-    const id = isValidRecordId(rawId) ? rawId : generateId('cat');
+    if (!isValidRecordId(rawId)) continue;
+    const id = rawId;
     if (rawId) categoryIdMap.set(rawId, id);
     const name = String(c.name ?? '').trim().slice(0, 80);
     if (!name) continue;
@@ -2974,13 +2981,14 @@ export function sanitizeWorkspaceBackupBundle(
     });
   }
 
-  const rawAccounts = Array.isArray(obj.accounts) ? obj.accounts.slice(0, 100) : [];
+  const rawAccounts = Array.isArray(obj.accounts) ? obj.accounts : [];
   const accounts: AccountRecord[] = [];
   for (const item of rawAccounts) {
     if (!item || typeof item !== 'object') continue;
     const a = item as Record<string, unknown>;
     const rawId = typeof a.id === 'string' ? a.id.trim() : '';
-    const id = isValidRecordId(rawId) ? rawId : generateId('acc');
+    if (!isValidRecordId(rawId)) continue;
+    const id = rawId;
     if (rawId) accountIdMap.set(rawId, id);
     const name = String(a.name ?? '').trim().slice(0, 120);
     if (!name) continue;
@@ -3033,13 +3041,17 @@ export function sanitizeWorkspaceBackupBundle(
     return categoryIdMap.get(trimmed) ?? (isValidRecordId(trimmed) ? trimmed : undefined);
   };
 
-  const rawTxs = Array.isArray(obj.transactions) ? obj.transactions.slice(0, 1500) : [];
+  const activeRaw = Array.isArray(obj.transactions) ? obj.transactions : [];
+  const recycledRaw = obj.schemaVersion === 2 && Array.isArray(obj.recycled) ? obj.recycled : [];
+  const rawTxs = [...activeRaw, ...recycledRaw];
   const transactions: TransactionRecord[] = [];
-  for (const item of rawTxs) {
+  const recycled: TransactionRecord[] = [];
+  for (const [index, item] of rawTxs.entries()) {
     if (!item || typeof item !== 'object') continue;
     const t = item as Record<string, unknown>;
     const rawId = typeof t.id === 'string' ? t.id.trim() : '';
-    const id = isValidRecordId(rawId) ? rawId : generateId('tx');
+    if (!isValidRecordId(rawId) || rawId.startsWith('recycle_') || !VALID_TX_TYPES.has(t.type as TransactionRecord['type'])) continue;
+    const id = rawId;
     const accountId = mapAccountRef(t.accountId);
     if (!accountId) continue;
     const txType = VALID_TX_TYPES.has(t.type as TransactionRecord['type'])
@@ -3049,6 +3061,8 @@ export function sanitizeWorkspaceBackupBundle(
     if (txType !== 'ADJUSTMENT' && amountPaise <= 0) continue;
 
     const toAccountId = mapAccountRef(t.toAccountId);
+    if ((txType === 'TRANSFER' || txType === 'CREDIT_CARD_PAYMENT') && !toAccountId) continue;
+    if (Array.isArray(t.splits) && t.splits.length > 20) continue;
     const transferGroupId =
       typeof t.transferGroupId === 'string' && isValidRecordId(t.transferGroupId.trim())
         ? t.transferGroupId.trim()
@@ -3076,7 +3090,7 @@ export function sanitizeWorkspaceBackupBundle(
       }
     }
 
-    transactions.push({
+    (index < activeRaw.length ? transactions : recycled).push({
       id,
       userId: targetUserId,
       accountId,
@@ -3111,13 +3125,15 @@ export function sanitizeWorkspaceBackupBundle(
     });
   }
 
-  const rawBudgets = Array.isArray(obj.budgets) ? obj.budgets.slice(0, 100) : [];
+  const rawBudgets = Array.isArray(obj.budgets) ? obj.budgets : [];
   const budgets: BudgetRecord[] = [];
   for (const item of rawBudgets) {
     if (!item || typeof item !== 'object') continue;
     const b = item as Record<string, unknown>;
+    if (Array.isArray(b.categoryLimits) && b.categoryLimits.length > 50) continue;
     const rawId = typeof b.id === 'string' ? b.id.trim() : '';
-    const id = isValidRecordId(rawId) ? rawId : generateId('bud');
+    if (!isValidRecordId(rawId)) continue;
+    const id = rawId;
     const totalLimitPaise = safeInt(b.totalLimitPaise, 0);
     if (totalLimitPaise <= 0) continue;
     const monthKey = String(b.monthKey ?? today.slice(0, 7)).trim().slice(0, 10);
@@ -3132,7 +3148,6 @@ export function sanitizeWorkspaceBackupBundle(
       carryOverUnused: Boolean(b.carryOverUnused),
       categoryLimits: Array.isArray(b.categoryLimits)
         ? b.categoryLimits
-            .slice(0, 50)
             .map((cl) => {
               const row = (cl && typeof cl === 'object' ? cl : {}) as Record<string, unknown>;
               return {
@@ -3146,13 +3161,15 @@ export function sanitizeWorkspaceBackupBundle(
     });
   }
 
-  const rawGoals = Array.isArray(obj.goals) ? obj.goals.slice(0, 100) : [];
+  const rawGoals = Array.isArray(obj.goals) ? obj.goals : [];
   const goals: SavingsGoalRecord[] = [];
   for (const item of rawGoals) {
     if (!item || typeof item !== 'object') continue;
     const g = item as Record<string, unknown>;
+    if (Array.isArray(g.contributions) && g.contributions.length > 200) continue;
     const rawId = typeof g.id === 'string' ? g.id.trim() : '';
-    const id = isValidRecordId(rawId) ? rawId : generateId('goal');
+    if (!isValidRecordId(rawId)) continue;
+    const id = rawId;
     const name = String(g.name ?? '').trim().slice(0, 120);
     const targetAmountPaise = safeInt(g.targetAmountPaise, 0);
     if (!name || targetAmountPaise <= 0) continue;
@@ -3167,7 +3184,7 @@ export function sanitizeWorkspaceBackupBundle(
       savedAmountPaise: Math.max(0, safeInt(g.savedAmountPaise, 0)),
       targetDate: safeIsoDate(g.targetDate, today),
       contributions: Array.isArray(g.contributions)
-        ? g.contributions.slice(0, 200).map((c) => {
+        ? g.contributions.map((c) => {
             const ct = (c && typeof c === 'object' ? c : {}) as Record<string, unknown>;
             return {
               id: isValidRecordId(ct.id) ? String(ct.id) : generateId('gc'),
@@ -3183,13 +3200,14 @@ export function sanitizeWorkspaceBackupBundle(
     });
   }
 
-  const rawRecs = Array.isArray(obj.recurringPayments) ? obj.recurringPayments.slice(0, 100) : [];
+  const rawRecs = Array.isArray(obj.recurringPayments) ? obj.recurringPayments : [];
   const recurringPayments: RecurringPaymentRecord[] = [];
   for (const item of rawRecs) {
     if (!item || typeof item !== 'object') continue;
     const r = item as Record<string, unknown>;
     const rawId = typeof r.id === 'string' ? r.id.trim() : '';
-    const id = isValidRecordId(rawId) ? rawId : generateId('rec');
+    if (!isValidRecordId(rawId)) continue;
+    const id = rawId;
     const name = String(r.name ?? '').trim().slice(0, 120);
     const accountId = mapAccountRef(r.accountId);
     const amountPaise = safeInt(r.amountPaise, 0);
@@ -3218,8 +3236,65 @@ export function sanitizeWorkspaceBackupBundle(
     });
   }
 
+  const scenarioTypes = new Set(['MAJOR_PURCHASE', 'SALARY_CHANGE', 'JOB_GAP', 'RELOCATION', 'SAVINGS_BOOST', 'NEW_EMI', 'VACATION']);
+  const rawScenarios = obj.schemaVersion === 2 && Array.isArray(obj.scenarios) ? obj.scenarios : [];
+  const scenarios: ScenarioResult[] = [];
+  for (const item of rawScenarios) {
+    if (!item || typeof item !== 'object') continue;
+    const s = item as Record<string, unknown>;
+    const input = s.input as Record<string, unknown> | undefined;
+    if (!isValidRecordId(s.id) || !input || !scenarioTypes.has(String(input.scenarioType))) continue;
+    scenarios.push({
+      id: s.id,
+      userId: targetUserId,
+      input: {
+        name: String(input.name ?? 'Custom Scenario').slice(0, 120),
+        scenarioType: input.scenarioType as ScenarioInput['scenarioType'],
+        ...(typeof input.amountPaise === 'number' ? { amountPaise: safeInt(input.amountPaise) } : {}),
+        ...(typeof input.monthlyDeltaPaise === 'number' ? { monthlyDeltaPaise: safeInt(input.monthlyDeltaPaise) } : {}),
+        ...(typeof input.durationMonths === 'number' ? { durationMonths: safeInt(input.durationMonths) } : {}),
+        ...(typeof input.salaryChangePct === 'number' && Number.isFinite(input.salaryChangePct) ? { salaryChangePct: input.salaryChangePct } : {}),
+        ...(typeof input.targetDate === 'string' ? { targetDate: input.targetDate.slice(0, 20) } : {}),
+        ...(mapAccountRef(input.paymentAccountId) ? { paymentAccountId: mapAccountRef(input.paymentAccountId) } : {}),
+      },
+      baselineMonthEndPaise: safeInt(s.baselineMonthEndPaise),
+      simulatedMonthEndPaise: safeInt(s.simulatedMonthEndPaise),
+      impactDeltaPaise: safeInt(s.impactDeltaPaise),
+      monthsToRebuildSavings: Math.max(0, safeInt(s.monthsToRebuildSavings)),
+      affordableNow: Boolean(s.affordableNow),
+      recommendedPurchaseDate: String(s.recommendedPurchaseDate ?? '').slice(0, 20),
+      summaryPoints: Array.isArray(s.summaryPoints) ? s.summaryPoints.map(p => String(p).slice(0, 300)).slice(0, 15) : [],
+      trajectory: Array.isArray(s.trajectory) ? s.trajectory.slice(0, 36).map(p => ({
+        monthLabel: String(p?.monthLabel ?? '').slice(0, 40),
+        baselineBalancePaise: safeInt(p?.baselineBalancePaise),
+        simulatedBalancePaise: safeInt(p?.simulatedBalancePaise),
+      })) : [],
+      createdAt: typeof s.createdAt === 'string' ? s.createdAt : nowIso,
+    });
+  }
+
+  const collections: Array<[string, unknown[], Array<{ id: string }>]> = [
+    ['accounts', rawAccounts, accounts], ['categories', rawCategories, categories],
+    ['transactions', activeRaw, transactions], ['recycled transactions', recycledRaw, recycled],
+    ['budgets', rawBudgets, budgets], ['goals', rawGoals, goals],
+    ['recurring payments', rawRecs, recurringPayments], ['scenarios', rawScenarios, scenarios],
+  ];
+  for (const [name, rawRows, rows] of collections) {
+    if (rows.length !== rawRows.length || new Set(rows.map(row => row.id)).size !== rows.length) {
+      throw new Error(`Backup contains invalid or duplicate ${name}. No records were restored.`);
+    }
+  }
+  if (new Set([...transactions, ...recycled].map(t => t.id)).size !== transactions.length + recycled.length) {
+    throw new Error('Backup contains duplicate transaction IDs. No records were restored.');
+  }
+  const accountIds = new Set(accounts.map(a => a.id));
+  if ([...transactions, ...recycled, ...recurringPayments].some(t => !accountIds.has(t.accountId)) ||
+      [...transactions, ...recycled].some(t => t.toAccountId && !accountIds.has(t.toAccountId))) {
+    throw new Error('Backup references an account that is missing from the file.');
+  }
+
   return {
-    schemaVersion: 1,
+    schemaVersion: obj.schemaVersion,
     exportedAt: typeof obj.exportedAt === 'string' ? obj.exportedAt : nowIso,
     user: {
       name: String(rawUser.name ?? '').trim().slice(0, 120),
@@ -3232,6 +3307,8 @@ export function sanitizeWorkspaceBackupBundle(
     budgets,
     goals,
     recurringPayments,
+    recycled,
+    scenarios,
   };
 }
 

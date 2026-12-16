@@ -702,10 +702,10 @@ export const api = {
       ? firestoreDb.exportBackup()
       : request<WorkspaceBackupBundle>('/api/v1/backup/export'),
 
-  restoreBackup: (bundle: unknown) =>
+  restoreBackup: (bundle: unknown, restorePreferences = false) =>
     isFirestoreSession()
-      ? firestoreDb.restoreBackup(bundle)
-      : request<WorkspaceRestoreSummary>('/api/v1/backup/restore', {
+      ? firestoreDb.restoreBackup(bundle, restorePreferences)
+      : request<WorkspaceRestoreSummary>(`/api/v1/backup/restore?preferences=${restorePreferences ? '1' : '0'}`, {
           method: 'POST',
           body: JSON.stringify(bundle),
         }),

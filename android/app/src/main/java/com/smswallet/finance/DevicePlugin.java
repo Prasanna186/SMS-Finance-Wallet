@@ -1,6 +1,11 @@
 package com.smswallet.finance;
 
 import android.content.SharedPreferences;
+import android.content.Intent;
+import android.app.Activity;
+import androidx.activity.result.ActivityResult;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import android.os.Build;
 import com.getcapacitor.*;
 import com.getcapacitor.annotation.*;
@@ -11,6 +16,41 @@ import java.util.concurrent.TimeUnit;
     @Permission(alias="notifications", strings={"android.permission.POST_NOTIFICATIONS"})
 })
 public class DevicePlugin extends Plugin {
+    @PluginMethod public void saveBackup(PluginCall call) {
+        if (call.getString("content") == null) {
+            call.reject("Backup content is missing.");
+            return;
+        }
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/json");
+        intent.putExtra(Intent.EXTRA_TITLE, call.getString("filename", "wallet-backup.json"));
+        try {
+            startActivityForResult(call, intent, "writeBackup");
+        } catch (Exception e) {
+            call.reject("Unable to open the document picker.");
+        }
+    }
+
+    @ActivityCallback private void writeBackup(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null ||
+            result.getData().getData() == null) {
+            call.reject("Backup save cancelled.", "CANCELLED");
+            return;
+        }
+        android.net.Uri destination = result.getData().getData();
+        new Thread(() -> {
+            try (OutputStream stream = getContext().getContentResolver().openOutputStream(destination)) {
+                if (stream == null) throw new java.io.IOException("Cannot open destination");
+                stream.write(call.getString("content", "").getBytes(StandardCharsets.UTF_8));
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("Unable to write the backup file.");
+            }
+        }).start();
+    }
+
     private SharedPreferences prefs() {
         return getContext().getSharedPreferences("wallet_device",0);
     }

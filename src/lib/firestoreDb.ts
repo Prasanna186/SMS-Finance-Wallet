@@ -405,11 +405,12 @@ function markLocalFirestoreWrite(): void {
 async function commitOperationsInChunks(
   uid: string,
   ops: Array<(batch: WriteBatch) => void>,
-  opPath: string
+  opPath: string,
+  chunkSize = 350
 ): Promise<void> {
   if (ops.length === 0) return;
   markLocalFirestoreWrite();
-  const CHUNK = 350;
+  const CHUNK = chunkSize;
   for (let i = 0; i < ops.length; i += CHUNK) {
     const slice = ops.slice(i, i + CHUNK);
     const batch = writeBatch(db);
@@ -2767,7 +2768,7 @@ export const firestoreDb = {
     if (!user) throw new Error('User profile not found.');
 
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
       exportedAt: new Date().toISOString(),
       user: {
         name: user.name,
@@ -2780,10 +2781,12 @@ export const firestoreDb = {
       budgets: store.budgets.filter((b) => b.userId === uid),
       goals: store.goals.filter((g) => g.userId === uid),
       recurringPayments: store.recurringPayments.filter((r) => r.userId === uid),
+      recycled: (store.recycled ?? []).filter((t) => t.userId === uid),
+      scenarios: store.scenarios.filter((s) => s.userId === uid),
     };
   },
 
-  async restoreBackup(rawBundle: unknown): Promise<WorkspaceRestoreSummary> {
+  async restoreBackup(rawBundle: unknown, restorePreferences = false): Promise<WorkspaceRestoreSummary> {
     const { uid, store } = await ensureStoreLoaded();
     const user = store.users.find((u) => u.id === uid);
     if (!user) throw new Error('User profile not found.');
@@ -2797,6 +2800,7 @@ export const firestoreDb = {
     const existingBudIds = new Set(store.budgets.map((b) => b.id));
     const existingGoalIds = new Set(store.goals.map((g) => g.id));
     const existingRecIds = new Set(store.recurringPayments.map((r) => r.id));
+    const existingScenarioIds = new Set(store.scenarios.map((s) => s.id));
 
     const newCats = clean.categories.filter((c) => !existingCatIds.has(c.id));
     const newAccs = clean.accounts.filter((a) => !existingAccIds.has(a.id));
@@ -2808,10 +2812,15 @@ export const firestoreDb = {
         (!t.toAccountId || validAccountIds.has(t.toAccountId))
     );
     const newLedgers: LedgerEntry[] = [];
+    const ledgersByTransaction = new Map<string, LedgerEntry[]>();
     for (const tx of newTxs) {
-      newLedgers.push(...buildLedgerForTransaction(tx));
+      const entries = buildLedgerForTransaction(tx);
+      ledgersByTransaction.set(tx.id, entries);
+      newLedgers.push(...entries);
     }
     const newBudgets = clean.budgets.filter((b) => !existingBudIds.has(b.id));
+    const newRecycled = (clean.recycled ?? []).filter(t => !existingTxIds.has(t.id));
+    const newScenarios = (clean.scenarios ?? []).filter(s => !existingScenarioIds.has(s.id));
     const newGoals = clean.goals.filter((g) => !existingGoalIds.has(g.id));
     const newRecs = clean.recurringPayments.filter(
       (r) => !existingRecIds.has(r.id) && validAccountIds.has(r.accountId)
@@ -2824,10 +2833,19 @@ export const firestoreDb = {
       ops.push((b) => b.set(doc(db, 'users', uid, 'accounts', a.id), toAccountDoc(a, true)));
     }
     for (const t of newTxs) {
-      ops.push((b) => b.set(doc(db, 'users', uid, 'transactions', t.id), toTransactionDoc(t, true)));
+      ops.push((b) => {
+        b.set(doc(db, 'users', uid, 'transactions', t.id), toTransactionDoc(t, true));
+        for (const l of ledgersByTransaction.get(t.id) ?? []) {
+          b.set(doc(db, 'users', uid, 'ledgerEntries', l.id), toLedgerEntryDoc(l));
+        }
+      });
     }
-    for (const l of newLedgers) {
-      ops.push((b) => b.set(doc(db, 'users', uid, 'ledgerEntries', l.id), toLedgerEntryDoc(l)));
+    for (const t of newRecycled) {
+      const archived = { ...t, id: 'recycle_' + t.id };
+      ops.push((b) => b.set(doc(db, 'users', uid, 'transactions', archived.id), toTransactionDoc(archived, true)));
+    }
+    for (const s of newScenarios) {
+      ops.push((b) => b.set(doc(db, 'users', uid, 'scenarios', s.id), toScenarioDoc(s)));
     }
     for (const bg of newBudgets) {
       ops.push((b) => b.set(doc(db, 'users', uid, 'budgets', bg.id), toBudgetDoc(bg, true)));
@@ -2839,16 +2857,20 @@ export const firestoreDb = {
       ops.push((b) => b.set(doc(db, 'users', uid, 'recurringPayments', r.id), toRecurringDoc(r, true)));
     }
 
-    await commitOperationsInChunks(uid, ops, 'backupRestore');
+    await commitOperationsInChunks(uid, ops, 'backupRestore', 100);
 
     let preferencesRestored = false;
-    if (
-      user.preferences.monthlyIncomeTargetPaise === 0 &&
-      clean.user.preferences.monthlyIncomeTargetPaise > 0
-    ) {
+    if (restorePreferences) {
+      const prefs = clean.user.preferences;
       user.preferences = {
         ...user.preferences,
-        monthlyIncomeTargetPaise: clean.user.preferences.monthlyIncomeTargetPaise,
+        country: prefs.country,
+        currency: prefs.currency,
+        timezone: prefs.timezone,
+        dateFormat: prefs.dateFormat,
+        theme: prefs.theme,
+        monthlyIncomeTargetPaise: prefs.monthlyIncomeTargetPaise,
+        privacyHideBalances: prefs.privacyHideBalances,
       };
       await syncUserPreferencesToFirestore(user);
       preferencesRestored = true;
@@ -2857,6 +2879,8 @@ export const firestoreDb = {
     store.categories.push(...newCats);
     store.accounts.push(...newAccs);
     store.transactions.push(...newTxs);
+    (store.recycled ??= []).push(...newRecycled);
+    store.scenarios.push(...newScenarios);
     store.ledgerEntries.push(...newLedgers);
     store.budgets.push(...newBudgets);
     store.goals.push(...newGoals);
@@ -2868,7 +2892,7 @@ export const firestoreDb = {
       newTxs.length +
       newBudgets.length +
       newGoals.length +
-      newRecs.length;
+      newRecs.length + newRecycled.length + newScenarios.length;
 
     return {
       restoredAccounts: newAccs.length,
@@ -2877,6 +2901,8 @@ export const firestoreDb = {
       restoredBudgets: newBudgets.length,
       restoredGoals: newGoals.length,
       restoredRecurring: newRecs.length,
+      restoredRecycled: newRecycled.length,
+      restoredScenarios: newScenarios.length,
       totalRestored,
       preferencesRestored,
       message:

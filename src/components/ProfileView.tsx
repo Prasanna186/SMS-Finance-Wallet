@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import {
   ArrowRight,
   CheckCircle2,
@@ -11,7 +12,7 @@ import {
   RotateCcw,
   Upload,
 } from 'lucide-react';
-import { DEMO_ID_PREFIX } from '../../shared/financeEngine.ts';
+import { DEMO_ID_PREFIX, sanitizeWorkspaceBackupBundle } from '../../shared/financeEngine.ts';
 import type {
   AccountRecord,
   DashboardResponse,
@@ -20,6 +21,7 @@ import type {
   TransactionRecord,
   UserProfile,
   WorkspaceRestoreSummary,
+  WorkspaceBackupBundle,
 } from '../../shared/types.ts';
 import { api } from '../lib/api.ts';
 import {
@@ -46,6 +48,9 @@ interface ProfileViewProps {
 }
 
 const COUNTRY_OPTIONS = ['India', 'United States', 'United Kingdom', 'Singapore', 'UAE'];
+const backupDevice = registerPlugin<{
+  saveBackup(options: { filename: string; content: string }): Promise<void>;
+}>('WalletDevice');
 const TIMEZONE_OPTIONS = [
   { value: 'Asia/Kolkata', label: 'Asia/Kolkata (IST, UTC+5:30)' },
   { value: 'UTC', label: 'UTC' },
@@ -94,6 +99,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [backupBusy, setBackupBusy] = useState(false);
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [restoreSummary, setRestoreSummary] = useState<WorkspaceRestoreSummary | null>(null);
+  const [pendingBackup, setPendingBackup] = useState<WorkspaceBackupBundle | null>(null);
+  const [restorePreferences, setRestorePreferences] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loginHistory, setLoginHistory] = useState<FirestoreLoginHistoryItem[]>([]);
@@ -238,12 +245,21 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setBackupBusy(true);
     try {
       const bundle = await api.exportBackup();
-      const jsonText = JSON.stringify(bundle, null, 2);
+      const jsonText = JSON.stringify(bundle);
       const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+      if (blob.size > 20 * 1024 * 1024) {
+        throw new Error('This wallet exceeds the 20 MB backup limit.');
+      }
+      const filename = `sms-finance-wallet-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      if (Capacitor.getPlatform() === 'android') {
+        await backupDevice.saveBackup({ filename, content: jsonText });
+        setStatusMsg('Backup saved to your selected location.');
+        return;
+      }
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `sms-finance-wallet-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -252,6 +268,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         `Backup downloaded (${bundle.accounts.length} accounts, ${bundle.transactions.length} transactions).`
       );
     } catch (err) {
+      if (typeof err === 'object' && err !== null && 'code' in err && err.code === 'CANCELLED') return;
       setErrorMsg(err instanceof Error ? err.message : 'Unable to export backup.');
     } finally {
       setBackupBusy(false);
@@ -266,9 +283,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setErrorMsg(null);
     setStatusMsg(null);
     setRestoreSummary(null);
+    setPendingBackup(null);
+    setRestorePreferences(false);
 
-    if (file.size > 5 * 1024 * 1024) {
-      setErrorMsg('Backup file exceeds the 5 MB limit.');
+    if (file.size > 20 * 1024 * 1024) {
+      setErrorMsg('Backup file exceeds the 20 MB limit.');
       return;
     }
 
@@ -276,24 +295,28 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     try {
       const rawText = await file.text();
       const parsed: unknown = JSON.parse(rawText);
-      const summary = await api.restoreBackup(parsed);
+      setPendingBackup(sanitizeWorkspaceBackupBundle(parsed, user.id));
+    } catch (err) {
+      setErrorMsg(err instanceof SyntaxError ? 'This file is not valid JSON.' : err instanceof Error ? err.message : 'Unable to read backup file.');
+    } finally {
+      setRestoreBusy(false);
+    }
+  };
+
+  const handleConfirmRestore = async () => {
+    if (!pendingBackup || restoreBusy) return;
+    setErrorMsg(null);
+    setStatusMsg(null);
+    setRestoreBusy(true);
+    try {
+      const summary = await api.restoreBackup(pendingBackup, restorePreferences);
       setRestoreSummary(summary);
+      setPendingBackup(null);
       api.refreshCloudCache();
       const meRes = await api.getMe();
       onUserUpdated(meRes.user);
       await onRefresh?.();
-      const totalRestored =
-        summary.restoredAccounts +
-        summary.restoredCategories +
-        summary.restoredTransactions +
-        summary.restoredBudgets +
-        summary.restoredGoals +
-        summary.restoredRecurring;
-      setStatusMsg(
-        totalRestored > 0
-          ? `Restored ${summary.restoredAccounts} accounts and ${summary.restoredTransactions} transactions.`
-          : 'Backup verified — all records are already up to date.'
-      );
+      setStatusMsg(summary.message);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to restore backup file.');
     } finally {
@@ -541,6 +564,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <h2 className="font-display mb-3 text-base font-semibold text-[#172033] dark:text-[#F3F6FC]">
               Data &amp; Backup
             </h2>
+            <p className="mb-3 text-xs text-[#64748B] dark:text-[#A4B1C4]">
+              Save a private JSON copy for recovery. Backup files are unencrypted.
+            </p>
 
             <input
               ref={restoreInputRef}
@@ -651,6 +677,42 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 </div>
               )}
             </div>
+
+            {pendingBackup && (
+              <div className="mt-3 space-y-3 rounded-xl border border-[#CBD5E1] p-3 text-xs dark:border-[#26364D]">
+                <h3 className="text-sm font-semibold">Review backup</h3>
+                <p>Backup version {pendingBackup.schemaVersion} · {formatShortDate(pendingBackup.exportedAt.slice(0, 10))}</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {[
+                    ['Accounts', pendingBackup.accounts.length],
+                    ['Categories', pendingBackup.categories.length],
+                    ['Transactions', pendingBackup.transactions.length],
+                    ['Recycle bin', pendingBackup.recycled?.length ?? 0],
+                    ['Budgets', pendingBackup.budgets.length],
+                    ['Goals', pendingBackup.goals.length],
+                    ['Recurring payments', pendingBackup.recurringPayments.length],
+                    ['Saved scenarios', pendingBackup.scenarios?.length ?? 0],
+                  ].map(([label, count]) => (
+                    <div key={label} className="rounded-lg bg-black/5 px-2 py-2 dark:bg-white/5">
+                      <span className="block font-semibold">{count}</span>{label}
+                    </div>
+                  ))}
+                </div>
+                <p>Existing records with matching IDs are kept. Only missing records are added.</p>
+                {pendingBackup.schemaVersion === 1 && <p>This older backup does not include the recycle bin or saved scenarios.</p>}
+                <label className="flex items-start gap-2">
+                  <input type="checkbox" checked={restorePreferences} onChange={e => setRestorePreferences(e.target.checked)} />
+                  Restore display, region and income preferences
+                </label>
+                <p>Keep this JSON file private. It contains financial information.</p>
+                <div className="flex gap-3">
+                  <button type="button" disabled={restoreBusy} onClick={() => void handleConfirmRestore()} className="rounded-lg bg-[#0B1F4D] px-3 py-2 font-semibold text-white disabled:opacity-50">
+                    {restoreBusy ? 'Restoring...' : 'Confirm restore'}
+                  </button>
+                  <button type="button" disabled={restoreBusy} onClick={() => setPendingBackup(null)} className="rounded-lg border px-3 py-2">Cancel</button>
+                </div>
+              </div>
+            )}
 
             {restoreSummary && (
               <p className="mt-3 border-t border-[#E2E8F0] pt-2.5 text-[11px] text-[#64748B] dark:border-[#26364D] dark:text-[#A4B1C4]">
