@@ -1,3 +1,4 @@
+import { CardWallet } from './CardWallet';
 import { cardBilling } from '../../shared/cardBilling.ts';
 import { walletDate } from '../../shared/financeEngine.ts';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -700,6 +701,8 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
   const [emiAmountInr, setEmiAmountInr] = useState('');
   const [includeInTotals, setIncludeInTotals] = useState(true);
 
+  const [selectedCardId, setSelectedCardId] = useState("");
+  const [detailCardId, setDetailCardId] = useState<string|null>(null);
   const [flippedCards, setFlippedCards] = useState<Record<string, boolean>>({});
   const [flipSoundEnabled, setFlipSoundEnabled] = useState<boolean>(() => {
     try {
@@ -1023,6 +1026,8 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
       setEmiAmountInr('');
       setManualNetworkChosen(false);
       setShowAdd(false);
+      setDetailCardId(res.account.id);
+      setSelectedCardId(res.account.id);
       setPendingFocusCardId(res.account.id);
       setStatusMsg('Credit card inserted! Double-tap the card anytime to view limits & valid dates.');
       onRefresh();
@@ -1277,43 +1282,19 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
         </div>
       )}
 
-      {creditCards.length > 0 && !showAdd && (
-        <section aria-label="Card balances" className="fw-card overflow-hidden">
-          <div className="wallet-summary p-5 text-white">
-            <p className="text-sm text-emerald-100">Total outstanding · {creditCards.length} cards</p>
-            <p className="mt-1 text-3xl font-semibold">{money(creditCards.reduce((sum,c)=>sum+Math.max(0,-(c.currentBalancePaise ?? c.openingBalancePaise)),0))}</p>
-          </div>
-          <div className="divide-y divide-slate-200 dark:divide-slate-700">
-            {creditCards.map(card=>{
-              const {billing,nextDueIso,outstandingPaise} = computeCardMetrics(card);
-              return <div key={card.id} className="space-y-3 p-4 sm:p-5">
-                <button type="button" className="flex w-full flex-wrap items-center justify-between gap-2 text-left"
-                  onClick={()=>cardSectionRefs.current[card.id]?.scrollIntoView({block:'start'})}>
-                  <span className="font-semibold">{card.name} · ••{card.accountMask.slice(-4)} ›</span>
-                  <strong>{money(outstandingPaise)}</strong>
-                </button>
-                <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
-                  <div><p className="text-xs text-slate-500 dark:text-slate-300">Estimated billed</p><strong>{card.statementDay ? money(billing.billed) : 'Set bill date'}</strong></div>
-                  <div><p className="text-xs text-slate-500 dark:text-slate-300">Unbilled</p><strong>{card.statementDay ? money(billing.unbilled) : '—'}</strong></div>
-                  <div className="col-span-2 sm:col-span-1"><p className="text-xs text-slate-500 dark:text-slate-300">Next payment date</p><strong>{nextDueIso ? formatShortDate(nextDueIso,dateFormat) : 'Not configured'}</strong></div>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <button className="fw-btn-secondary min-h-10 px-3 text-sm" onClick={()=>cardSectionRefs.current[card.id]?.scrollIntoView({block:'start'})}>Card details</button>
-                  <button className="fw-btn-primary min-h-10 px-3 text-sm" onClick={()=>openPayment(card,card.statementDay ? billing.billed : 0)}>Record payment</button>
-                </div>
-                {card.statementDay && billing.history.length > 0 && <details>
-                  <summary className="cursor-pointer py-2 text-sm font-medium">Billing history</summary>
-                  {billing.history.map(cycle=><div key={cycle.cycleKey} className="flex flex-wrap justify-between gap-2 border-t border-slate-400/25 py-2 text-sm">
-                    <span>{cycle.cycleTitle} · {cycle.status}<small className="block">{cycle.rangeLabel}</small></span>
-                    <span className="text-right">{money(cycle.netBilledPaise)} remaining<small className="block">{money(cycle.chargesPaise)} charged</small></span>
-                  </div>)}
-                </details>}
-              </div>;
-            })}
-          </div>
-          <p className="px-4 pb-4 text-xs text-slate-500 dark:text-slate-300">Estimates apply payments and refunds to the oldest debt first. Opening debt counts as billed. Check the issuer’s statement for the exact amount due.</p>
-        </section>
-      )}
+      {creditCards.length > 0 && !showAdd && (()=>{
+        const card=creditCards.find(c=>c.id===selectedCardId) ?? creditCards[0];
+        const visual=buildCardVisualStyle(card.cardColor,creditCards.indexOf(card));
+        const {billing,nextDueIso,outstandingPaise}=computeCardMetrics(card);
+        const face=<div className={["relative isolate flex aspect-[1.586/1] flex-col justify-between overflow-hidden rounded-[19px] border p-[6%] shadow-xl",visual.primaryText,visual.surfaceBorder].join(" ")} style={{background:visual.gradientBg}}>
+          <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"><div className="absolute inset-0 bg-[linear-gradient(125deg,transparent_20%,rgba(255,255,255,0.18)_45%,transparent_65%)]"/><ContactlessWavesOverlay lightSurface={visual.isLightSurface}/></div>
+          <div className="flex items-start justify-between gap-2"><span className="truncate text-base font-bold sm:text-xl">{card.institution}</span><span className="text-[10px] uppercase tracking-widest">Credit</span></div>
+          <div className="space-y-2"><GoldEmvChip chipId={"wallet-"+card.id} className="h-8 w-11"/><div className="font-mono text-sm tracking-widest sm:text-lg">•••• &nbsp;•••• &nbsp;•••• &nbsp;{card.accountMask?.slice(-4)||"••••"}</div></div>
+          <div className="flex items-end justify-between gap-2"><div className="min-w-0"><p className="text-[9px] uppercase tracking-widest opacity-70">Card name</p><p className="truncate text-xs font-semibold uppercase tracking-wider">{card.name}</p></div><NetworkBadge network={card.cardNetwork} lightSurface={visual.isLightSurface}/></div>
+        </div>;
+        return <CardWallet cards={creditCards} selected={card} history={card.statementDay?billing.history:[]} select={setSelectedCardId} face={face} outstanding={outstandingPaise} billed={card.statementDay?billing.billed:undefined} nextDue={nextDueIso} hidden={hideBalances} dateFormat={dateFormat}
+          pay={()=>openPayment(card,card.statementDay?billing.billed:0)} manage={()=>{setDetailCardId(card.id);setPendingFocusCardId(card.id);}}/>;
+      })()}
       {/* Add Credit Card Form — Clean Structured Row Order */}
       <AnimatePresence>
         {showAdd && (
@@ -1696,7 +1677,8 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                 aria-label={`${card.name} credit card`}
                 className="fw-card scroll-mt-20 p-4 sm:p-6"
               >
-                <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
+                <button type="button" className="flex w-full items-center justify-between text-left" aria-expanded={detailCardId===card.id} onClick={()=>setDetailCardId(detailCardId===card.id?null:card.id)}><span className="font-semibold">{card.name} · Card settings</span><span>{detailCardId===card.id?"−":"+"}</span></button>
+                {detailCardId===card.id && <div className="grid grid-cols-1 items-stretch gap-6 pt-5 lg:grid-cols-12">
                   {/* Left Column: Standalone Realistic 3D Physical Card */}
                   <div className="flex flex-col justify-between lg:col-span-5">
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -2650,7 +2632,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                       </AnimatePresence>
                     </div>
                   </div>
-                </div>
+                </div>}
               </section>
             );
           })}
