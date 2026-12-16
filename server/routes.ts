@@ -764,6 +764,12 @@ export function registerApiRoutes(app: Express): void {
   });
 
   app.post('/api/v1/accounts/:id/reconcile', requireAuth, async (req: AuthedRequest, res) => {
+    const requestedBalance = req.body?.statementBalanceInr;
+    if (typeof requestedBalance !== 'number' || !Number.isFinite(requestedBalance) ||
+        !Number.isSafeInteger(Math.round(requestedBalance * 100))) {
+      res.status(400).json({ error: 'Enter a valid statement balance.' });
+      return;
+    }
     const db = loadDb();
     const acc = computeAccountBalances(db, req.userId!).find(
       (a) => a.id === req.params.id && a.userId === req.userId
@@ -785,7 +791,7 @@ export function registerApiRoutes(app: Express): void {
       type: 'ADJUSTMENT',
       amountPaise: diffPaise,
       currency: 'INR',
-      date: new Date().toISOString().slice(0, 10),
+      date: walletDate(),
       description: 'Account balance reconciliation adjustment',
       merchant: 'Balance Reconciliation',
       paymentMethod: 'Ledger Adjustment',

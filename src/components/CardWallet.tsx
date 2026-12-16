@@ -11,9 +11,10 @@ interface WalletProps {
   dateFormat: 'DD/MM/YYYY'|'YYYY-MM-DD';
   pay: ()=>void;
   manage: ()=>void;
+  adjust: ()=>void;
 }
 
-export function CardWallet({outstanding,utilization,billed,nextDue,history,hidden,dateFormat,pay,manage}:WalletProps) {
+export function CardWallet({outstanding,utilization,billed,nextDue,history,hidden,dateFormat,pay,manage,adjust}:WalletProps) {
   const money=(n:number)=>formatInrFromPaise(n,hidden);
   const usageLabel = {unknown:'Set a credit limit to view usage', low:'Low usage', moderate:'Moderate usage', high:'High usage', over:'Over limit'}[utilization.level];
   const barColor = utilization.level === 'over' || utilization.level === 'high' ? 'bg-red-500'
@@ -45,6 +46,7 @@ export function CardWallet({outstanding,utilization,billed,nextDue,history,hidde
     </div>
     <div className="flex flex-wrap gap-2">
       <button className="fw-btn-primary min-h-11 px-4 text-sm" onClick={pay}>Record payment</button>
+      <button className="fw-btn-secondary min-h-11 px-4 text-sm" onClick={adjust}>Update balance</button>
       <button className="fw-btn-secondary min-h-11 px-4 text-sm" onClick={manage}>Manage card</button>
     </div>
     {history.length>0 && <details><summary className="cursor-pointer py-2 text-sm font-medium">Billing history</summary>

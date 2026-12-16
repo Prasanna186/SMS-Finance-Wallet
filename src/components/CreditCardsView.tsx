@@ -1,4 +1,5 @@
 import { CardWallet } from './CardWallet';
+import { CardBalanceEditor } from './CardBalanceEditor';
 import { cardBilling } from '../../shared/cardBilling.ts';
 import { cardUtilization } from '../../shared/cardUtilization';
 import { cardGesture, isCardDoubleTap } from '../lib/gestures';
@@ -704,6 +705,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
   const [includeInTotals, setIncludeInTotals] = useState(true);
 
   const [detailCardId, setDetailCardId] = useState<string|null>(null);
+  const [adjustCardId, setAdjustCardId] = useState<string|null>(null);
   const [flippedCards, setFlippedCards] = useState<Record<string, boolean>>({});
   const [flipSoundEnabled, setFlipSoundEnabled] = useState<boolean>(() => {
     try {
@@ -1184,6 +1186,13 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
     } finally {
       setBusy(false);
     }
+  };
+
+  const saveCardBalance = async (cardId: string, balanceInr: number) => {
+    await api.reconcileAccount(cardId, balanceInr);
+    await onRefresh();
+    setAdjustCardId(null);
+    setStatusMsg('Card balance updated. Available credit and utilization have been recalculated.');
   };
 
   const computeCardMetrics = (card: AccountRecord) => {
@@ -1715,7 +1724,11 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                 <CardWallet utilization={metrics.utilization} history={card.statementDay?metrics.billing.history:[]}
                   outstanding={metrics.outstandingPaise} billed={card.statementDay?metrics.billing.billed:undefined}
                   nextDue={metrics.nextDueIso} hidden={hideBalances} dateFormat={dateFormat}
-                  pay={()=>openPayment(card,card.statementDay?metrics.billing.billed:0)} manage={()=>setDetailCardId(detailCardId===card.id?null:card.id)}/>
+                  pay={()=>openPayment(card,card.statementDay?metrics.billing.billed:0)} manage={()=>setDetailCardId(detailCardId===card.id?null:card.id)}
+                  adjust={()=>setAdjustCardId(adjustCardId===card.id?null:card.id)}/>
+                {adjustCardId===card.id && <CardBalanceEditor key={card.id}
+                  balance={card.currentBalancePaise ?? card.openingBalancePaise} limit={card.creditLimitPaise}
+                  hidden={hideBalances} save={amount=>saveCardBalance(card.id,amount)} cancel={()=>setAdjustCardId(null)}/>}
                 {detailCardId===card.id && <div className="pt-5">
                   {/* Right Column: Individual Card Telemetry & Actions */}
                   <div className="flex flex-col justify-between">

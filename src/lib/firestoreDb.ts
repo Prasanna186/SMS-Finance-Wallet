@@ -1364,6 +1364,9 @@ export const firestoreDb = {
     const acc = computeAccountBalances(store, uid).find((a) => a.id === id && a.userId === uid);
     if (!acc) throw new Error('Account not found.');
 
+    if (!Number.isFinite(statementBalanceInr) || !Number.isSafeInteger(Math.round(statementBalanceInr * 100))) {
+      throw new Error('Enter a valid statement balance.');
+    }
     const targetPaise = toPaise(statementBalanceInr);
     const diffPaise = targetPaise - (acc.currentBalancePaise ?? 0);
     if (diffPaise === 0) {
@@ -1377,7 +1380,7 @@ export const firestoreDb = {
       type: 'ADJUSTMENT',
       amountPaise: diffPaise,
       currency: 'INR',
-      date: new Date().toISOString().slice(0, 10),
+      date: walletDate(),
       description: 'Account balance reconciliation adjustment',
       merchant: 'Balance Reconciliation',
       paymentMethod: 'Ledger Adjustment',
