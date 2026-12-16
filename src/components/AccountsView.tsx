@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { AccountRecord, AccountType, TransactionRecord } from '../../shared/types.ts';
 import { api } from '../lib/api.ts';
+import { ReconciliationPanel, ReconciliationHistory } from './ReconciliationPanel';
 import { walletDate } from '../../shared/financeEngine.ts';
 import {
   formatAccountOptionLabel,
@@ -67,7 +68,6 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
 
   const [accountTypeFilter, setAccountTypeFilter] = useState<'ALL' | AccountType>('ALL');
   const [reconcileId, setReconcileId] = useState<string | null>(null);
-  const [statementBalInr, setStatementBalInr] = useState('');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -307,27 +307,6 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     }
   };
 
-  const handleReconcile = async (accId: string) => {
-    setError(null);
-    setStatusMsg(null);
-    const balNum = Number(statementBalInr);
-    if (statementBalInr.trim() === '' || !Number.isFinite(balNum)) {
-      setError('Enter a valid statement balance to reconcile.');
-      return;
-    }
-    setBusy(true);
-    try {
-      await api.reconcileAccount(accId, balNum);
-      setReconcileId(null);
-      setStatementBalInr('');
-      setStatusMsg('Account balance reconciled against statement.');
-      onRefresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Reconciliation failed.');
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const handleArchive = async (acc: AccountRecord) => {
     setError(null);
@@ -626,31 +605,12 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 </div>
 
                 {reconcileId === acc.id ? (
-                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#E2E8F0] pt-3 dark:border-[#26364D]">
-                    <input
-                      type="number"
-                      step="0.01"
-                      placeholder="Actual bank statement balance (₹)"
-                      value={statementBalInr}
-                      onChange={(e) => setStatementBalInr(e.target.value)}
-                      className="fw-input font-mono-num flex-1 px-3 py-1.5 text-xs"
-                    />
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => handleReconcile(acc.id)}
-                      className="fw-btn-primary px-3 py-1.5 text-xs disabled:opacity-50"
-                    >
-                      Post Adjustment
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setReconcileId(null)}
-                      className="fw-btn-secondary px-3 py-1.5 text-xs"
-                    >
-                      Cancel
-                    </button>
-                  </div>
+                  <ReconciliationPanel key={acc.id} account={acc} hidden={hideBalances}
+                    onCancel={() => setReconcileId(null)} onPosted={() => {
+                      setReconcileId(null);
+                      setStatusMsg('Account balance reconciled against statement.');
+                      onRefresh();
+                    }} />
                 ) : (
                   <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[#E2E8F0] pt-2 text-xs dark:border-[#26364D] [&_button]:min-h-10">
                     {acc.type !== 'CREDIT_CARD' && <>
@@ -662,7 +622,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                       disabled={busy}
                       onClick={() => {
                         setReconcileId(acc.id);
-                        setStatementBalInr(String((acc.currentBalancePaise ?? 0) / 100));
+                        setError(null);
+                        setStatusMsg(null);
                       }}
                       className="inline-flex items-center gap-1.5 font-medium text-[var(--fw-secondary)] hover:underline disabled:opacity-50 dark:text-[var(--fw-secondary)]"
                     >
@@ -686,6 +647,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     </button>
                   </div>
                 )}
+                <ReconciliationHistory accountId={acc.id} transactions={transactions} hidden={hideBalances} dateFormat={dateFormat} />
               </div>
             ))
           )}
