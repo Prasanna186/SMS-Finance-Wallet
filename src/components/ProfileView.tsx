@@ -507,16 +507,15 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     setEncryptedBackup(null); setPendingBackup(null); setUnlockPassword(''); setCryptoError(null); setErrorMsg(null);
   };
   const fieldClass = 'fw-input mt-1.5 w-full px-3 py-2.5 text-sm';
-  return <div className="mx-auto max-w-2xl space-y-4 pb-6">
-    <header className="mb-5">
+  return <div className="mx-auto flex max-w-2xl flex-col gap-3 pb-3">
+    <header>
       <h1 className="font-display text-2xl font-semibold">Profile</h1>
-      <p className="mt-1 text-sm text-[var(--fw-text-muted)]">Manage your account, appearance and wallet data.</p>
     </header>
     {statusMsg && <p role="status" className="rounded-xl bg-emerald-500/10 px-4 py-3 text-sm text-[var(--fw-accent)]"><CheckCircle2 size={16} className="mr-2 inline" />{statusMsg}</p>}
     {errorMsg && <p role="alert" className="rounded-xl bg-red-500/10 px-4 py-3 text-sm text-[var(--fw-expense)]">{errorMsg}</p>}
 
-    <section className="fw-card flex items-center gap-3 p-4 sm:p-5">
-      <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-[var(--fw-primary-soft)] text-lg font-semibold text-[var(--fw-primary)]">
+    <section className="fw-card flex items-center gap-2.5 p-3 sm:p-4">
+      <div className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-[var(--fw-primary-soft)] text-lg font-semibold text-[var(--fw-primary)]">
         {user.avatarUrl && !avatarFailed ? <img src={user.avatarUrl} alt="" referrerPolicy="no-referrer" onError={() => setAvatarFailed(true)} className="size-full object-cover" /> : initials}
       </div>
       <div className="min-w-0 flex-1">
@@ -527,10 +526,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       <button type="button" onClick={openEdit} className="fw-btn-secondary inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-sm"><Pencil size={15} /> Edit</button>
     </section>
 
-    <section className="fw-card space-y-4 p-4 sm:p-5">
+    <section className="fw-card space-y-2 p-3 sm:p-4">
       <div className="flex items-center gap-2"><SlidersHorizontal size={18} className="text-[var(--fw-secondary)]" /><h2 className="font-semibold">Appearance</h2></div>
       <div>
-        <p className="mb-2 text-sm text-[var(--fw-text-muted)]">Theme</p>
+        <p className="mb-1 text-sm text-[var(--fw-text-muted)]">Theme</p>
         <ThemeSwitcher value={user.preferences.theme} disabled={prefBusy} onChange={theme => void handleQuickPrefToggle({ theme })} />
       </div>
     </section>
@@ -538,11 +537,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     <PersonalizationSettings value={personalization} onChange={onPersonalizationChange} />
 
     <section className="fw-card overflow-hidden">
-      <div className="px-4 pt-4 sm:px-5 sm:pt-5"><h2 className="font-semibold">Account &amp; security</h2></div>
-      <div className="px-4 pb-2 sm:px-5">
+      <div className="px-3 pt-3 sm:px-4 sm:pt-4"><h2 className="font-semibold">Account &amp; security</h2></div>
+      <div className="px-3 pb-1 sm:px-4">
         <ProfileAction icon={ShieldCheck} title="Privacy & security" description="Privacy controls, account deletion and alerts" onClick={() => onNavigate('settings')} />
         {loginHistory.length > 0 && <div className="border-t border-slate-400/15">
-          <button type="button" onClick={() => setShowLogins(v => !v)} aria-expanded={showLogins} className="flex min-h-14 w-full items-center gap-3 py-2 text-left">
+          <button type="button" onClick={() => setShowLogins(v => !v)} aria-expanded={showLogins} className="flex min-h-11 w-full items-center gap-3 py-2 text-left">
             <History size={18} className="text-[var(--fw-text-muted)]" /><span className="flex-1 text-sm font-medium">Recent sign-ins</span>{showLogins ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
           </button>
           {showLogins && <div className="space-y-2 pb-3">
@@ -554,10 +553,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>}
       </div>
     </section>
-    <details className="fw-card px-4 sm:px-5">
-      <summary className="flex min-h-14 cursor-pointer items-center gap-3 text-sm font-medium"><UserRound size={18} /> Sample data</summary>
-      <div className="pb-4">
-        <p className="mb-3 text-xs text-[var(--fw-text-muted)]">Add or remove sample records for testing.</p>
+    <details className="fw-card px-3 sm:px-4">
+      <summary className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium"><UserRound size={18} /> Sample data</summary>
+      <div className="pb-3">
+        <p className="mb-2 text-xs text-[var(--fw-text-muted)]">Add or remove sample records for testing.</p>
         <button type="button" disabled={demoBusy} onClick={() => void (hasDemoData ? handleClearDemo() : handleLoadDemo())} className="fw-btn-secondary px-3 py-2 text-sm">
           {hasDemoData ? 'Remove sample data' : 'Load sample data'}
         </button>

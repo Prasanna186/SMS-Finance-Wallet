@@ -485,6 +485,15 @@ html.dark[data-wallet-accent="rose"] {
   background: var(--fw-secondary-soft);
 }
 .personalization-option input { accent-color: var(--fw-secondary); }
+.wallet-accent-option {
+  min-height: 36px;
+  flex-wrap: nowrap;
+  gap: 4px;
+  padding: 4px;
+  font-size: .75rem;
+}
+.wallet-accent-option .accent-swatch { width: 12px; height: 12px; flex-shrink: 0; }
+.wallet-accent-option:focus-within { outline: 2px solid var(--fw-secondary); outline-offset: 2px; }
 .accent-swatch { width: 16px; height: 16px; border-radius: 50%; }
 .swatch-blue { background: #2563eb; }
 .swatch-teal { background: #0f766e; }

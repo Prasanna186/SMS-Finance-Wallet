@@ -38,7 +38,7 @@ export function UpdateSettings() {
     } catch { setMessage('Unable to open the download.'); }
   }
 
-  return <section className="fw-card space-y-3 p-4 sm:p-5">
+  return <section className="fw-card space-y-2 p-3 sm:p-4">
     <h2 className="font-semibold">App updates</h2>
     <p className="text-xs text-[var(--fw-text-muted)]">Version {version.versionName}</p>
     <button type="button" className="fw-btn-secondary flex min-h-11 items-center gap-2 px-3 text-sm" disabled={busy} onClick={() => void check()}>
