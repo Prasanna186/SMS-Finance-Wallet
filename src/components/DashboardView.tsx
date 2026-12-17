@@ -62,7 +62,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [recycling,setRecycling] = useState(false);
   const accountStrip = useRef<HTMLDivElement>(null);
   const homeAccounts = useMemo(() => data.accounts
-    .filter(account => !account.archived && account.type !== 'CREDIT_CARD')
+    .filter(account => !account.archived && account.type !== 'CREDIT_CARD' && account.type !== 'CASH')
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [data.accounts]);
   const newestAccountId = homeAccounts[0]?.id;
   useEffect(() => {
@@ -177,16 +177,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      {personalization.sections.shortcuts && <nav aria-label="Accounts" className="flex items-center gap-2">
-        <div ref={accountStrip} className="flex min-w-0 items-center gap-2 overflow-x-auto py-1 [scrollbar-width:none]">
+      {personalization.sections.shortcuts && <nav aria-label="Accounts" className="flex w-full items-center gap-2">
+        <div ref={accountStrip} className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none]">
           {homeAccounts.map(account => (
             <button key={account.id} type="button" onClick={() => onNavigate('accounts')}
               style={account.cardColor && /^#[0-9a-f]{6}$/i.test(account.cardColor) ? { borderLeftColor: account.cardColor, borderLeftWidth: 3 } : undefined}
-              className="flex min-w-[138px] max-w-[190px] shrink-0 items-center gap-2 rounded-xl border border-[var(--fw-border)] bg-[var(--fw-surface)] px-2.5 py-2 text-left hover:bg-[var(--fw-surface-subtle)]">
-              <BankLogo slug={bankLogoFromVariant(account.cardVariant, account.institution)?.slug} size={30}/>
+              className="flex min-w-[108px] max-w-[150px] shrink-0 items-center gap-1.5 rounded-lg border border-[var(--fw-border)] bg-[var(--fw-surface)] px-1.5 py-1.5 text-left hover:bg-[var(--fw-surface-subtle)]">
+              <BankLogo slug={bankLogoFromVariant(account.cardVariant, account.institution)?.slug} size={24}/>
               <span className="min-w-0">
-                <span className="block truncate text-xs font-semibold text-[var(--fw-text)]">{account.name}</span>
-                <span className="block truncate text-xs text-[var(--fw-text-muted)]">{money(account.currentBalancePaise ?? account.openingBalancePaise)}</span>
+                <span className="block truncate text-[11px] font-semibold leading-4 text-[var(--fw-text)]">{account.name}</span>
+                <span className="block truncate text-[11px] leading-4 text-[var(--fw-text-muted)]">{money(account.currentBalancePaise ?? account.openingBalancePaise)}</span>
               </span>
             </button>
           ))}
