@@ -5,7 +5,6 @@ import type { WorkspaceSyncStatus } from './lib/firestoreDb';
 import { PullRefresh } from './components/MobileControls';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { WalletSetup, setupKey, salaryKey, walletMonth } from './components/WalletSetup';
 import { androidAlerts, bankAlerts } from './lib/bankAlerts';
 import {
   Activity,
@@ -172,8 +171,6 @@ export default function App() {
       window.clearInterval(timer);
     };
   }, [user?.id,user?.preferences.smsDetectionConsent,user?.isDemo]);
-  const [setupUser, setSetupUser] = useState<string | null>(null);
-  const setupChecked = useRef<string | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [notificationRevision, setNotificationRevision] = useState(0);
   useEffect(() => {
@@ -344,14 +341,6 @@ export default function App() {
 
       setDashboard(dashRes);
       setWorkspaceDataOwner(user.id);
-      if (setupChecked.current !== user.id) {
-        setupChecked.current = user.id;
-        if (!user.isDemo && !localStorage.getItem(setupKey(user.id)) &&
-            !dashRes.accounts.length && !txRes.transactions.length && !budRes.budgets.length &&
-            !goalRes.goals.length && !recRes.recurringPayments.length && !user.preferences.monthlyIncomeTargetPaise) {
-          setSetupUser(user.id);
-        }
-      }
       setCategories(catRes.categories);
       setTransactions(txRes.transactions);
       setBudgets(budRes.budgets);
@@ -446,8 +435,6 @@ export default function App() {
       await device.reminders({enable:false}).catch(()=>{});
     }
     if (androidAlerts) await bankAlerts.disable().catch(() => {});
-    setSetupUser(null);
-    setupChecked.current = null;
     try {
       await api.logout();
     } catch {
@@ -655,20 +642,6 @@ export default function App() {
   }
 
   const hideBalances = user.preferences.privacyHideBalances;
-  const month = walletMonth();
-  if (dashboard && setupUser === user.id) {
-    return <WalletSetup key={user.id} user={user} accounts={dashboard.accounts}
-      hasBudget={budgets.some(b => b.monthKey === month)}
-      hasGoal={goals.some(g => g.name === 'Savings · ' + month)}
-      update={setUser}
-      done={() => {
-        localStorage.setItem(setupKey(user.id), 'done');
-        setSetupUser(null);
-        setActiveTab('dashboard');
-        window.scrollTo(0, 0);
-        void loadWorkspaceData();
-      }}/>;
-  }
   const unreadCount = notifications.filter((n) => !n.read).length;
   const totalAlertBadgeCount = Math.max(
     unreadCount,
@@ -1336,18 +1309,6 @@ export default function App() {
                 {activeTab === 'settings' && <NotificationPreferences uid={user.id} extras={walletExtras.value} ready={walletExtras.ready} error={walletExtras.error} />}
                 {activeTab === 'settings' && <MerchantRulesSettings categories={categories} onRefresh={loadWorkspaceData} />}
                 {activeTab === 'settings' && androidAlerts && <DeviceSettings bills={user.preferences.notifyUpcomingBills !== false && walletExtras.value.notificationTypes.payment}/>}
-                {activeTab === 'profile' && (
-                  <div className="fw-card mb-4 flex flex-wrap items-center justify-between gap-3 p-4">
-                    <div><strong>Wallet setup</strong>
-                      <p className="text-sm">Profile, monthly plan, accounts and alerts</p>
-                      {localStorage.getItem(salaryKey(user.id)) && <p className="text-sm">Salary day · {localStorage.getItem(salaryKey(user.id))}</p>}
-                    </div>
-                    <button className="fw-btn-secondary min-h-11 px-4" onClick={() => {
-                      window.scrollTo(0, 0);
-                      setSetupUser(user.id);
-                    }}>Open setup</button>
-                  </div>
-                )}
                 {activeTab === 'profile' && (
                   <ProfileView
                     user={user}
