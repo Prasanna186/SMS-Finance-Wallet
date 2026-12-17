@@ -136,9 +136,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const money = (amount: number) => formatInrFromPaise(amount, hideBalances);
 
   return (
-    <div className="wallet-dashboard space-y-4 sm:space-y-5">
+    <div className="wallet-dashboard mx-auto flex w-[94%] min-w-0 flex-col gap-3 sm:gap-4">
       <WalletGreeting name={user.name} timezone={user.preferences.timezone} />
-      <section aria-label="Balance overview" className="wallet-summary mx-auto w-[94%] max-w-lg rounded-3xl p-4 text-white sm:p-5">
+      <section aria-label="Balance overview" className="wallet-summary w-full rounded-3xl p-4 text-white sm:p-5">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <button onClick={() => onNavigate('accounts')} className="block text-left text-sm leading-5 text-slate-200">Net balance</button>
@@ -182,15 +182,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         onDeleted={() => { setDeleteAccount(null); void onRefresh(); }}/>}
       {editAccount && <BankAccountSheet account={editAccount} onClose={() => setEditAccount(null)} onSaved={onRefresh}/>}
 
-      {(personalization.sections.spending || personalization.sections.activity) && <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      {(personalization.sections.spending || personalization.sections.activity) && <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-12 lg:gap-4">
         {/* Left: Spending Breakdown */}
         {personalization.sections.spending && <motion.section
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.18 }}
-          className={'fw-card p-5 ' + (personalization.sections.activity ? 'lg:col-span-7' : 'lg:col-span-12')}
+          className={'fw-card min-w-0 p-3 sm:p-4 ' + (personalization.sections.activity ? 'lg:col-span-7' : 'lg:col-span-12')}
         >
-          <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="mb-2 flex items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-semibold text-[#172033] dark:text-[#F3F6FC]">
                 Spending Breakdown
@@ -214,7 +214,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               No expenses recorded in this period yet.
             </div>
           ) : (
-            <div className="space-y-5">
+            <div className="flex flex-col gap-2">
               <RechartsCategoryPieChart
                 items={data.spendingByCategory.map((c) => ({
                   categoryId: c.categoryId,
@@ -227,6 +227,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 selectedCategoryId={selectedCategoryId}
                 onSelectCategory={setSelectedCategoryId}
                 hideBalances={hideBalances}
+                compact
               />
 
               <div className="flex justify-center">
@@ -285,9 +286,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.18, delay: 0.04 }}
-          className={'fw-card flex flex-col p-4 ' + (personalization.sections.spending ? 'lg:col-span-5' : 'lg:col-span-12')}
+          className={'fw-card flex min-w-0 flex-col p-3 sm:p-4 ' + (personalization.sections.spending ? 'lg:col-span-5' : 'lg:col-span-12')}
         >
-          <div className="mb-4 flex items-center justify-between gap-2">
+          <div className="mb-2 flex items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-semibold text-[#172033] dark:text-[#F3F6FC]">
                 Recent Activity

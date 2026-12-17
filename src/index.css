@@ -503,12 +503,6 @@ html[data-wallet-density="compact"] .fw-card.p-4,
 html[data-wallet-density="compact"] .fw-card.p-5 {
   padding: .875rem !important;
 }
-html[data-wallet-density="compact"] .wallet-dashboard {
-  --tw-space-y-reverse: 0;
-}
-html[data-wallet-density="compact"] .wallet-dashboard > :not(:last-child) {
-  margin-block-end: .75rem !important;
-}
 
 @keyframes notification-attention {
   0%, 55%, 100% { transform: scale(1); }

@@ -16,6 +16,7 @@ interface RechartsCategoryPieChartProps {
   selectedCategoryId: string | null;
   onSelectCategory: (categoryId: string | null) => void;
   hideBalances?: boolean;
+  compact?: boolean;
 }
 
 const FALLBACK_PALETTE = [
@@ -70,6 +71,7 @@ export const RechartsCategoryPieChart: React.FC<RechartsCategoryPieChartProps> =
   selectedCategoryId,
   onSelectCategory,
   hideBalances = false,
+  compact = false,
 }) => {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
@@ -89,8 +91,8 @@ export const RechartsCategoryPieChart: React.FC<RechartsCategoryPieChartProps> =
   }
 
   return (
-    <div className="flex flex-col justify-between gap-4">
-      <div className="relative h-[250px] w-full min-w-0 sm:h-[270px]">
+    <div className={'flex flex-col ' + (compact ? 'gap-1' : 'justify-between gap-4')}>
+      <div className={'relative w-full min-w-0 ' + (compact ? 'h-[200px] sm:h-[220px]' : 'h-[250px] sm:h-[270px]')}>
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
@@ -176,7 +178,7 @@ export const RechartsCategoryPieChart: React.FC<RechartsCategoryPieChartProps> =
       </div>
 
       {/* Clear Color Indicators Legend */}
-      <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+      <div className={'flex flex-wrap items-center justify-center ' + (compact ? 'gap-1.5' : 'gap-2 pt-1')}>
         {chartItems.map((cat) => {
           const isSelected = selectedCategoryId === cat.categoryId;
           return (
