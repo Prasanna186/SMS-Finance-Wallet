@@ -45,6 +45,7 @@ import { UpdateSettings } from './UpdateSettings';
 import { PersonalizationSettings } from './PersonalizationSettings';
 import { ProfilePhotoEditor } from './ProfilePhotoEditor';
 import { ProfileEmailEditor } from './ProfileEmailEditor';
+import { SwipeToSave } from './SwipeToSave';
 import { validDateOfBirth } from '../../shared/profileDetails';
 import type { WalletPersonalization } from '../../shared/personalization';
 
@@ -146,6 +147,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [loginHistory, setLoginHistory] = useState<FirestoreLoginHistoryItem[]>([]);
   const [showLogins, setShowLogins] = useState(false);
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
+  const profileFormRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     if (editing) return;
@@ -573,7 +575,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
     {editing && <ProfileDialog title="Edit profile" onClose={() => setEditing(false)} busy={saving}>
       <ProfilePhotoEditor user={user} onUpdated={onUserUpdated} />
-      <form onSubmit={handleSaveProfile} className="space-y-4">
+      <form ref={profileFormRef} onSubmit={handleSaveProfile} className="space-y-4">
         <label className="block text-sm font-medium">Full name<input required value={fullName} onChange={e => setFullName(e.target.value)} className={fieldClass} /></label>
         <label className="block text-sm font-medium">Date of birth (optional)<input type="date" min="1900-01-01" max={new Date().toISOString().slice(0, 10)}
           value={dateOfBirth} onChange={e => setDateOfBirth(e.target.value)} className={fieldClass}/></label>
@@ -590,7 +592,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </select></label>
         <label className="block text-sm font-medium">Monthly Income (₹)<input type="number" min="0" step="0.01" placeholder="Optional" value={incomeTargetInr} onChange={e => setIncomeTargetInr(e.target.value)} className={fieldClass} /></label>
         {errorMsg && <p role="alert" className="text-sm text-[var(--fw-expense)]">{errorMsg}</p>}
-        <button type="submit" disabled={saving} className="fw-btn-primary min-h-11 w-full px-4 text-sm">{saving ? 'Saving…' : 'Save changes'}</button>
+        <SwipeToSave disabled={saving} onComplete={() => profileFormRef.current?.requestSubmit()}/>
       </form>
     </ProfileDialog>}
     {showBackupOptions && <ProfileDialog title="Export data" onClose={closeExport} busy={backupBusy}>

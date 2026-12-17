@@ -1,0 +1,44 @@
+import { useRef, useState } from 'react';
+import { ArrowRight } from 'lucide-react';
+
+export function SwipeToSave({ disabled, onComplete }: { disabled: boolean; onComplete: () => void }) {
+  const track = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ id: number; start: number; max: number } | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  function reset() {
+    drag.current = null;
+    setDragging(false);
+    setOffset(0);
+  }
+  return <div ref={track} className="relative flex h-12 items-center overflow-hidden rounded-full border border-[var(--fw-primary)]/30 bg-[var(--fw-primary-soft)]">
+    <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center pl-8 text-sm font-semibold text-[var(--fw-primary)]">
+      {disabled ? 'Saving…' : 'Swipe right to save changes'}
+    </span>
+    <button type="button" disabled={disabled} aria-label="Save changes"
+      className="relative z-10 ml-1 grid size-10 shrink-0 touch-pan-y place-items-center rounded-full bg-[var(--fw-primary)] text-white shadow-sm disabled:opacity-60"
+      style={{ transform: 'translateX(' + offset + 'px)', transition: dragging ? 'none' : 'transform 180ms ease' }}
+      onPointerDown={e => {
+        if (disabled || e.button !== 0 || !track.current) return;
+        const max = Math.max(0, track.current.clientWidth - e.currentTarget.offsetWidth - 8);
+        drag.current = { id: e.pointerId, start: e.clientX, max };
+        e.currentTarget.setPointerCapture(e.pointerId);
+        setDragging(true);
+      }}
+      onPointerMove={e => {
+        const d = drag.current;
+        if (d?.id === e.pointerId) setOffset(Math.max(0, Math.min(d.max, e.clientX - d.start)));
+      }}
+      onPointerUp={e => {
+        const d = drag.current;
+        if (!d || d.id !== e.pointerId) return;
+        const complete = d.max > 0 && e.clientX - d.start >= d.max * 0.8;
+        reset();
+        if (complete) onComplete();
+      }}
+      onPointerCancel={reset} onLostPointerCapture={() => { if (drag.current) reset(); }}
+      onClick={e => { if (e.detail === 0) onComplete(); }}>
+      <ArrowRight size={21} aria-hidden/>
+    </button>
+  </div>;
+}
