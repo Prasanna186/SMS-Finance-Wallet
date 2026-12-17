@@ -549,7 +549,7 @@ html[data-wallet-density="compact"] .wallet-dashboard > :not(:last-child) {
 .transaction-sheet.account-confirm-dialog {
   inset: 0;
   margin: auto;
-  width: min(18rem, calc(100% - 2rem));
-  border-radius: 16px;
-  padding: 1rem;
+  width: min(15rem, calc(100% - 2rem));
+  border-radius: 12px;
+  padding: .625rem .75rem;
 }
