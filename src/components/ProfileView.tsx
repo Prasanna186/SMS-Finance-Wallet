@@ -575,7 +575,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
     {editing && <ProfileDialog title="Edit profile" onClose={() => setEditing(false)} busy={saving} curved>
       <ProfilePhotoEditor user={user} onUpdated={onUserUpdated} />
-      <form ref={profileFormRef} onSubmit={handleSaveProfile} className="space-y-4">
+      <form ref={profileFormRef} onSubmit={handleSaveProfile} className="space-y-3">
         <label className="block text-sm font-medium">Full name<input required value={fullName} onChange={e => setFullName(e.target.value)} className={fieldClass} /></label>
         <label className="block text-sm font-medium">Date of birth (optional)<input type="date" min="1900-01-01" max={new Date().toISOString().slice(0, 10)}
           value={dateOfBirth} onChange={e => setDateOfBirth(e.target.value)} className={fieldClass}/></label>

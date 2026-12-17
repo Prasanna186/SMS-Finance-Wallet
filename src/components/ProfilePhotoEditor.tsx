@@ -33,7 +33,7 @@ export function ProfilePhotoEditor({ user, onUpdated }: { user: UserProfile; onU
     finally { setBusy(false); }
   }
   const image = preview || user.avatarUrl;
-  return <div className="mb-4 space-y-2" aria-label="Profile photo">
+  return <div className="mb-3 space-y-2" aria-label="Profile photo">
     <div className="flex flex-nowrap items-center gap-2">
       <div className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-full bg-[var(--fw-primary-soft)] text-[var(--fw-primary)]">
         {image && !failed ? <img src={image} alt="Profile photo" referrerPolicy="no-referrer" onError={() => setFailed(true)} className="size-full object-cover"/> : <UserRound size={28}/>}
