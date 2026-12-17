@@ -6,7 +6,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   ChevronRight,
-  Landmark, CreditCard, PiggyBank, MessageSquareText,
+  Landmark, PiggyBank, MessageSquareText,
 
   Repeat,
 } from 'lucide-react';
@@ -15,7 +15,6 @@ import type {
   CategoryRecord,
   DashboardResponse,
   FinancialInsight,
-  TimeRangePreset,
   TransactionRecord,
   TransactionType,
   UserProfile,
@@ -33,14 +32,9 @@ interface DashboardViewProps {
   data: DashboardResponse;
   categories: CategoryRecord[];
   transactions: TransactionRecord[];
-  range: TimeRangePreset;
-  customStart: string;
-  customEnd: string;
   onToggleBalance: () => void;
   hideBalances: boolean;
   dateFormat: 'DD/MM/YYYY' | 'YYYY-MM-DD';
-  onRangeChange: (next: TimeRangePreset) => void;
-  onCustomDatesChange: (start: string, end: string) => void;
   onNavigate: (tab: string) => void;
   onOpenAddTransaction: (initialType?: TransactionType) => void;
   onInspectInsight: (insight: FinancialInsight) => void;
@@ -50,30 +44,14 @@ interface DashboardViewProps {
   onRefresh: () => Promise<void> | void;
 }
 
-const TIME_PRESETS: Array<{ value: TimeRangePreset; label: string }> = [
-  { value: 'month', label: 'This Month' },
-  { value: 'today', label: 'Today' },
-  { value: 'week', label: 'This Week' },
-  { value: 'last_month', label: 'Last Month' },
-  { value: '3m', label: '3M' },
-  { value: '6m', label: '6M' },
-  { value: 'year', label: 'Year' },
-  { value: 'custom', label: 'Custom' },
-];
-
 export const DashboardView: React.FC<DashboardViewProps> = ({
   user,
   personalization,
   data,
   categories,
   transactions,
-  range,
-  customStart,
-  customEnd,
   hideBalances, onToggleBalance,
   dateFormat,
-  onRangeChange,
-  onCustomDatesChange,
   onNavigate,
   onOpenAddTransaction,
   onInspectTransaction, onRefresh,
@@ -151,7 +129,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const budget = data.budgetUtilization;
   const left = budget.totalLimitPaise - budget.totalSpentPaise;
   const month = new Date(today).toLocaleDateString('en-IN', {month:'long',timeZone:'UTC'});
-  const change = data.periodExpensePaise - data.prevPeriodExpensePaise;
   const payments = [
     ...data.upcomingBills.filter(b => b.active).map(b => ({
       id: b.id, date: b.nextDueDate, label: b.name, amount: b.amountPaise, tab: 'recurring',
@@ -167,54 +144,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   return (
     <div className="wallet-dashboard space-y-4 sm:space-y-5">
       <WalletGreeting name={user.name} timezone={user.preferences.timezone} />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <select className="fw-input min-h-11 px-3 text-sm font-semibold" aria-label="Spending period"
-          value={range} onChange={e => onRangeChange(e.target.value as TimeRangePreset)}>
-          {TIME_PRESETS.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
-        </select>
-        {range === 'custom' ? (
-          <div className="grid min-w-0 grid-cols-2 gap-2">
-            <input className="fw-input min-h-11 min-w-0 px-2 text-sm" type="date" aria-label="Start date"
-              value={customStart} max={customEnd} onChange={e => {
-                if (e.target.value && e.target.value <= customEnd) onCustomDatesChange(e.target.value,customEnd);
-              }}/>
-            <input className="fw-input min-h-11 min-w-0 px-2 text-sm" type="date" aria-label="End date"
-              value={customEnd} min={customStart} onChange={e => {
-                if (e.target.value && e.target.value >= customStart) onCustomDatesChange(customStart,e.target.value);
-              }}/>
-          </div>
-        ) : <span className="text-xs text-slate-500 dark:text-slate-300">
-          {formatShortDate(data.startDate,dateFormat)}
-          {data.endDate !== data.startDate && ' – ' + formatShortDate(data.endDate,dateFormat)}
-        </span>}
-      </div>
-
-      <section aria-label="Balance overview" className="wallet-summary rounded-3xl p-5 text-white sm:p-6">
+      <section aria-label="Balance overview" className="wallet-summary mx-auto w-[94%] max-w-lg rounded-3xl p-5 text-white sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0"><button onClick={() => onNavigate('accounts')} className="min-w-0 text-left">
             <span className="flex items-center gap-1 text-sm text-slate-200">Net balance <ChevronRight size={15}/></span>
             </button>
           <button onClick={onToggleBalance} aria-label={hideBalances ? "Show balances" : "Hide balances"} className="block text-left"><strong className="mt-1 block text-2xl tracking-tight sm:text-4xl"><AnimatedInr paise={data.netWorthPaise} hideBalances={hideBalances}/></strong>
           </button></div>
-          <button onClick={() => onNavigate('credit-cards')} className="rounded-xl bg-white/10 px-3 py-2 text-left">
-            <span className="flex items-center gap-2 text-xs text-slate-100"><CreditCard size={15}/> Card dues</span>
-            <strong className="mt-1 block text-sm">{money(data.creditCardOutstandingPaise)}</strong>
-          </button>
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/20 pt-4 sm:grid-cols-3">
+        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/20 pt-4">
           <div><span className="flex items-center gap-1 text-sm text-emerald-200"><ArrowDownRight size={16}/>Income</span>
             <strong className="text-lg">{money(data.periodIncomePaise)}</strong>
-            {data.range==='month' && user.preferences.monthlyIncomeTargetPaise > 0 && <p className="text-xs text-slate-200">Target {money(user.preferences.monthlyIncomeTargetPaise)}</p>}
           </div>
           <div><span className="flex items-center gap-1 text-sm text-orange-200"><ArrowUpRight size={16}/>Expenses</span>
             <strong className="text-lg">{money(data.periodExpensePaise)}</strong>
-            {!hideBalances && data.prevPeriodExpensePaise > 0 && <p className="text-xs text-slate-200">
-              {change === 0 ? 'Same as prior period' : money(Math.abs(change)) + (change > 0 ? ' more' : ' less') + ' than prior period'}
-            </p>}
-          </div>
-          <div className="col-span-2 flex justify-between text-sm sm:col-span-1 sm:block">
-            <span className="text-slate-200">Net cash flow</span>
-            <strong className="sm:block sm:text-lg">{money(data.periodIncomePaise - data.periodExpensePaise)}</strong>
           </div>
         </div>
       </section>

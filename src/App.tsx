@@ -205,9 +205,6 @@ export default function App() {
   useEffect(() => { window.scrollTo(0, 0); }, [activeTab]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const [dashRange, setDashRange] = useState<TimeRangePreset>('month');
-  const [customStart, setCustomStart] = useState(() => walletDate().slice(0, 8) + '01');
-  const [customEnd, setCustomEnd] = useState(() => walletDate());
   const [analyticsRange, setAnalyticsRange] = useState<TimeRangePreset>('3m');
 
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
@@ -323,11 +320,7 @@ export default function App() {
         impRes,
         ntfRes,
       ] = await Promise.all([
-        api.getDashboard(
-          dashRange,
-          dashRange === 'custom' ? customStart : undefined,
-          dashRange === 'custom' ? customEnd : undefined
-        ),
+        api.getDashboard('month'),
         api.getCategories(),
         api.getTransactions(),
         api.getBudgets(),
@@ -356,7 +349,7 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  }, [user, dashRange, customStart, customEnd, analyticsRange]);
+  }, [user, analyticsRange]);
 
   const loadWorkspaceRef = useRef(loadWorkspaceData);
   useEffect(() => {
@@ -1178,16 +1171,8 @@ export default function App() {
                     data={dashboard}
                     categories={categories}
                     transactions={transactions}
-                    range={dashRange}
-                    customStart={customStart}
-                    customEnd={customEnd}
                     hideBalances={hideBalances}
                     dateFormat={user.preferences.dateFormat}
-                    onRangeChange={setDashRange}
-                    onCustomDatesChange={(s, e) => {
-                      setCustomStart(s);
-                      setCustomEnd(e);
-                    }}
                     onNavigate={(tab) => setActiveTab(tab as NavTab)}
                     onOpenAddTransaction={(initialType = 'EXPENSE') => {
                       setEditingTx(null);
