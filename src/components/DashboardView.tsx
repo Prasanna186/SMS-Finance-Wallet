@@ -144,23 +144,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   return (
     <div className="wallet-dashboard space-y-4 sm:space-y-5">
       <WalletGreeting name={user.name} timezone={user.preferences.timezone} />
-      <section aria-label="Balance overview" className="wallet-summary mx-auto w-[94%] max-w-lg rounded-3xl p-5 text-white sm:p-6">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0"><button onClick={() => onNavigate('accounts')} className="min-w-0 text-left">
-            <span className="text-sm text-slate-200">Net balance</span>
+      <section aria-label="Balance overview" className="wallet-summary mx-auto w-[94%] max-w-lg rounded-3xl p-4 text-white sm:p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <button onClick={() => onNavigate('accounts')} className="block text-left text-sm leading-5 text-slate-200">Net balance</button>
+            <button onClick={onToggleBalance} aria-label={hideBalances ? "Show balances" : "Hide balances"} className="block text-left">
+              <strong className="block text-2xl leading-tight tracking-tight sm:text-4xl"><AnimatedInr paise={data.netWorthPaise} hideBalances={hideBalances}/></strong>
             </button>
-          <button onClick={onToggleBalance} aria-label={hideBalances ? "Show balances" : "Hide balances"} className="block text-left"><strong className="mt-1 block text-2xl tracking-tight sm:text-4xl"><AnimatedInr paise={data.netWorthPaise} hideBalances={hideBalances}/></strong>
-          </button></div>
+          </div>
           <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-blue-100">
             <Wallet size={23} strokeWidth={1.7}/>
           </span>
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/20 pt-4">
-          <div><span className="flex items-center gap-1 text-sm text-emerald-200"><ArrowDownRight size={16}/>Income</span>
-            <strong className="text-lg">{money(data.periodIncomePaise)}</strong>
+        <div className="mt-3 grid grid-cols-2 gap-3 border-t border-white/20 pt-3">
+          <div className="min-w-0 space-y-0.5"><span className="flex items-center gap-1 text-sm leading-5 text-emerald-200"><ArrowDownRight size={16} className="shrink-0"/>Income</span>
+            <strong className="block text-lg leading-tight">{money(data.periodIncomePaise)}</strong>
           </div>
-          <div><span className="flex items-center gap-1 text-sm text-orange-200"><ArrowUpRight size={16}/>Expenses</span>
-            <strong className="text-lg">{money(data.periodExpensePaise)}</strong>
+          <div className="min-w-0 space-y-0.5"><span className="flex items-center gap-1 text-sm leading-5 text-orange-200"><ArrowUpRight size={16} className="shrink-0"/>Expenses</span>
+            <strong className="block text-lg leading-tight">{money(data.periodExpensePaise)}</strong>
           </div>
         </div>
       </section>
