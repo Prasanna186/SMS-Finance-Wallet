@@ -98,6 +98,18 @@ function ProfileAction({ icon: Icon, title, description, onClick, disabled = fal
   </button>;
 }
 
+function ProfileSelect({ label, value, onChange, children }: {
+  label: string; value: string; onChange: (value: string) => void; children: React.ReactNode;
+}) {
+  return <label className="block text-sm font-medium">{label}
+    <span className="relative mt-1.5 block">
+      <select value={value} onChange={e => onChange(e.target.value)}
+        className="fw-input block w-full appearance-none px-3 py-2.5 pr-10 text-sm">{children}</select>
+      <ChevronDown size={16} aria-hidden className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[var(--fw-text-muted)]"/>
+    </span>
+  </label>;
+}
+
 export const ProfileView: React.FC<ProfileViewProps> = ({
   user,
   personalization,
@@ -580,16 +592,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <label className="block text-sm font-medium">Date of birth (optional)<input type="date" min="1900-01-01" max={new Date().toISOString().slice(0, 10)}
           value={dateOfBirth} onChange={e => setDateOfBirth(e.target.value)} className={fieldClass}/></label>
         <ProfileEmailEditor key={user.email} user={user} onPendingChange={setEmailPending}/>
-        <label className="block text-sm font-medium">Country<select value={country} onChange={e => setCountry(e.target.value)} className={fieldClass}>
+        <ProfileSelect label="Country" value={country} onChange={setCountry}>
           {[...new Set([...COUNTRY_OPTIONS, country])].map(c => <option key={c}>{c}</option>)}
-        </select></label>
-        <label className="block text-sm font-medium">Timezone<select value={timezone} onChange={e => setTimezone(e.target.value)} className={fieldClass}>
+        </ProfileSelect>
+        <ProfileSelect label="Timezone" value={timezone} onChange={setTimezone}>
           {!TIMEZONE_OPTIONS.some(tz => tz.value === timezone) && <option value={timezone}>{timezone}</option>}
           {TIMEZONE_OPTIONS.map(tz => <option key={tz.value} value={tz.value}>{tz.label}</option>)}
-        </select></label>
-        <label className="block text-sm font-medium">Date format<select value={dateFormat} onChange={e => setDateFormat(e.target.value as typeof dateFormat)} className={fieldClass}>
+        </ProfileSelect>
+        <ProfileSelect label="Date format" value={dateFormat} onChange={value => setDateFormat(value as typeof dateFormat)}>
           <option value="DD/MM/YYYY">DD/MM/YYYY</option><option value="YYYY-MM-DD">YYYY-MM-DD</option>
-        </select></label>
+        </ProfileSelect>
         <label className="block text-sm font-medium">Monthly Income (₹)<input type="number" min="0" step="0.01" placeholder="Optional" value={incomeTargetInr} onChange={e => setIncomeTargetInr(e.target.value)} className={fieldClass} /></label>
         {errorMsg && <p role="alert" className="text-sm text-[var(--fw-expense)]">{errorMsg}</p>}
         <SwipeToSave disabled={saving} onComplete={() => profileFormRef.current?.requestSubmit()}/>
