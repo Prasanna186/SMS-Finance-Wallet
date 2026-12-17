@@ -168,13 +168,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      {personalization.sections.shortcuts && <nav aria-label="Quick actions" className="flex items-start gap-1">
-        <button onClick={() => onNavigate('accounts')} className="dashboard-quick-action">
-          <span className="quick-icon"><Landmark size={20} aria-hidden="true"/></span>
+      {personalization.sections.shortcuts && <nav aria-label="Quick actions" className="flex items-start gap-2">
+        <button onClick={() => onNavigate('accounts')} className="flex flex-col items-center gap-1 text-xs font-semibold text-[var(--fw-text)]">
+          <span className="grid h-8 w-8 place-items-center rounded-full bg-[var(--fw-transfer-soft)] text-[var(--fw-transfer)]"><Landmark size={17} aria-hidden="true"/></span>
           Accounts
         </button>
         <button type="button" onClick={onAddAccount} aria-label="Add account" title="Add account"
-          className="mt-1 inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] hover:bg-[var(--fw-secondary-soft)]">
+          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] hover:bg-[var(--fw-secondary-soft)]">
           <Plus size={17} aria-hidden="true" />
         </button>
       </nav>}
