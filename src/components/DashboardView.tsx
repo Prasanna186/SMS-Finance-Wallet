@@ -6,6 +6,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   ChevronRight,
+  ChevronsDown, ChevronsUp,
   Landmark, Plus, Wallet,
 
 } from 'lucide-react';
@@ -81,6 +82,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     } finally { setRecycling(false); }
   }
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
+  const [categoriesExpanded, setCategoriesExpanded] = useState(false);
   useEffect(() => {
     if (!personalization.sections.spending) setSelectedCategoryId(null);
   }, [personalization.sections.spending]);
@@ -227,8 +229,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 hideBalances={hideBalances}
               />
 
-              <div className="divide-y divide-[#E2E8F0] border-t border-[#E2E8F0] dark:divide-[#26364D] dark:border-[#26364D]">
-                {data.spendingByCategory.slice(0, 6).map((cat) => {
+              <div className="flex justify-center">
+                <button type="button" aria-label={categoriesExpanded ? 'Hide category progress bars' : 'Show category progress bars'}
+                  aria-expanded={categoriesExpanded} aria-controls="home-category-progress"
+                  onClick={() => setCategoriesExpanded(expanded => !expanded)}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] hover:bg-[var(--fw-secondary-soft)]">
+                  {categoriesExpanded ? <ChevronsUp size={18}/> : <ChevronsDown size={18}/>}
+                </button>
+              </div>
+              <div id="home-category-progress" hidden={!categoriesExpanded} className="divide-y divide-[#E2E8F0] border-t border-[#E2E8F0] dark:divide-[#26364D] dark:border-[#26364D]">
+                {data.spendingByCategory.map((cat) => {
                   const isSelected = selectedCategoryId === cat.categoryId;
                   return (
                     <button
