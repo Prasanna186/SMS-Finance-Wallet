@@ -13,7 +13,7 @@ import {
 import type { AccountRecord, AccountType, TransactionRecord } from '../../shared/types.ts';
 import { api } from '../lib/api.ts';
 import { ReconciliationPanel, ReconciliationHistory } from './ReconciliationPanel';
-import { BankAccountBadge } from './BankAccountSheet';
+import { BankLogo, bankLogoFromVariant } from './BankLogo';
 import { walletDate } from '../../shared/financeEngine.ts';
 import {
   formatAccountOptionLabel,
@@ -578,7 +578,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 </form>}
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    {acc.type === 'BANK' && acc.cardVariant?.startsWith('bank-icon:') && <BankAccountBadge variant={acc.cardVariant} color={acc.cardColor}/>}
+                    {acc.type === 'BANK' && <BankLogo slug={bankLogoFromVariant(acc.cardVariant, acc.institution)?.slug} size={36}/>}
                     <div className="min-w-0">
                     <h3 className="font-display text-base font-semibold text-[#172033] dark:text-[#F3F6FC]">
                       {acc.name}

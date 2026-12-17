@@ -536,3 +536,12 @@ html[data-wallet-density="compact"] .wallet-dashboard > :not(:last-child) {
     animation: notification-ripple 1.5s ease-out infinite;
   }
 }
+
+.transaction-sheet.bank-account-sheet {
+  inset: 0;
+  margin: auto;
+  width: min(26rem, calc(100% - 2rem));
+  max-height: min(90dvh, 40rem);
+  border-radius: 20px;
+  padding: 1.125rem;
+}

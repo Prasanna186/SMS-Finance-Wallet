@@ -1,28 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Banknote, Building2, Landmark, ShieldCheck, Wallet, X } from 'lucide-react';
+import { Check, ChevronDown, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { SwipeToSave } from './SwipeToSave';
+import { BankLogo, bankLogos, bankLogoForName } from './BankLogo';
 
-const BANK_ICONS = { landmark: Landmark, building: Building2, wallet: Wallet, banknote: Banknote, shield: ShieldCheck };
-type BankIcon = keyof typeof BANK_ICONS;
 const COLORS = [
   { name: 'Blue', value: '#2563EB' }, { name: 'Teal', value: '#0F766E' },
   { name: 'Purple', value: '#7C3AED' }, { name: 'Rose', value: '#BE185D' },
   { name: 'Green', value: '#15803D' }, { name: 'Slate', value: '#475569' },
 ];
-
-// Bank accounts reuse the existing visual metadata fields used by account storage.
-export function bankIconFromVariant(variant?: string) {
-  const key = variant?.startsWith('bank-icon:') ? variant.slice(10) : '';
-  return Object.prototype.hasOwnProperty.call(BANK_ICONS, key) ? BANK_ICONS[key as BankIcon] : Landmark;
-}
-
-export function BankAccountBadge({ variant, color }: { variant?: string; color?: string }) {
-  const Icon = bankIconFromVariant(variant);
-  const safeColor = color && /^#[0-9a-f]{6}$/i.test(color) ? color : '#2563EB';
-  return <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl"
-    style={{ color: safeColor, backgroundColor: safeColor + '20' }}><Icon size={18}/></span>;
-}
 
 export function BankAccountSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () => void | Promise<void> }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -30,10 +16,14 @@ export function BankAccountSheet({ onClose, onSaved }: { onClose: () => void; on
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [color, setColor] = useState(COLORS[0].value);
-  const [icon, setIcon] = useState<BankIcon>('landmark');
+  const [logo, setLogo] = useState<string>();
+  const [browseAll, setBrowseAll] = useState(false);
+  const [logosOpen, setLogosOpen] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const SelectedIcon = BANK_ICONS[icon];
+  const suggestedLogo = bankLogoForName(name);
+  const matchingLogos = browseAll ? bankLogos : bankLogos.filter(bank =>
+    bank.slug === suggestedLogo?.slug || bank.name.toLowerCase().includes(name.trim().toLowerCase()));
 
   useEffect(() => {
     const element = dialog.current;
@@ -53,9 +43,10 @@ export function BankAccountSheet({ onClose, onSaved }: { onClose: () => void; on
     setError('');
     setSaving(true);
     try {
+      // Reuse the existing account visual metadata for bank logos and colours.
       await api.createAccount({
         name: name.trim(), institution: name.trim(), type: 'BANK', accountMask: '0000',
-        openingBalanceInr: opening, cardColor: color, cardVariant: 'bank-icon:' + icon, includeInTotals: true,
+        openingBalanceInr: opening, cardColor: color, cardVariant: logo ? 'bank-logo:' + logo : undefined, includeInTotals: true,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not add the account.');
@@ -66,18 +57,21 @@ export function BankAccountSheet({ onClose, onSaved }: { onClose: () => void; on
     void onSaved();
   }
 
-  return <dialog ref={dialog} className="transaction-sheet" aria-labelledby="bank-account-title"
+  return <dialog ref={dialog} className="transaction-sheet bank-account-sheet" aria-labelledby="bank-account-title"
     onCancel={event => { event.preventDefault(); if (!saving) onClose(); }}>
     <form ref={form} onSubmit={submit}>
-      <div className="mb-5 flex items-center justify-between gap-3">
+      <div className="mb-4 flex items-center justify-between gap-3">
         <h2 id="bank-account-title" className="text-lg font-semibold">Add bank account</h2>
         <button type="button" onClick={onClose} disabled={saving} aria-label="Cancel adding account"
           className="grid h-9 w-9 place-items-center rounded-full border border-[var(--fw-border)]"><X size={18}/></button>
       </div>
-      <div className="grid gap-4">
+      <div className="grid gap-3">
         <label className="grid gap-1.5 text-sm font-medium">Bank name
-          <input autoFocus required maxLength={120} value={name} onChange={e => setName(e.target.value)}
-            placeholder="e.g. HDFC Bank" className="fw-input min-h-11 w-full px-3" />
+          <input autoFocus required maxLength={120} value={name} onChange={e => {
+            setName(e.target.value);
+            setBrowseAll(false);
+            setLogo(bankLogoForName(e.target.value)?.slug);
+          }} placeholder="e.g. HDFC Bank" className="fw-input min-h-11 w-full px-3" />
         </label>
         <label className="grid gap-1.5 text-sm font-medium">Initial amount (₹)
           <input required type="number" step="0.01" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)}
@@ -92,18 +86,31 @@ export function BankAccountSheet({ onClose, onSaved }: { onClose: () => void; on
               </select>
             </span>
           </label>
-          <label className="grid min-w-0 gap-1.5 text-sm font-medium">Bank icon
-            <span className="relative flex items-center">
-              <SelectedIcon aria-hidden="true" size={17} className="pointer-events-none absolute left-3"/>
-              <select value={icon} onChange={e => setIcon(e.target.value as BankIcon)} className="fw-input min-h-11 w-full pl-9 pr-2">
-                {Object.keys(BANK_ICONS).map(key => <option key={key} value={key}>{key[0].toUpperCase() + key.slice(1)}</option>)}
-              </select>
-            </span>
-          </label>
+          <div className="grid min-w-0 gap-1.5 text-sm font-medium">
+            <span>Bank logo</span>
+            <button type="button" aria-expanded={logosOpen} onClick={() => setLogosOpen(open => !open)}
+              className="fw-input flex min-h-11 items-center gap-1.5 px-2">
+              <BankLogo slug={logo} size={24}/><span className="flex-1 text-left text-xs">Choose</span><ChevronDown size={14}/>
+            </button>
+          </div>
         </div>
+        {logosOpen &&
+        <fieldset className="min-w-0">
+          <legend className="sr-only">Bank logos</legend>
+          <div className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto rounded-xl border border-[var(--fw-border)] p-1.5">
+            {matchingLogos.map(bank => <button key={bank.slug} type="button" aria-pressed={logo === bank.slug}
+              onClick={() => { setLogo(bank.slug); setName(bank.name); setBrowseAll(false); setLogosOpen(false); }}
+              className={`flex min-w-0 items-center gap-1.5 rounded-lg border p-1 text-left text-xs ${logo === bank.slug ? 'border-[var(--fw-secondary)] bg-[var(--fw-secondary-soft)]' : 'border-transparent hover:bg-[var(--fw-surface-subtle)]'}`}>
+              <BankLogo slug={bank.slug} size={26}/><span className="min-w-0 flex-1 truncate">{bank.name}</span>
+              {logo === bank.slug && <Check size={13} className="shrink-0 text-[var(--fw-secondary)]"/>}
+            </button>)}
+            {matchingLogos.length === 0 && <p className="col-span-2 p-2 text-xs text-[var(--fw-text-muted)]">No matching logo. A general bank icon will be used.</p>}
+          </div>
+          {name && !browseAll && <button type="button" className="mt-1 text-xs text-[var(--fw-secondary)]" onClick={() => setBrowseAll(true)}>Browse all logos</button>}
+        </fieldset>}
       </div>
       {error && <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
-      <div className="mt-6">
+      <div className="mt-4">
         <SwipeToSave disabled={saving} label="Swipe right to add account" actionLabel="Add account"
           onComplete={() => form.current?.requestSubmit()}/>
       </div>

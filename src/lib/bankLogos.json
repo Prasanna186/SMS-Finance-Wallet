@@ -1,0 +1,166 @@
+[
+  {
+    "slug": "airp",
+    "name": "Airtel Payments Bank"
+  },
+  {
+    "slug": "aubl",
+    "name": "AU Small Finance Bank Limited"
+  },
+  {
+    "slug": "barb",
+    "name": "Bank of Baroda"
+  },
+  {
+    "slug": "bdbl",
+    "name": "Bandhan Bank"
+  },
+  {
+    "slug": "bkid",
+    "name": "Bank of India"
+  },
+  {
+    "slug": "cbin",
+    "name": "Central Bank of India"
+  },
+  {
+    "slug": "ciub",
+    "name": "City Union Bank"
+  },
+  {
+    "slug": "cnrb",
+    "name": "Canara Bank"
+  },
+  {
+    "slug": "csbk",
+    "name": "CSB Bank Limited"
+  },
+  {
+    "slug": "dcbl",
+    "name": "DCB Bank Limited"
+  },
+  {
+    "slug": "dlxb",
+    "name": "Dhanalakshmi Bank"
+  },
+  {
+    "slug": "esmf",
+    "name": "ESAF Small Finance Bank"
+  },
+  {
+    "slug": "fdrl",
+    "name": "Federal Bank"
+  },
+  {
+    "slug": "fino",
+    "name": "FINO Payments Bank"
+  },
+  {
+    "slug": "hdfc",
+    "name": "HDFC Bank"
+  },
+  {
+    "slug": "ibkl",
+    "name": "IDBI Bank"
+  },
+  {
+    "slug": "icic",
+    "name": "ICICI Bank Limited"
+  },
+  {
+    "slug": "idfb",
+    "name": "IDFC First Bank Limited"
+  },
+  {
+    "slug": "idib",
+    "name": "Indian Bank"
+  },
+  {
+    "slug": "indb",
+    "name": "IndusInd Bank"
+  },
+  {
+    "slug": "ioba",
+    "name": "Indian Overseas Bank"
+  },
+  {
+    "slug": "jaka",
+    "name": "Jammu and Kashmir Bank"
+  },
+  {
+    "slug": "jiop",
+    "name": "Jio Payments Bank"
+  },
+  {
+    "slug": "karb",
+    "name": "Karnataka Bank Limited"
+  },
+  {
+    "slug": "kkbk",
+    "name": "Kotak Mahindra Bank Limited"
+  },
+  {
+    "slug": "kvbl",
+    "name": "Karur Vysya Bank"
+  },
+  {
+    "slug": "mahb",
+    "name": "Bank of Maharashtra"
+  },
+  {
+    "slug": "ntbl",
+    "name": "The Nainital Bank Limited"
+  },
+  {
+    "slug": "psib",
+    "name": "Punjab and Sind Bank"
+  },
+  {
+    "slug": "punb",
+    "name": "Punjab National Bank"
+  },
+  {
+    "slug": "pytm",
+    "name": "Paytm Payments Bank"
+  },
+  {
+    "slug": "ratn",
+    "name": "RBL Bank Limited"
+  },
+  {
+    "slug": "sbin",
+    "name": "State Bank of India"
+  },
+  {
+    "slug": "scbl",
+    "name": "Standard Chartered Bank"
+  },
+  {
+    "slug": "sibl",
+    "name": "South Indian Bank"
+  },
+  {
+    "slug": "tmbl",
+    "name": "Tamilnad Mercantile Bank Limited"
+  },
+  {
+    "slug": "ubin",
+    "name": "Union Bank of India"
+  },
+  {
+    "slug": "ucba",
+    "name": "UCO Bank"
+  },
+  {
+    "slug": "ujvn",
+    "name": "Ujjivan Small Finance Bank Ltd"
+  },
+  {
+    "slug": "utib",
+    "name": "Axis Bank"
+  },
+  {
+    "slug": "yesb",
+    "name": "Yes Bank"
+  }
+]

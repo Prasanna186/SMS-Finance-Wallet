@@ -1,6 +1,6 @@
 import { api } from '../lib/api';
 import { CategoryIcon, SwipeRow } from './MobileControls';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ArrowDownRight,
@@ -24,6 +24,7 @@ import { formatInrFromPaise, formatShortDate } from '../lib/format.ts';
 import { AnimatedInr } from './AnimatedNumber.tsx';
 import { RechartsCategoryPieChart } from './RechartsCategoryPieChart.tsx';
 import { WalletGreeting } from './WalletGreeting';
+import { BankLogo, bankLogoFromVariant } from './BankLogo';
 import type { WalletPersonalization } from '../../shared/personalization';
 
 interface DashboardViewProps {
@@ -59,6 +60,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onInspectTransaction, onRefresh,
 }) => {
   const [recycling,setRecycling] = useState(false);
+  const accountStrip = useRef<HTMLDivElement>(null);
+  const homeAccounts = useMemo(() => data.accounts
+    .filter(account => !account.archived && account.type !== 'CREDIT_CARD')
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [data.accounts]);
+  const newestAccountId = homeAccounts[0]?.id;
+  useEffect(() => {
+    if (accountStrip.current) accountStrip.current.scrollLeft = 0;
+  }, [newestAccountId]);
   const [notice,setNotice] = useState('');
   async function recycle(id:string) {
     setRecycling(true);
@@ -168,13 +177,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      {personalization.sections.shortcuts && <nav aria-label="Quick actions" className="flex items-start gap-2">
-        <button onClick={() => onNavigate('accounts')} className="flex flex-col items-center gap-1 text-xs font-semibold text-[var(--fw-text)]">
-          <span className="grid h-8 w-8 place-items-center rounded-full bg-[var(--fw-transfer-soft)] text-[var(--fw-transfer)]"><Landmark size={17} aria-hidden="true"/></span>
-          Accounts
-        </button>
+      {personalization.sections.shortcuts && <nav aria-label="Accounts" className="flex items-center gap-2">
+        <div ref={accountStrip} className="flex min-w-0 items-center gap-2 overflow-x-auto py-1 [scrollbar-width:none]">
+          {homeAccounts.map(account => (
+            <button key={account.id} type="button" onClick={() => onNavigate('accounts')}
+              style={account.cardColor && /^#[0-9a-f]{6}$/i.test(account.cardColor) ? { borderLeftColor: account.cardColor, borderLeftWidth: 3 } : undefined}
+              className="flex min-w-[138px] max-w-[190px] shrink-0 items-center gap-2 rounded-xl border border-[var(--fw-border)] bg-[var(--fw-surface)] px-2.5 py-2 text-left hover:bg-[var(--fw-surface-subtle)]">
+              <BankLogo slug={bankLogoFromVariant(account.cardVariant, account.institution)?.slug} size={30}/>
+              <span className="min-w-0">
+                <span className="block truncate text-xs font-semibold text-[var(--fw-text)]">{account.name}</span>
+                <span className="block truncate text-xs text-[var(--fw-text-muted)]">{money(account.currentBalancePaise ?? account.openingBalancePaise)}</span>
+              </span>
+            </button>
+          ))}
+          {homeAccounts.length === 0 &&
+            <button onClick={() => onNavigate('accounts')} className="flex items-center gap-2 rounded-xl border border-[var(--fw-border)] px-2.5 py-2 text-xs font-semibold">
+              <Landmark size={17} aria-hidden="true"/> Accounts
+            </button>}
+        </div>
         <button type="button" onClick={onAddAccount} aria-label="Add account" title="Add account"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] hover:bg-[var(--fw-secondary-soft)]">
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] hover:bg-[var(--fw-secondary-soft)]">
           <Plus size={17} aria-hidden="true" />
         </button>
       </nav>}
