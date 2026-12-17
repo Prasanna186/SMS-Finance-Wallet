@@ -6,7 +6,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   ChevronRight,
-  Landmark, PiggyBank, Wallet,
+  Landmark, PiggyBank, Plus, Wallet,
 
   Repeat,
 } from 'lucide-react';
@@ -36,6 +36,7 @@ interface DashboardViewProps {
   hideBalances: boolean;
   dateFormat: 'DD/MM/YYYY' | 'YYYY-MM-DD';
   onNavigate: (tab: string) => void;
+  onAddAccount: () => void;
   onOpenAddTransaction: (initialType?: TransactionType) => void;
   onInspectInsight: (insight: FinancialInsight) => void;
   onInspectTransaction: (tx: TransactionRecord) => void;
@@ -53,6 +54,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   hideBalances, onToggleBalance,
   dateFormat,
   onNavigate,
+  onAddAccount,
   onOpenAddTransaction,
   onInspectTransaction, onRefresh,
 }) => {
@@ -166,10 +168,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      {personalization.sections.shortcuts && <nav aria-label="Quick actions" className="flex justify-start">
+      {personalization.sections.shortcuts && <nav aria-label="Quick actions" className="flex items-start gap-1">
         <button onClick={() => onNavigate('accounts')} className="dashboard-quick-action">
           <span className="quick-icon"><Landmark size={20} aria-hidden="true"/></span>
           Accounts
+        </button>
+        <button type="button" onClick={onAddAccount} aria-label="Add account" title="Add account"
+          className="mt-1 inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] hover:bg-[var(--fw-secondary-soft)]">
+          <Plus size={17} aria-hidden="true" />
         </button>
       </nav>}
 

@@ -23,6 +23,7 @@ import {
 
 interface AccountsViewProps {
   accounts: AccountRecord[];
+  initialShowAdd?: boolean;
   transactions?: TransactionRecord[];
   hideBalances: boolean;
   dateFormat?: 'DD/MM/YYYY' | 'YYYY-MM-DD';
@@ -43,12 +44,13 @@ type TransferEntryMode = 'SELF' | 'TRANSFER';
 
 export const AccountsView: React.FC<AccountsViewProps> = ({
   accounts,
+  initialShowAdd = false,
   transactions = [],
   hideBalances,
   dateFormat = 'DD/MM/YYYY',
   onRefresh,
 }) => {
-  const [showAdd, setShowAdd] = useState(accounts.length === 0);
+  const [showAdd, setShowAdd] = useState(initialShowAdd || accounts.length === 0);
   const [name, setName] = useState('');
   const [institution, setInstitution] = useState('');
   const [type, setType] = useState<AccountType>('BANK');
