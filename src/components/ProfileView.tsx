@@ -12,7 +12,6 @@ import {
   Cloud,
   Pencil,
   ShieldCheck,
-  SlidersHorizontal,
   History,
   UserRound,
   Trash2,
@@ -40,7 +39,6 @@ import {
   type FirestoreLoginHistoryItem,
 } from '../lib/firebase.ts';
 import { formatShortDate } from '../lib/format.ts';
-import { ThemeSwitcher } from './ThemeSwitcher.tsx';
 import { ProfileDialog } from './ProfileDialog.tsx';
 import { UpdateSettings } from './UpdateSettings';
 import { PersonalizationSettings } from './PersonalizationSettings';
@@ -142,7 +140,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [editing, setEditing] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deletionBusy, setDeletionBusy] = useState(false);
-  const [prefBusy, setPrefBusy] = useState(false);
   const [demoBusy, setDemoBusy] = useState(false);
   const [syncBusy, setSyncBusy] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false);
@@ -248,18 +245,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     } finally {
       setSaving(false);
     }
-  };
-
-  const handleQuickPrefToggle = async (patch: Partial<UserProfile['preferences']>) => {
-    setErrorMsg(null);
-    setStatusMsg(null);
-    setPrefBusy(true);
-    try {
-      const res = await api.updateMe({ preferences: patch });
-      onUserUpdated(res.user);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to update preference.');
-    } finally { setPrefBusy(false); }
   };
 
   const handleLoadDemo = async () => {
@@ -509,7 +494,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const fieldClass = 'fw-input mt-1.5 w-full px-3 py-2.5 text-sm';
   return <div className="mx-auto flex max-w-2xl flex-col gap-3 pb-3">
     <header>
-      <h1 className="font-display text-2xl font-semibold">Profile</h1>
+      <h1 className="font-display text-lg font-semibold">Profile</h1>
     </header>
     {statusMsg && <p role="status" className="rounded-xl bg-emerald-500/10 px-4 py-3 text-sm text-[var(--fw-accent)]"><CheckCircle2 size={16} className="mr-2 inline" />{statusMsg}</p>}
     {errorMsg && <p role="alert" className="rounded-xl bg-red-500/10 px-4 py-3 text-sm text-[var(--fw-expense)]">{errorMsg}</p>}
@@ -524,14 +509,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <p className="mt-0.5 text-xs text-[var(--fw-text-muted)]">{user.authProvider === 'google' ? 'Google account' : 'Email account'}</p>
       </div>
       <button type="button" onClick={openEdit} className="fw-btn-secondary inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-sm"><Pencil size={15} /> Edit</button>
-    </section>
-
-    <section className="fw-card space-y-2 p-3 sm:p-4">
-      <div className="flex items-center gap-2"><SlidersHorizontal size={18} className="text-[var(--fw-secondary)]" /><h2 className="font-semibold">Appearance</h2></div>
-      <div>
-        <p className="mb-1 text-sm text-[var(--fw-text-muted)]">Theme</p>
-        <ThemeSwitcher value={user.preferences.theme} disabled={prefBusy} onChange={theme => void handleQuickPrefToggle({ theme })} />
-      </div>
     </section>
 
     <PersonalizationSettings value={personalization} onChange={onPersonalizationChange} />
