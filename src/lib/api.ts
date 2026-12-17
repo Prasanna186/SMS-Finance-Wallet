@@ -183,7 +183,7 @@ export const api = {
     return firestoreDb.setProfilePhoto(photo);
   },
 
-  updateMe: (payload: { name?: string; preferences?: Partial<UserPreferences> }) =>
+  updateMe: (payload: { name?: string; dateOfBirth?: string; preferences?: Partial<UserPreferences> }) =>
     isFirestoreSession()
       ? firestoreDb.updateMe(payload)
       : request<{ user: UserProfile }>('/api/v1/users/me', {

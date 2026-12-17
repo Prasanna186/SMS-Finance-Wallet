@@ -44,6 +44,8 @@ import { ProfileDialog } from './ProfileDialog.tsx';
 import { UpdateSettings } from './UpdateSettings';
 import { PersonalizationSettings } from './PersonalizationSettings';
 import { ProfilePhotoEditor } from './ProfilePhotoEditor';
+import { ProfileEmailEditor } from './ProfileEmailEditor';
+import { validDateOfBirth } from '../../shared/profileDetails';
 import type { WalletPersonalization } from '../../shared/personalization';
 
 interface ProfileViewProps {
@@ -107,6 +109,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onRefresh,
 }) => {
   const [fullName, setFullName] = useState(user.name);
+  const [dateOfBirth, setDateOfBirth] = useState(user.dateOfBirth || '');
+  const [emailPending, setEmailPending] = useState(false);
   const [country, setCountry] = useState(user.preferences.country || 'India');
   const [timezone, setTimezone] = useState(user.preferences.timezone || 'Asia/Kolkata');
   const [dateFormat, setDateFormat] = useState<'DD/MM/YYYY' | 'YYYY-MM-DD'>(
@@ -144,7 +148,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
+    if (editing) return;
     setFullName(user.name);
+    setDateOfBirth(user.dateOfBirth || '');
     setCountry(user.preferences.country || 'India');
     setTimezone(user.preferences.timezone || 'Asia/Kolkata');
     setDateFormat(user.preferences.dateFormat);
@@ -154,7 +160,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         : ''
     );
     setAvatarFailed(false);
-  }, [user]);
+  }, [user, editing]);
 
   useEffect(() => {
     let active = true;
@@ -189,9 +195,17 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     e.preventDefault();
     setErrorMsg(null);
     setStatusMsg(null);
+    if (emailPending) {
+      setErrorMsg('Send the email verification first, or restore your current email address.');
+      return;
+    }
     const trimmedName = fullName.trim();
     if (trimmedName.length < 2) {
       setErrorMsg('Full name must be at least 2 characters.');
+      return;
+    }
+    if (!validDateOfBirth(dateOfBirth)) {
+      setErrorMsg('Enter a valid date of birth between 1900 and today.');
       return;
     }
 
@@ -200,6 +214,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       const targetPaise = Math.max(0, Math.round((Number(incomeTargetInr) || 0) * 100));
       const res = await api.updateMe({
         name: trimmedName,
+        dateOfBirth,
         preferences: {
           country,
           timezone,
@@ -207,7 +222,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           monthlyIncomeTargetPaise: targetPaise,
         },
       });
-      onUserUpdated(res.user);
+      onUserUpdated(user.isDemo ? { ...res.user, dateOfBirth, avatarUrl: user.avatarUrl, hasCustomAvatar: user.hasCustomAvatar } : res.user);
       setEditing(false);
       setStatusMsg('Profile updated.');
     } catch (err) {
@@ -453,7 +468,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   };
 
   const openEdit = () => {
+    setEmailPending(false);
     setFullName(user.name);
+    setDateOfBirth(user.dateOfBirth || '');
     setCountry(user.preferences.country || 'India');
     setTimezone(user.preferences.timezone || 'Asia/Kolkata');
     setDateFormat(user.preferences.dateFormat);
@@ -491,8 +508,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       </div>
       <button type="button" onClick={openEdit} className="fw-btn-secondary inline-flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-sm"><Pencil size={15} /> Edit</button>
     </section>
-
-    <ProfilePhotoEditor user={user} onUpdated={onUserUpdated} />
 
     <section className="fw-card space-y-4 p-4 sm:p-5">
       <div className="flex items-center gap-2"><SlidersHorizontal size={18} className="text-[var(--fw-secondary)]" /><h2 className="font-semibold">Appearance</h2></div>
@@ -557,8 +572,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     <button type="button" onClick={onLoggedOut} className="fw-btn-secondary flex min-h-11 w-full items-center justify-center gap-2 text-sm"><LogOut size={16} /> Sign out</button>
 
     {editing && <ProfileDialog title="Edit profile" onClose={() => setEditing(false)} busy={saving}>
+      <ProfilePhotoEditor user={user} onUpdated={onUserUpdated} />
       <form onSubmit={handleSaveProfile} className="space-y-4">
         <label className="block text-sm font-medium">Full name<input required value={fullName} onChange={e => setFullName(e.target.value)} className={fieldClass} /></label>
+        <label className="block text-sm font-medium">Date of birth (optional)<input type="date" min="1900-01-01" max={new Date().toISOString().slice(0, 10)}
+          value={dateOfBirth} onChange={e => setDateOfBirth(e.target.value)} className={fieldClass}/></label>
+        <ProfileEmailEditor key={user.email} user={user} onPendingChange={setEmailPending}/>
         <label className="block text-sm font-medium">Country<select value={country} onChange={e => setCountry(e.target.value)} className={fieldClass}>
           {[...new Set([...COUNTRY_OPTIONS, country])].map(c => <option key={c}>{c}</option>)}
         </select></label>
@@ -569,7 +588,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <label className="block text-sm font-medium">Date format<select value={dateFormat} onChange={e => setDateFormat(e.target.value as typeof dateFormat)} className={fieldClass}>
           <option value="DD/MM/YYYY">DD/MM/YYYY</option><option value="YYYY-MM-DD">YYYY-MM-DD</option>
         </select></label>
-        <label className="block text-sm font-medium">Monthly income target (₹)<input type="number" min="0" step="0.01" placeholder="Optional" value={incomeTargetInr} onChange={e => setIncomeTargetInr(e.target.value)} className={fieldClass} /></label>
+        <label className="block text-sm font-medium">Monthly Income (₹)<input type="number" min="0" step="0.01" placeholder="Optional" value={incomeTargetInr} onChange={e => setIncomeTargetInr(e.target.value)} className={fieldClass} /></label>
         {errorMsg && <p role="alert" className="text-sm text-[var(--fw-expense)]">{errorMsg}</p>}
         <button type="submit" disabled={saving} className="fw-btn-primary min-h-11 w-full px-4 text-sm">{saving ? 'Saving…' : 'Save changes'}</button>
       </form>

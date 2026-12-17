@@ -12,6 +12,7 @@ import {
   reauthenticateWithPopup,
   signInWithCredential,
   signOut,
+  verifyBeforeUpdateEmail,
   type User as FirebaseUser,
 } from 'firebase/auth';
 import {
@@ -170,6 +171,11 @@ export async function deleteFirebaseLogin(user: FirebaseUser): Promise<void> {
   pendingLoginSyncs.clear();
 }
 
+export async function requestEmailChange(email: string, provider: DeletionProvider, password?: string): Promise<void> {
+  const user = await reauthenticateForDeletion(provider, password);
+  await verifyBeforeUpdateEmail(user, email);
+}
+
 export async function signOutFirebase(): Promise<void> {
   recordedLoginSessionUids.clear();
   pendingLoginSyncs.clear();
@@ -280,11 +286,11 @@ export async function syncUserLoginToFirestore(
       } catch (error) {
         handleFirestoreError(error, OperationType.CREATE, userPath);
       }
-    } else if (recordLoginEvent && !recordedLoginSessionUids.has(uid)) {
+    } else if ((recordLoginEvent && !recordedLoginSessionUids.has(uid)) || existingData?.email !== email) {
       const patch: Record<string, unknown> = {
         name: typeof existingData?.name === 'string' && existingData.name.trim() ? existingData.name : name,
         email,
-        photoUrl,
+        photoUrl: typeof existingData?.photoUrl === 'string' ? existingData.photoUrl : photoUrl,
         lastLoginAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
@@ -374,10 +380,9 @@ export async function getUserProfileFromFirestore(): Promise<UserProfile | null>
       isDemo: false,
       authProvider: data.authProvider === 'password' ? 'password' : 'google',
       hasCustomAvatar: !!customPhoto,
+      dateOfBirth: typeof data.dateOfBirth === 'string' ? data.dateOfBirth : '',
       avatarUrl: customPhoto ||
-        (typeof data.photoUrl === 'string' && data.photoUrl) ||
-        fbUser.photoURL ||
-        '',
+        (typeof data.photoUrl === 'string' ? data.photoUrl : fbUser.photoURL || ''),
       createdAt: createdAtTs?.toDate ? createdAtTs.toDate().toISOString() : new Date().toISOString(),
       preferences: extractFullPreferences(data),
     };
@@ -397,6 +402,7 @@ export async function syncUserPreferencesToFirestore(user: UserProfile): Promise
   try {
     await updateDoc(userRef, {
       name: sanitizeName(user.name, user.email),
+      dateOfBirth: user.dateOfBirth || '',
       country: (user.preferences.country || 'India').slice(0, 64),
       currency: (user.preferences.currency || 'INR').slice(0, 16),
       timezone: (user.preferences.timezone || 'Asia/Kolkata').slice(0, 64),

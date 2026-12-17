@@ -64,6 +64,7 @@ service cloud.firestore {
         'email',
         'name',
         'photoUrl',
+        'dateOfBirth',
         'authProvider',
         'country',
         'currency',
@@ -99,6 +100,8 @@ service cloud.firestore {
       && data.name.size() <= 120
       && data.photoUrl is string
       && data.photoUrl.size() <= 1024
+      && (!('dateOfBirth' in data) || (data.dateOfBirth is string
+        && (data.dateOfBirth == '' || data.dateOfBirth.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'))))
       && data.authProvider is string
       && data.authProvider.size() <= 32
       && data.authProvider in ['google', 'password']
@@ -150,6 +153,8 @@ service cloud.firestore {
     function isUserPreferencesUpdateAction() {
       return incoming().diff(existing()).affectedKeys().hasOnly([
         'name',
+        'dateOfBirth',
+        'photoUrl',
         'country',
         'currency',
         'timezone',

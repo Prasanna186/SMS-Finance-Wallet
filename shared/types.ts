@@ -67,6 +67,7 @@ export interface UserProfile {
   authProvider?: 'google' | 'password';
   avatarUrl: string;
   hasCustomAvatar?: boolean;
+  dateOfBirth?: string;
   createdAt: string;
   preferences: UserPreferences;
 }

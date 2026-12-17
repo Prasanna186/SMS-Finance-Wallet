@@ -5,6 +5,7 @@ import { getWorkspaceSyncStatus, shouldRefreshLoanSnapshot, type CollectionSyncS
 export type { WorkspaceSyncStatus } from '../../shared/workspaceSync';
 import { goalError, recordSavings } from '../../shared/savings.ts';
 import { recordLoanInstallment, undoLoanInstallment, validateLoanBackup, validateLoanDetails, type LoanDetails } from '../../shared/loans.ts';
+import { validDateOfBirth } from '../../shared/profileDetails';
 import { walletDate } from '../../shared/financeEngine.ts';
 import { apiUrl } from './apiUrl';
 import {
@@ -1036,9 +1037,12 @@ export const firestoreDb = {
     if (!user || auth.currentUser?.uid !== uid) throw new Error('Sign in to update your photo.');
     const ref = doc(db, 'users', uid, 'profileImages', 'avatar');
     if (photo) await setDoc(ref, { userId: uid, dataUrl: photo, updatedAt: serverTimestamp() });
-    else await deleteDoc(ref);
+    else {
+      await updateDoc(doc(db, 'users', uid), { photoUrl: '', updatedAt: serverTimestamp() });
+      await deleteDoc(ref);
+    }
     user.hasCustomAvatar = !!photo;
-    user.avatarUrl = photo || auth.currentUser?.photoURL || '';
+    user.avatarUrl = photo || '';
     return { user: { ...user } };
   },
   async getMe(): Promise<{ user: UserProfile }> {
@@ -1050,11 +1054,17 @@ export const firestoreDb = {
 
   async updateMe(payload: {
     name?: string;
+    dateOfBirth?: string;
     preferences?: Partial<UserPreferences>;
   }): Promise<{ user: UserProfile }> {
     const { uid, store } = await ensureStoreLoaded();
     const user = store.users.find((u) => u.id === uid);
     if (!user) throw new Error('User profile not found.');
+
+    if (payload.dateOfBirth !== undefined) {
+      if (!validDateOfBirth(payload.dateOfBirth)) throw new Error('Enter a valid date of birth between 1900 and today.');
+      user.dateOfBirth = payload.dateOfBirth;
+    }
 
     if (payload.name !== undefined) {
       if (typeof payload.name !== 'string' || payload.name.trim().length < 2) {

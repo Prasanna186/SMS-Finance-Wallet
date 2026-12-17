@@ -32,6 +32,22 @@ const loan = (uid) => ({
   createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
 });
 
+test('owners can edit optional birth dates and remove their profile photo URL', async () => {
+  const alice = signedIn('alice');
+  const bob = signedIn('bob');
+  const ref = doc(alice, 'users/alice');
+  const profile = { uid: 'alice', email: 'alice@example.com', name: 'Alice',
+    photoUrl: 'https://example.com/photo.jpg', authProvider: 'password', theme: 'system',
+    privacyHideBalances: false, smsDetectionConsent: true,
+    createdAt: serverTimestamp(), lastLoginAt: serverTimestamp(), updatedAt: serverTimestamp() };
+  await env.withSecurityRulesDisabled(async context => setDoc(doc(context.firestore(), 'users/alice'), profile));
+  await assertSucceeds(updateDoc(ref, { dateOfBirth: '1995-06-15', photoUrl: '', updatedAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(ref, { dateOfBirth: '', updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(ref, { dateOfBirth: '15/06/1995', updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(bob, 'users/alice'), { dateOfBirth: '1995-06-15', updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(ref, { email: 'other@example.com', updatedAt: serverTimestamp() }));
+});
+
 test('only the owner can change category keywords', async () => {
   const alice = signedIn('alice');
   const bob = signedIn('bob');
