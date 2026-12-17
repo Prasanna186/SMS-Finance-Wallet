@@ -55,6 +55,7 @@ import type {
   UserProfile,
 } from '../shared/types.ts';
 import { AccountsView } from './components/AccountsView.tsx';
+import { BankAccountSheet } from './components/BankAccountSheet';
 import { LoansView } from './components/LoansView.tsx';
 import { loanReminderDates } from '../shared/loans.ts';
 import { notificationRoute } from '../shared/systemNotifications.ts';
@@ -170,10 +171,7 @@ export default function App() {
     };
   }, [user?.id,user?.preferences.smsDetectionConsent,user?.isDemo]);
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
-  const [accountAddRequested, setAccountAddRequested] = useState(false);
-  useEffect(() => {
-    if (activeTab !== 'accounts') setAccountAddRequested(false);
-  }, [activeTab]);
+  const [showBankAccountSheet, setShowBankAccountSheet] = useState(false);
   const [notificationRevision, setNotificationRevision] = useState(0);
   useEffect(() => {
     if (!androidAlerts) return;
@@ -1170,7 +1168,7 @@ export default function App() {
                 )}
                 {activeTab === 'dashboard' && (
                   <DashboardView onToggleBalance={handleToggleHideBalances}
-                    onAddAccount={() => { setAccountAddRequested(true); setActiveTab('accounts'); }}
+                    onAddAccount={() => setShowBankAccountSheet(true)}
                     personalization={personalization}
                     user={user}
                     data={dashboard}
@@ -1201,7 +1199,6 @@ export default function App() {
 
                 {activeTab === 'accounts' && (
                   <AccountsView
-                    initialShowAdd={accountAddRequested}
                     accounts={dashboard.accounts}
                     transactions={transactions}
                     hideBalances={hideBalances}
@@ -1436,6 +1433,8 @@ export default function App() {
         onViewBudgets={() => setActiveTab('budgets')}
         onViewCards={() => setActiveTab('credit-cards')}
       />
+
+      {showBankAccountSheet && <BankAccountSheet onClose={() => setShowBankAccountSheet(false)} onSaved={loadWorkspaceData}/>}
 
       {showTxModal && dashboard && (
         <TransactionModal

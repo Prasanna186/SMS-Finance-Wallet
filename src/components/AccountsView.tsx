@@ -13,6 +13,7 @@ import {
 import type { AccountRecord, AccountType, TransactionRecord } from '../../shared/types.ts';
 import { api } from '../lib/api.ts';
 import { ReconciliationPanel, ReconciliationHistory } from './ReconciliationPanel';
+import { BankAccountBadge } from './BankAccountSheet';
 import { walletDate } from '../../shared/financeEngine.ts';
 import {
   formatAccountOptionLabel,
@@ -23,7 +24,6 @@ import {
 
 interface AccountsViewProps {
   accounts: AccountRecord[];
-  initialShowAdd?: boolean;
   transactions?: TransactionRecord[];
   hideBalances: boolean;
   dateFormat?: 'DD/MM/YYYY' | 'YYYY-MM-DD';
@@ -44,13 +44,12 @@ type TransferEntryMode = 'SELF' | 'TRANSFER';
 
 export const AccountsView: React.FC<AccountsViewProps> = ({
   accounts,
-  initialShowAdd = false,
   transactions = [],
   hideBalances,
   dateFormat = 'DD/MM/YYYY',
   onRefresh,
 }) => {
-  const [showAdd, setShowAdd] = useState(initialShowAdd || accounts.length === 0);
+  const [showAdd, setShowAdd] = useState(accounts.length === 0);
   const [name, setName] = useState('');
   const [institution, setInstitution] = useState('');
   const [type, setType] = useState<AccountType>('BANK');
@@ -578,7 +577,9 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     <button type="button" onClick={()=>setEditingId(null)}>Cancel</button></div>
                 </form>}
                 <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    {acc.type === 'BANK' && acc.cardVariant?.startsWith('bank-icon:') && <BankAccountBadge variant={acc.cardVariant} color={acc.cardColor}/>}
+                    <div className="min-w-0">
                     <h3 className="font-display text-base font-semibold text-[#172033] dark:text-[#F3F6FC]">
                       {acc.name}
                     </h3>
@@ -587,6 +588,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                       {acc.accountMask} ·{' '}
                       {acc.includeInTotals ? 'Included in totals' : 'Excluded from totals'}
                     </p>
+                    </div>
                   </div>
                   <div className="text-right">
                     <div

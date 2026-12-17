@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 
-export function SwipeToSave({ disabled, onComplete }: { disabled: boolean; onComplete: () => void }) {
+export function SwipeToSave({ disabled, onComplete, label = 'Swipe right to save changes', actionLabel = 'Save changes' }: { disabled: boolean; onComplete: () => void; label?: string; actionLabel?: string }) {
   const track = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; start: number; max: number } | null>(null);
   const [offset, setOffset] = useState(0);
@@ -13,9 +13,9 @@ export function SwipeToSave({ disabled, onComplete }: { disabled: boolean; onCom
   }
   return <div ref={track} className="relative mx-auto flex h-10 w-full max-w-[230px] items-center overflow-hidden rounded-full border border-[var(--fw-primary)]/20 bg-[var(--fw-primary-soft)]">
     <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center pl-8 text-xs font-medium text-[var(--fw-primary)]">
-      {disabled ? 'Saving…' : 'Swipe right to save changes'}
+      {disabled ? 'Saving…' : label}
     </span>
-    <button type="button" disabled={disabled} aria-label="Save changes"
+    <button type="button" disabled={disabled} aria-label={actionLabel}
       className="relative z-10 ml-1 grid size-8 shrink-0 touch-pan-y place-items-center rounded-full bg-[var(--fw-primary)] text-white disabled:opacity-60"
       style={{ transform: 'translateX(' + offset + 'px)', transition: dragging ? 'none' : 'transform 180ms ease' }}
       onPointerDown={e => {
