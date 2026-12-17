@@ -533,10 +533,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <p className="mb-2 text-sm text-[var(--fw-text-muted)]">Theme</p>
         <ThemeSwitcher value={user.preferences.theme} disabled={prefBusy} onChange={theme => void handleQuickPrefToggle({ theme })} />
       </div>
-      <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 border-t border-slate-400/20 pt-3">
-        <span><span className="block text-sm font-medium">Hide balances</span><span className="block text-xs text-[var(--fw-text-muted)]">Mask amounts across the wallet</span></span>
-        <input type="checkbox" role="switch" checked={user.preferences.privacyHideBalances} disabled={prefBusy} onChange={e => void handleQuickPrefToggle({ privacyHideBalances: e.target.checked })} className="size-5 accent-[var(--fw-secondary)]" />
-      </label>
     </section>
 
     <PersonalizationSettings value={personalization} onChange={onPersonalizationChange} />
