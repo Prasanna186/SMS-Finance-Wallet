@@ -8,7 +8,6 @@ import {
   ChevronRight,
   Landmark, Plus, Wallet,
 
-  Repeat,
 } from 'lucide-react';
 import type {
   AccountRecord,
@@ -19,7 +18,6 @@ import type {
   TransactionType,
   UserProfile,
 } from '../../shared/types.ts';
-import { getCreditCardDueAlerts, walletDate } from '../../shared/financeEngine.ts';
 import { formatInrFromPaise, formatShortDate } from '../lib/format.ts';
 import { AnimatedInr } from './AnimatedNumber.tsx';
 import { RechartsCategoryPieChart } from './RechartsCategoryPieChart.tsx';
@@ -87,11 +85,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     if (!personalization.sections.spending) setSelectedCategoryId(null);
   }, [personalization.sections.spending]);
 
-  const creditCards = useMemo(
-    () => data.accounts.filter((a) => a.type === 'CREDIT_CARD'),
-    [data.accounts]
-  );
-
   useEffect(() => {
     if (
       selectedCategoryId &&
@@ -138,19 +131,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       .slice(0, 7);
   }, [transactions, data.startDate, data.endDate, selectedCategoryId]);
 
-  const today = walletDate();
   const money = (amount: number) => formatInrFromPaise(amount, hideBalances);
-  const payments = [
-    ...data.upcomingBills.filter(b => b.active).map(b => ({
-      id: b.id, date: b.nextDueDate, label: b.name, amount: b.amountPaise, tab: 'recurring',
-    })),
-    ...getCreditCardDueAlerts(creditCards, new Date(today + 'T12:00:00'), 31)
-      .filter(a => a.kind === 'EMI_DUE' || (a.kind === 'BILL_DUE' && a.amountPaise > 0))
-      .map(a => ({
-        id: a.key, date: a.nextDate, label: a.cardName + (a.kind === 'BILL_DUE' ? ' · Outstanding' : ' · EMI'),
-        amount: a.amountPaise, tab: 'credit-cards',
-      })),
-  ].sort((a,b) => a.date.localeCompare(b.date));
 
   return (
     <div className="wallet-dashboard space-y-4 sm:space-y-5">
@@ -199,23 +180,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         onDeleted={() => { setDeleteAccount(null); void onRefresh(); }}/>}
       {editAccount && <BankAccountSheet account={editAccount} onClose={() => setEditAccount(null)} onSaved={onRefresh}/>}
 
-      {personalization.sections.payments && <section className="fw-card min-w-0 p-4 sm:p-5">
-          <div className="mb-1 flex items-center justify-between gap-2">
-            <h2 className="font-semibold">Upcoming payments</h2>
-            <button onClick={() => onNavigate('recurring')} className="py-2 text-xs font-medium text-blue-600 dark:text-blue-300">Manage bills</button>
-          </div>
-          {!payments.length && <p className="py-3 text-sm text-slate-500 dark:text-slate-300">No payments scheduled.</p>}
-          {payments.slice(0,3).map(p => (
-            <button key={p.tab + p.id} onClick={() => onNavigate(p.tab)} className="flex min-h-11 w-full items-center gap-3 py-1 text-left text-sm">
-              <span className="min-w-0 flex-1"><span className="block truncate">{p.label}</span>
-                <span className={p.date <= today ? 'text-xs text-amber-700 dark:text-amber-300' : 'text-xs text-slate-500 dark:text-slate-300'}>
-                  {p.date === today ? 'Due today' : (p.date < today ? 'Overdue · ' : '') + formatShortDate(p.date,dateFormat)}
-                </span>
-              </span>
-              <strong>{p.amount ? money(p.amount) : 'View'}</strong><ChevronRight size={14}/>
-            </button>
-          ))}
-        </section>}
       {(personalization.sections.spending || personalization.sections.activity) && <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Spending Breakdown */}
         {personalization.sections.spending && <motion.section
@@ -311,7 +275,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.18, delay: 0.04 }}
-          className={'fw-card order-first flex flex-col p-4 lg:order-none ' + (personalization.sections.spending ? 'lg:col-span-5' : 'lg:col-span-12')}
+          className={'fw-card flex flex-col p-4 ' + (personalization.sections.spending ? 'lg:col-span-5' : 'lg:col-span-12')}
         >
           <div className="mb-4 flex items-center justify-between gap-2">
             <div>
