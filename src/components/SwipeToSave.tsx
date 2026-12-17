@@ -11,12 +11,12 @@ export function SwipeToSave({ disabled, onComplete }: { disabled: boolean; onCom
     setDragging(false);
     setOffset(0);
   }
-  return <div ref={track} className="relative flex h-12 items-center overflow-hidden rounded-full border border-[var(--fw-primary)]/30 bg-[var(--fw-primary-soft)]">
-    <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center pl-8 text-sm font-semibold text-[var(--fw-primary)]">
+  return <div ref={track} className="relative mx-auto flex h-10 w-full max-w-[230px] items-center overflow-hidden rounded-full border border-[var(--fw-primary)]/20 bg-[var(--fw-primary-soft)]">
+    <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center pl-8 text-xs font-medium text-[var(--fw-primary)]">
       {disabled ? 'Saving…' : 'Swipe right to save changes'}
     </span>
     <button type="button" disabled={disabled} aria-label="Save changes"
-      className="relative z-10 ml-1 grid size-10 shrink-0 touch-pan-y place-items-center rounded-full bg-[var(--fw-primary)] text-white shadow-sm disabled:opacity-60"
+      className="relative z-10 ml-1 grid size-8 shrink-0 touch-pan-y place-items-center rounded-full bg-[var(--fw-primary)] text-white disabled:opacity-60"
       style={{ transform: 'translateX(' + offset + 'px)', transition: dragging ? 'none' : 'transform 180ms ease' }}
       onPointerDown={e => {
         if (disabled || e.button !== 0 || !track.current) return;
@@ -38,7 +38,7 @@ export function SwipeToSave({ disabled, onComplete }: { disabled: boolean; onCom
       }}
       onPointerCancel={reset} onLostPointerCapture={() => { if (drag.current) reset(); }}
       onClick={e => { if (e.detail === 0) onComplete(); }}>
-      <ArrowRight size={21} aria-hidden/>
+      <ArrowRight size={17} aria-hidden/>
     </button>
   </div>;
 }
