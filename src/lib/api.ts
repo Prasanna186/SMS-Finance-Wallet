@@ -134,6 +134,10 @@ export const api = {
 
     const promise = (async () => {
       clearFirestoreCache();
+      if (isFirestoreSession()) {
+        const { user } = await firestoreDb.getMe();
+        return { token: '', user };
+      }
       let token = '';
       try {
         const res = await request<{ token: string; user: UserProfile }>('/api/v1/auth/google', {
