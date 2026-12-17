@@ -87,14 +87,15 @@ export function DeleteAccountDialog({ account, onClose, onDeleted }: {
     }
     onDeleted();
   }
-  return <dialog ref={dialog} className="transaction-sheet bank-account-sheet" aria-labelledby="delete-account-title"
+  return <dialog ref={dialog} className="transaction-sheet account-confirm-dialog" aria-labelledby="delete-account-title"
     onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
-    <h2 id="delete-account-title" className="text-lg font-semibold">Delete account?</h2>
-    <p className="mt-2 text-sm text-[var(--fw-text-muted)]">Remove {account.name} from active accounts? Its transactions will be kept, and you can restore it from Archived Accounts.</p>
+    <h2 id="delete-account-title" className="text-base font-semibold">Delete account?</h2>
+    <p className="mt-1 text-sm text-[var(--fw-text-muted)]">Remove {account.name}?</p>
+    <p className="mt-1 text-xs text-[var(--fw-text-muted)]">You can restore it from Archived Accounts.</p>
     {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
-    <div className="mt-5 flex justify-end gap-2">
-      <button type="button" autoFocus disabled={busy} onClick={onClose} className="fw-btn-secondary min-h-10 px-4 text-sm">No</button>
-      <button type="button" disabled={busy} onClick={() => void confirm()} className="min-h-10 rounded-xl bg-red-600 px-4 text-sm font-semibold text-white">{busy ? 'Removing…' : 'Yes'}</button>
+    <div className="mt-3 flex justify-end gap-2">
+      <button type="button" autoFocus disabled={busy} onClick={onClose} className="fw-btn-secondary min-h-8 px-3 text-xs">No</button>
+      <button type="button" disabled={busy} onClick={() => void confirm()} className="min-h-8 rounded-lg bg-red-600 px-3 text-xs font-semibold text-white">{busy ? 'Removing…' : 'Yes'}</button>
     </div>
   </dialog>;
 }

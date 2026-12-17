@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { SwipeToSave } from './SwipeToSave';
-import { BankLogo, bankLogos, bankLogoForName } from './BankLogo';
+import { BankLogo, bankLogos, bankLogoForName, bankLogoFromVariant } from './BankLogo';
+import type { AccountRecord } from '../../shared/types';
 
 const COLORS = [
   { name: 'Blue', value: '#2563EB' }, { name: 'Teal', value: '#0F766E' },
@@ -10,15 +11,17 @@ const COLORS = [
   { name: 'Green', value: '#15803D' }, { name: 'Slate', value: '#475569' },
 ];
 
-export function BankAccountSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () => void | Promise<void> }) {
+export function BankAccountSheet({ account, onClose, onSaved }: {
+  account?: AccountRecord; onClose: () => void; onSaved: () => void | Promise<void>;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const logoDropdown = useRef<HTMLDivElement>(null);
   const logoTrigger = useRef<HTMLButtonElement>(null);
-  const [name, setName] = useState('');
-  const [amount, setAmount] = useState('');
-  const [color, setColor] = useState(COLORS[0].value);
-  const [logo, setLogo] = useState<string>();
+  const [name, setName] = useState(account?.name ?? '');
+  const [amount, setAmount] = useState(account ? String(account.openingBalancePaise / 100) : '');
+  const [color, setColor] = useState(account?.cardColor ?? COLORS[0].value);
+  const [logo, setLogo] = useState<string | undefined>(() => account ? bankLogoFromVariant(account.cardVariant, account.institution)?.slug : undefined);
   const [logoSearch, setLogoSearch] = useState('');
   const [logosOpen, setLogosOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -55,13 +58,21 @@ export function BankAccountSheet({ onClose, onSaved }: { onClose: () => void; on
     setError('');
     setSaving(true);
     try {
-      // Reuse the existing account visual metadata for bank logos and colours.
-      await api.createAccount({
-        name: name.trim(), institution: name.trim(), type: 'BANK', accountMask: '0000',
-        openingBalanceInr: opening, cardColor: color, cardVariant: logo ? 'bank-logo:' + logo : undefined, includeInTotals: true,
-      });
+      if (account) {
+        await api.updateAccount(account.id, {
+          name: name.trim(),
+          institution: account.name === account.institution ? name.trim() : account.institution,
+          cardColor: color, cardVariant: logo ? 'bank-logo:' + logo : null,
+        });
+      } else {
+        // Reuse the existing account visual metadata for bank logos and colours.
+        await api.createAccount({
+          name: name.trim(), institution: name.trim(), type: 'BANK', accountMask: '0000',
+          openingBalanceInr: opening, cardColor: color, cardVariant: logo ? 'bank-logo:' + logo : undefined, includeInTotals: true,
+        });
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not add the account.');
+      setError(err instanceof Error ? err.message : 'Could not save the account.');
       setSaving(false);
       return;
     }
@@ -73,25 +84,26 @@ export function BankAccountSheet({ onClose, onSaved }: { onClose: () => void; on
     onCancel={event => { event.preventDefault(); if (!saving) onClose(); }}>
     <form ref={form} onSubmit={submit}>
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 id="bank-account-title" className="text-lg font-semibold">Add bank account</h2>
-        <button type="button" onClick={onClose} disabled={saving} aria-label="Cancel adding account"
+        <h2 id="bank-account-title" className="text-lg font-semibold">{account ? 'Edit account' : 'Add bank account'}</h2>
+        <button type="button" onClick={onClose} disabled={saving} aria-label="Cancel account form"
           className="grid h-9 w-9 place-items-center rounded-full border border-[var(--fw-border)]"><X size={18}/></button>
       </div>
       <div className="grid gap-3">
-        <label className="grid gap-1.5 text-sm font-medium">Bank name
+        <label className="grid gap-1.5 text-sm font-medium">{account ? 'Account name' : 'Bank name'}
           <input autoFocus required maxLength={120} value={name} onChange={e => {
             setName(e.target.value);
-            setLogo(bankLogoForName(e.target.value)?.slug);
+            if (!account) setLogo(bankLogoForName(e.target.value)?.slug);
           }} placeholder="e.g. HDFC Bank" className="fw-input min-h-11 w-full px-3" />
         </label>
-        <label className="grid gap-1.5 text-sm font-medium">Initial amount (₹)
-          <input required type="number" step="0.01" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)}
-            placeholder="0.00" className="fw-input min-h-11 w-full px-3" />
+        <label className="grid gap-1.5 text-sm font-medium"><span>Initial amount (₹){account ? ' · Read-only' : ''}</span>
+          <input required readOnly={!!account} type="number" step="0.01" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)}
+            placeholder="0.00" className="fw-input min-h-11 w-full px-3 read-only:opacity-70" />
         </label>
           <label className="grid min-w-0 gap-1.5 text-sm font-medium">Colour
             <span className="relative flex items-center">
               <span aria-hidden="true" className="pointer-events-none absolute left-3 h-4 w-4 rounded-full" style={{ backgroundColor: color }}/>
               <select value={color} onChange={e => setColor(e.target.value)} className="fw-input min-h-11 w-full pl-9 pr-2">
+                {!COLORS.some(c => c.value.toLowerCase() === color.toLowerCase()) && <option value={color}>Custom</option>}
                 {COLORS.map(c => <option key={c.value} value={c.value}>{c.name}</option>)}
               </select>
             </span>
@@ -136,7 +148,7 @@ export function BankAccountSheet({ onClose, onSaved }: { onClose: () => void; on
       </div>
       {error && <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
       <div className="mt-4">
-        <SwipeToSave disabled={saving} label="Swipe right to add account" actionLabel="Add account"
+        <SwipeToSave disabled={saving} label={account ? 'Swipe right to save changes' : 'Swipe right to add account'} actionLabel={account ? 'Save changes' : 'Add account'}
           onComplete={() => form.current?.requestSubmit()}/>
       </div>
     </form>

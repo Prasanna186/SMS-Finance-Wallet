@@ -25,6 +25,7 @@ import { AnimatedInr } from './AnimatedNumber.tsx';
 import { RechartsCategoryPieChart } from './RechartsCategoryPieChart.tsx';
 import { WalletGreeting } from './WalletGreeting';
 import { DeleteAccountDialog, HomeAccountCard } from './HomeAccountCard';
+import { BankAccountSheet } from './BankAccountSheet';
 import type { WalletPersonalization } from '../../shared/personalization';
 
 interface DashboardViewProps {
@@ -38,7 +39,6 @@ interface DashboardViewProps {
   dateFormat: 'DD/MM/YYYY' | 'YYYY-MM-DD';
   onNavigate: (tab: string) => void;
   onAddAccount: () => void;
-  onEditAccount: (id: string) => void;
   onOpenAddTransaction: (initialType?: TransactionType) => void;
   onInspectInsight: (insight: FinancialInsight) => void;
   onInspectTransaction: (tx: TransactionRecord) => void;
@@ -57,12 +57,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   dateFormat,
   onNavigate,
   onAddAccount,
-  onEditAccount,
   onOpenAddTransaction,
   onInspectTransaction, onRefresh,
 }) => {
   const [recycling,setRecycling] = useState(false);
   const [deleteAccount, setDeleteAccount] = useState<AccountRecord | null>(null);
+  const [editAccount, setEditAccount] = useState<AccountRecord | null>(null);
   const accountStrip = useRef<HTMLDivElement>(null);
   const homeAccounts = useMemo(() => data.accounts
     .filter(account => !account.archived && account.type !== 'CREDIT_CARD' && account.type !== 'CASH')
@@ -185,7 +185,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {homeAccounts.map(account => (
             <HomeAccountCard key={account.id} account={account}
               balance={money(account.currentBalancePaise ?? account.openingBalancePaise)}
-              onOpen={() => onNavigate('accounts')} onEdit={() => onEditAccount(account.id)}
+              onOpen={() => onNavigate('accounts')} onEdit={() => setEditAccount(account)}
               onDelete={() => setDeleteAccount(account)}/>
           ))}
           {homeAccounts.length === 0 &&
@@ -200,6 +200,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </nav>}
       {deleteAccount && <DeleteAccountDialog account={deleteAccount} onClose={() => setDeleteAccount(null)}
         onDeleted={() => { setDeleteAccount(null); void onRefresh(); }}/>}
+      {editAccount && <BankAccountSheet account={editAccount} onClose={() => setEditAccount(null)} onSaved={onRefresh}/>}
 
       {(personalization.sections.budget || personalization.sections.payments) && <div className={'grid gap-4 ' + (personalization.sections.budget && personalization.sections.payments ? 'md:grid-cols-2' : '')}>
         {personalization.sections.budget && <button className="fw-card fw-card-interactive flex min-w-0 flex-col justify-center gap-3 p-4 text-left sm:p-5" onClick={() => onNavigate('budgets')}>

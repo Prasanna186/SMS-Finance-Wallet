@@ -172,10 +172,6 @@ export default function App() {
   }, [user?.id,user?.preferences.smsDetectionConsent,user?.isDemo]);
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [showBankAccountSheet, setShowBankAccountSheet] = useState(false);
-  const [editAccountRequest, setEditAccountRequest] = useState<string | null>(null);
-  useEffect(() => {
-    if (activeTab !== 'accounts') setEditAccountRequest(null);
-  }, [activeTab]);
   const [notificationRevision, setNotificationRevision] = useState(0);
   useEffect(() => {
     if (!androidAlerts) return;
@@ -1173,7 +1169,6 @@ export default function App() {
                 {activeTab === 'dashboard' && (
                   <DashboardView onToggleBalance={handleToggleHideBalances}
                     onAddAccount={() => setShowBankAccountSheet(true)}
-                    onEditAccount={id => { setEditAccountRequest(id); setActiveTab('accounts'); }}
                     personalization={personalization}
                     user={user}
                     data={dashboard}
@@ -1204,7 +1199,6 @@ export default function App() {
 
                 {activeTab === 'accounts' && (
                   <AccountsView
-                    initialEditId={editAccountRequest}
                     accounts={dashboard.accounts}
                     transactions={transactions}
                     hideBalances={hideBalances}

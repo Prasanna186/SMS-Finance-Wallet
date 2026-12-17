@@ -24,7 +24,6 @@ import {
 
 interface AccountsViewProps {
   accounts: AccountRecord[];
-  initialEditId?: string | null;
   transactions?: TransactionRecord[];
   hideBalances: boolean;
   dateFormat?: 'DD/MM/YYYY' | 'YYYY-MM-DD';
@@ -45,7 +44,6 @@ type TransferEntryMode = 'SELF' | 'TRANSFER';
 
 export const AccountsView: React.FC<AccountsViewProps> = ({
   accounts,
-  initialEditId = null,
   transactions = [],
   hideBalances,
   dateFormat = 'DD/MM/YYYY',
@@ -61,7 +59,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   const [includeInTotals, setIncludeInTotals] = useState(true);
 
   const [entryMode, setEntryMode] = useState<TransferEntryMode>('TRANSFER');
-  const [editingId, setEditingId] = useState<string | null>(initialEditId);
+  const [editingId, setEditingId] = useState<string | null>(null);
   useEffect(() => {
     if (editingId) document.getElementById('edit-account-' + editingId)?.scrollIntoView({ block: 'center' });
   }, [editingId]);
