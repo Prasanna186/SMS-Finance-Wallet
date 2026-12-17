@@ -538,25 +538,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     <PersonalizationSettings value={personalization} onChange={onPersonalizationChange} />
 
     <section className="fw-card overflow-hidden">
-      <div className="px-4 pt-4 sm:px-5 sm:pt-5">
-        <h2 className="font-semibold">Your data</h2>
-        <p className="mt-1 text-xs text-[var(--fw-text-muted)]">Save a recovery copy or restore an existing backup.</p>
-      </div>
-      <div className="mt-2 divide-y divide-slate-400/15 px-4 pb-2 sm:px-5">
-        <ProfileAction icon={Download} title="Export data" description="Save a JSON backup, with optional encryption" onClick={openExport} disabled={backupBusy} />
-        <ProfileAction icon={Upload} title="Import data" description="Review and restore a backup file" onClick={() => restoreInputRef.current?.click()} disabled={restoreBusy} />
-        <ProfileAction icon={Cloud} title="Refresh cloud data" description="Reload your wallet from the cloud" onClick={() => void handleRefreshFromDb()} disabled={syncBusy} />
-        <ProfileAction icon={ShieldCheck} title="Verify cloud data" description="Read wallet records from the server to check access" onClick={() => void handleVerifyCloudData()} disabled={syncBusy} />
-        <label className="flex min-h-16 items-center justify-between gap-3 py-2 text-sm">
-          <span><strong className="block">Automatic cloud snapshots</strong><span className="block text-xs text-[var(--fw-text-muted)]">Up to 3 daily snapshots while this app is open. Uses Firestore quota.</span></span>
-          <input type="checkbox" role="switch" className="size-5 accent-[var(--fw-secondary)]" checked={snapshotsEnabled} disabled={syncBusy} onChange={e => void toggleCloudSnapshots(e.target.checked)} />
-        </label>
-        <ProfileAction icon={History} title="Recover cloud snapshot" description="Review a saved snapshot before merging" onClick={() => void openCloudSnapshots()} disabled={syncBusy} />
-      </div>
-      <input ref={restoreInputRef} type="file" accept="application/json,.json" onChange={e => void handleRestoreBackupFile(e)} className="hidden" />
-    </section>
-
-    <section className="fw-card overflow-hidden">
       <div className="px-4 pt-4 sm:px-5 sm:pt-5"><h2 className="font-semibold">Account &amp; security</h2></div>
       <div className="px-4 pb-2 sm:px-5">
         <ProfileAction icon={ShieldCheck} title="Privacy & security" description="Privacy controls, account deletion and alerts" onClick={() => onNavigate('settings')} />
