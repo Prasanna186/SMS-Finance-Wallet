@@ -919,7 +919,7 @@ export default function App() {
               </span>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               <div ref={alertsMenuRef} className="relative">
                 <button
                   type="button"
@@ -927,14 +927,18 @@ export default function App() {
                   aria-label={`Notifications (${totalAlertBadgeCount} active)`}
                   aria-expanded={alertsMenuOpen}
                   title="Budget & Financial Alerts"
-                  className="fw-btn-secondary relative inline-flex h-10 min-w-[40px] items-center justify-center px-2.5 text-xs sm:min-h-[38px] sm:px-3"
+                  className="fw-btn-secondary inline-flex h-9 w-9 items-center justify-center"
                 >
-                  <Bell className="h-4 w-4 text-[var(--fw-primary)] sm:h-3.5 sm:w-3.5 dark:text-[var(--fw-primary)]" />
-                  {totalAlertBadgeCount > 0 && (
-                    <span aria-hidden="true" className="notification-count font-mono-num absolute -right-1.5 -top-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-white bg-[#DC2626] px-0.5 text-[9px] font-bold leading-none text-white dark:border-[#101C2E]">
-                      {totalAlertBadgeCount > 99 ? '99+' : totalAlertBadgeCount}
-                    </span>
-                  )}
+                  <span className="relative inline-flex h-4 w-4">
+                    <Bell className="h-4 w-4 text-[var(--fw-primary)]" />
+                    {totalAlertBadgeCount > 0 && (
+                      <span aria-hidden="true" className="font-mono-num absolute right-0 top-0 translate-x-1/2 -translate-y-1/2">
+                        <span className="notification-count inline-flex h-[16px] min-w-[16px] items-center justify-center rounded-full border border-white bg-[#DC2626] px-0.5 text-[9px] font-bold leading-none text-white dark:border-[#101C2E]">
+                          {totalAlertBadgeCount > 99 ? '99+' : totalAlertBadgeCount}
+                        </span>
+                      </span>
+                    )}
+                  </span>
                 </button>
 
                 <AnimatePresence>
@@ -1090,7 +1094,7 @@ export default function App() {
                   aria-label={`Appearance: ${themeLabel}`}
                   aria-expanded={themeMenuOpen}
                   title="Appearance"
-                  className="fw-btn-secondary inline-flex h-10 min-w-[40px] items-center justify-center px-2.5 sm:min-h-[38px] sm:px-3"
+                  className="fw-btn-secondary inline-flex h-9 w-9 items-center justify-center"
                 >
                   <Moon className="h-4 w-4 text-[var(--fw-secondary)]" />
                 </button>
