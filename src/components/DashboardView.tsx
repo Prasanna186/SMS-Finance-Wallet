@@ -293,11 +293,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <h2 className="text-base font-semibold text-[#172033] dark:text-[#F3F6FC]">
                 Recent Activity
               </h2>
-              <p className="text-xs text-[#64748B] dark:text-[#A4B1C4]">
-                {selectedCategory
-                  ? `Filtered: ${selectedCategory.categoryName}`
-                  : 'Swipe right to edit or left for Recycle'}
-              </p>
+              {selectedCategory && <p className="text-xs text-[#64748B] dark:text-[#A4B1C4]">
+                Filtered: {selectedCategory.categoryName}
+              </p>}
             </div>
             <div className="flex items-center gap-3">
               {selectedCategory && (
