@@ -511,11 +511,28 @@ html[data-wallet-density="compact"] .wallet-dashboard > :not(:last-child) {
 }
 
 @keyframes notification-attention {
-  0%, 70%, 100% { transform: scale(1); }
-  80% { transform: scale(1.22); }
-  90% { transform: scale(1.04); }
+  0%, 55%, 100% { transform: scale(1); }
+  15%, 40% { transform: scale(1.35); }
+  28% { transform: scale(1.08); }
+}
+
+@keyframes notification-ripple {
+  0% { transform: scale(1); opacity: .85; }
+  65%, 100% { transform: scale(2.1); opacity: 0; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .notification-count { animation: notification-attention 2.4s ease-in-out infinite; }
+  .notification-count {
+    position: relative;
+    animation: notification-attention 1.5s ease-in-out infinite;
+  }
+  .notification-count::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border: 1.5px solid #ef4444;
+    border-radius: inherit;
+    pointer-events: none;
+    animation: notification-ripple 1.5s ease-out infinite;
+  }
 }
