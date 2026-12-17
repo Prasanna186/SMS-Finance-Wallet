@@ -6,7 +6,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   ChevronRight,
-  Landmark, PiggyBank, Plus, Wallet,
+  Landmark, Plus, Wallet,
 
   Repeat,
 } from 'lucide-react';
@@ -140,9 +140,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const today = walletDate();
   const money = (amount: number) => formatInrFromPaise(amount, hideBalances);
-  const budget = data.budgetUtilization;
-  const left = budget.totalLimitPaise - budget.totalSpentPaise;
-  const month = new Date(today).toLocaleDateString('en-IN', {month:'long',timeZone:'UTC'});
   const payments = [
     ...data.upcomingBills.filter(b => b.active).map(b => ({
       id: b.id, date: b.nextDueDate, label: b.name, amount: b.amountPaise, tab: 'recurring',
@@ -202,22 +199,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         onDeleted={() => { setDeleteAccount(null); void onRefresh(); }}/>}
       {editAccount && <BankAccountSheet account={editAccount} onClose={() => setEditAccount(null)} onSaved={onRefresh}/>}
 
-      {(personalization.sections.budget || personalization.sections.payments) && <div className={'grid gap-4 ' + (personalization.sections.budget && personalization.sections.payments ? 'md:grid-cols-2' : '')}>
-        {personalization.sections.budget && <button className="fw-card fw-card-interactive flex min-w-0 flex-col justify-center gap-3 p-4 text-left sm:p-5" onClick={() => onNavigate('budgets')}>
-          <span className="flex w-full items-center gap-2 font-semibold"><PiggyBank size={19}/>{month} budget<ChevronRight className="ml-auto" size={16}/></span>
-          {budget.totalLimitPaise > 0 ? <>
-            <span className="flex w-full flex-wrap justify-between gap-1 text-sm">
-              <strong>{money(Math.abs(left))} {left < 0 ? 'over budget' : 'left'}</strong>
-              <span>{budget.utilizationPct}% used</span>
-            </span>
-            <span className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
-              <span role="progressbar" aria-label="Monthly budget used" aria-valuenow={Math.min(100,budget.utilizationPct)} className={'block h-full rounded-full ' + (budget.utilizationPct >= 90 ? 'bg-rose-500' : budget.utilizationPct >= 70 ? 'bg-amber-500' : 'bg-emerald-500')}
-                style={{width: Math.min(100,budget.utilizationPct) + '%'}}/>
-            </span>
-            <span className="text-xs text-slate-500 dark:text-slate-300">{money(budget.totalSpentPaise)} spent of {money(budget.totalLimitPaise)}</span>
-          </> : <span className="text-sm">Set a spending limit for this month →</span>}
-        </button>}
-        {personalization.sections.payments && <section className="fw-card min-w-0 p-4 sm:p-5">
+      {personalization.sections.payments && <section className="fw-card min-w-0 p-4 sm:p-5">
           <div className="mb-1 flex items-center justify-between gap-2">
             <h2 className="font-semibold">Upcoming payments</h2>
             <button onClick={() => onNavigate('recurring')} className="py-2 text-xs font-medium text-blue-600 dark:text-blue-300">Manage bills</button>
@@ -234,7 +216,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </button>
           ))}
         </section>}
-      </div>}
       {(personalization.sections.spending || personalization.sections.activity) && <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Spending Breakdown */}
         {personalization.sections.spending && <motion.section
