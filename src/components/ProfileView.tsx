@@ -573,7 +573,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     <UpdateSettings />
     <button type="button" onClick={onLoggedOut} className="fw-btn-secondary flex min-h-11 w-full items-center justify-center gap-2 text-sm"><LogOut size={16} /> Sign out</button>
 
-    {editing && <ProfileDialog title="Edit profile" onClose={() => setEditing(false)} busy={saving}>
+    {editing && <ProfileDialog title="Edit profile" onClose={() => setEditing(false)} busy={saving} curved>
       <ProfilePhotoEditor user={user} onUpdated={onUserUpdated} />
       <form ref={profileFormRef} onSubmit={handleSaveProfile} className="space-y-4">
         <label className="block text-sm font-medium">Full name<input required value={fullName} onChange={e => setFullName(e.target.value)} className={fieldClass} /></label>
