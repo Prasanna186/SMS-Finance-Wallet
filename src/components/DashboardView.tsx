@@ -6,7 +6,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   ChevronRight,
-  Landmark, PiggyBank, MessageSquareText, Wallet,
+  Landmark, PiggyBank, Wallet,
 
   Repeat,
 } from 'lucide-react';
@@ -166,18 +166,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      {personalization.sections.shortcuts && <nav aria-label="Quick actions" className="grid grid-cols-4 gap-2">
-        {([
-          ['Income', ArrowDownRight, () => onOpenAddTransaction('INCOME')],
-          ['Expense', ArrowUpRight, () => onOpenAddTransaction('EXPENSE')],
-          ['Accounts', Landmark, () => onNavigate('accounts')],
-          ['Import', MessageSquareText, () => onNavigate('imports')],
-        ] as const).map(([label,Icon,action]) => (
-          <button key={label} onClick={action} className="dashboard-quick-action">
-            <span className={label === 'Income' ? 'quick-icon income' : label === 'Expense' ? 'quick-icon expense' : 'quick-icon'}><Icon size={20} aria-hidden="true"/></span>
-            {label}
-          </button>
-        ))}
+      {personalization.sections.shortcuts && <nav aria-label="Quick actions" className="flex justify-start">
+        <button onClick={() => onNavigate('accounts')} className="dashboard-quick-action">
+          <span className="quick-icon"><Landmark size={20} aria-hidden="true"/></span>
+          Accounts
+        </button>
       </nav>}
 
       {(personalization.sections.budget || personalization.sections.payments) && <div className={'grid gap-4 ' + (personalization.sections.budget && personalization.sections.payments ? 'md:grid-cols-2' : '')}>
