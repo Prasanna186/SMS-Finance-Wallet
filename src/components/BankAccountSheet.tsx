@@ -13,17 +13,20 @@ const COLORS = [
 export function BankAccountSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () => void | Promise<void> }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const logoDropdown = useRef<HTMLDivElement>(null);
+  const logoTrigger = useRef<HTMLButtonElement>(null);
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [color, setColor] = useState(COLORS[0].value);
   const [logo, setLogo] = useState<string>();
-  const [browseAll, setBrowseAll] = useState(false);
-  const [logosOpen, setLogosOpen] = useState(true);
+  const [logoSearch, setLogoSearch] = useState('');
+  const [logosOpen, setLogosOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const suggestedLogo = bankLogoForName(name);
-  const matchingLogos = browseAll ? bankLogos : bankLogos.filter(bank =>
-    bank.slug === suggestedLogo?.slug || bank.name.toLowerCase().includes(name.trim().toLowerCase()));
+  const search = logoSearch.trim().toLowerCase();
+  const searchAlias = bankLogoForName(search)?.slug;
+  const matchingLogos = bankLogos.filter(bank => !search || bank.slug === searchAlias ||
+    bank.name.toLowerCase().includes(search) || bank.slug.includes(search));
 
   useEffect(() => {
     const element = dialog.current;
@@ -31,6 +34,15 @@ export function BankAccountSheet({ onClose, onSaved }: { onClose: () => void; on
     element.showModal();
     return () => { if (element.open) element.close(); };
   }, []);
+
+  useEffect(() => {
+    if (!logosOpen) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (!logoDropdown.current?.contains(event.target as Node)) setLogosOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, [logosOpen]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -69,7 +81,6 @@ export function BankAccountSheet({ onClose, onSaved }: { onClose: () => void; on
         <label className="grid gap-1.5 text-sm font-medium">Bank name
           <input autoFocus required maxLength={120} value={name} onChange={e => {
             setName(e.target.value);
-            setBrowseAll(false);
             setLogo(bankLogoForName(e.target.value)?.slug);
           }} placeholder="e.g. HDFC Bank" className="fw-input min-h-11 w-full px-3" />
         </label>
@@ -77,7 +88,6 @@ export function BankAccountSheet({ onClose, onSaved }: { onClose: () => void; on
           <input required type="number" step="0.01" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)}
             placeholder="0.00" className="fw-input min-h-11 w-full px-3" />
         </label>
-        <div className="grid grid-cols-2 gap-3">
           <label className="grid min-w-0 gap-1.5 text-sm font-medium">Colour
             <span className="relative flex items-center">
               <span aria-hidden="true" className="pointer-events-none absolute left-3 h-4 w-4 rounded-full" style={{ backgroundColor: color }}/>
@@ -86,28 +96,43 @@ export function BankAccountSheet({ onClose, onSaved }: { onClose: () => void; on
               </select>
             </span>
           </label>
-          <div className="grid min-w-0 gap-1.5 text-sm font-medium">
-            <span>Bank logo</span>
-            <button type="button" aria-expanded={logosOpen} onClick={() => setLogosOpen(open => !open)}
-              className="fw-input flex min-h-11 items-center gap-1.5 px-2">
-              <BankLogo slug={logo} size={24}/><span className="flex-1 text-left text-xs">Choose</span><ChevronDown size={14}/>
-            </button>
-          </div>
-        </div>
-        {logosOpen &&
-        <fieldset className="min-w-0">
-          <legend className="sr-only">Bank logos</legend>
-          <div className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto rounded-xl border border-[var(--fw-border)] p-1.5">
+        <div ref={logoDropdown} className="grid min-w-0 gap-1.5 text-sm font-medium"
+          onKeyDown={event => {
+            if (event.key === 'Escape' && logosOpen) {
+              event.preventDefault();
+              event.stopPropagation();
+              setLogosOpen(false);
+              logoTrigger.current?.focus();
+            }
+          }}>
+          <span id="bank-logo-label">Select bank logo</span>
+          <button ref={logoTrigger} type="button" aria-labelledby="bank-logo-label" aria-expanded={logosOpen} aria-controls="bank-logo-options"
+            onClick={() => { setLogosOpen(open => !open); setLogoSearch(''); }}
+            className="fw-input flex min-h-11 items-center gap-2 px-3">
+            <BankLogo slug={logo} size={24}/>
+            <span className="flex-1 truncate text-left text-sm">{bankLogos.find(bank => bank.slug === logo)?.name ?? 'Select a bank logo'}</span>
+            <ChevronDown size={16} className={logosOpen ? 'rotate-180' : ''}/>
+          </button>
+          {logosOpen && <div id="bank-logo-options" className="rounded-xl border border-[var(--fw-border)] p-2">
+            <input autoFocus type="search" aria-label="Search bank logos" placeholder="Search banks"
+              value={logoSearch} onChange={event => setLogoSearch(event.target.value)}
+              className="fw-input mb-2 min-h-10 w-full px-3 text-sm"/>
+            <div className="grid max-h-36 gap-1 overflow-y-auto">
             {matchingLogos.map(bank => <button key={bank.slug} type="button" aria-pressed={logo === bank.slug}
-              onClick={() => { setLogo(bank.slug); setName(bank.name); setBrowseAll(false); setLogosOpen(false); }}
-              className={`flex min-w-0 items-center gap-1.5 rounded-lg border p-1 text-left text-xs ${logo === bank.slug ? 'border-[var(--fw-secondary)] bg-[var(--fw-secondary-soft)]' : 'border-transparent hover:bg-[var(--fw-surface-subtle)]'}`}>
-              <BankLogo slug={bank.slug} size={26}/><span className="min-w-0 flex-1 truncate">{bank.name}</span>
+              onClick={() => {
+                setLogo(bank.slug);
+                if (!name.trim()) setName(bank.name);
+                setLogosOpen(false);
+                logoTrigger.current?.focus();
+              }}
+              className={`flex min-w-0 items-center gap-2 rounded-lg border p-1.5 text-left text-xs ${logo === bank.slug ? 'border-[var(--fw-secondary)] bg-[var(--fw-secondary-soft)]' : 'border-transparent hover:bg-[var(--fw-surface-subtle)]'}`}>
+              <BankLogo slug={bank.slug} size={26}/><span className="min-w-0 flex-1">{bank.name}</span>
               {logo === bank.slug && <Check size={13} className="shrink-0 text-[var(--fw-secondary)]"/>}
             </button>)}
-            {matchingLogos.length === 0 && <p className="col-span-2 p-2 text-xs text-[var(--fw-text-muted)]">No matching logo. A general bank icon will be used.</p>}
-          </div>
-          {name && !browseAll && <button type="button" className="mt-1 text-xs text-[var(--fw-secondary)]" onClick={() => setBrowseAll(true)}>Browse all logos</button>}
-        </fieldset>}
+            {matchingLogos.length === 0 && <p className="p-2 text-xs text-[var(--fw-text-muted)]">No matching banks.</p>}
+            </div>
+          </div>}
+        </div>
       </div>
       {error && <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
       <div className="mt-4">
