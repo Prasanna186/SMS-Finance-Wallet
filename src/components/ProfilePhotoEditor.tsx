@@ -54,8 +54,6 @@ export function ProfilePhotoEditor({ user, onUpdated }: { user: UserProfile; onU
       <button type="button" disabled={busy} className="fw-btn-secondary min-h-10 px-3 text-sm" onClick={() => void save(null)}>Confirm removal</button>
       <button type="button" className="fw-btn-secondary min-h-10 px-3 text-sm" onClick={() => setRemoving(false)}>Cancel</button>
     </div>}
-    <p className="text-xs text-[var(--fw-text-muted)]">JPEG, PNG or WebP up to 10 MB.</p>
-    {user.isDemo && <p className="text-xs text-[var(--fw-text-muted)]">Demo photo changes last for this preview session.</p>}
     {!available && <p className="text-xs">Sign in to a verified account to edit your photo.</p>}
     {error && <p role="alert" className="text-sm text-[var(--fw-expense)]">{error}</p>}
   </div>;
