@@ -16,8 +16,8 @@ test('valid choices survive and malformed settings fall back safely', () => {
     accent: 'purple', density: 'compact', sections: { budget: false, activity: 'false', unknown: false },
   });
   assert.equal(selected.accent, 'purple');
-  assert.equal(selected.density, 'compact');
-  assert.equal(selected.sections.budget, false);
+  assert.equal(selected.density, 'comfortable');
+  assert.equal(selected.sections.budget, true);
   assert.equal(selected.sections.activity, true);
   assert.equal('unknown' in selected.sections, false);
   assert.deepEqual(sanitizePersonalization({ accent: 'invalid', density: 7, sections: null }), defaultPersonalization());

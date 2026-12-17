@@ -22,9 +22,5 @@ export function sanitizePersonalization(value: unknown): WalletPersonalization {
   if (!value || typeof value !== 'object') return defaults;
   const input = value as Partial<WalletPersonalization>;
   if (ACCENTS.includes(input.accent as WalletAccent)) defaults.accent = input.accent as WalletAccent;
-  if (input.density === 'compact' || input.density === 'comfortable') defaults.density = input.density;
-  for (const section of DASHBOARD_SECTIONS) {
-    if (typeof input.sections?.[section] === 'boolean') defaults.sections[section] = input.sections[section];
-  }
   return defaults;
 }
