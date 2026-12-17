@@ -6,7 +6,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   ChevronRight,
-  Landmark, PiggyBank, MessageSquareText,
+  Landmark, PiggyBank, MessageSquareText, Wallet,
 
   Repeat,
 } from 'lucide-react';
@@ -145,12 +145,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     <div className="wallet-dashboard space-y-4 sm:space-y-5">
       <WalletGreeting name={user.name} timezone={user.preferences.timezone} />
       <section aria-label="Balance overview" className="wallet-summary mx-auto w-[94%] max-w-lg rounded-3xl p-5 text-white sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-start justify-between gap-3">
           <div className="min-w-0"><button onClick={() => onNavigate('accounts')} className="min-w-0 text-left">
-            <span className="flex items-center gap-1 text-sm text-slate-200">Net balance <ChevronRight size={15}/></span>
+            <span className="text-sm text-slate-200">Net balance</span>
             </button>
           <button onClick={onToggleBalance} aria-label={hideBalances ? "Show balances" : "Hide balances"} className="block text-left"><strong className="mt-1 block text-2xl tracking-tight sm:text-4xl"><AnimatedInr paise={data.netWorthPaise} hideBalances={hideBalances}/></strong>
           </button></div>
+          <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-blue-100">
+            <Wallet size={23} strokeWidth={1.7}/>
+          </span>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/20 pt-4">
           <div><span className="flex items-center gap-1 text-sm text-emerald-200"><ArrowDownRight size={16}/>Income</span>
