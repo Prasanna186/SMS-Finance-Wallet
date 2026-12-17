@@ -15,6 +15,7 @@ import {
   SlidersHorizontal,
   History,
   UserRound,
+  Trash2,
 } from 'lucide-react';
 import { DEMO_ID_PREFIX, sanitizeWorkspaceBackupBundle } from '../../shared/financeEngine.ts';
 import type {
@@ -46,6 +47,7 @@ import { PersonalizationSettings } from './PersonalizationSettings';
 import { ProfilePhotoEditor } from './ProfilePhotoEditor';
 import { ProfileEmailEditor } from './ProfileEmailEditor';
 import { SwipeToSave } from './SwipeToSave';
+import { AccountPrivacyControls } from './AccountPrivacyControls';
 import { validDateOfBirth } from '../../shared/profileDetails';
 import type { WalletPersonalization } from '../../shared/personalization';
 
@@ -138,6 +140,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deletionBusy, setDeletionBusy] = useState(false);
   const [prefBusy, setPrefBusy] = useState(false);
   const [demoBusy, setDemoBusy] = useState(false);
   const [syncBusy, setSyncBusy] = useState(false);
@@ -564,7 +568,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       </div>
     </details>
     <UpdateSettings />
+    <button type="button" onClick={() => setDeletingAccount(true)}
+      className="fw-btn-secondary flex min-h-11 w-full items-center justify-center gap-2 text-sm text-[var(--fw-expense)]">
+      <Trash2 size={16}/> Delete account
+    </button>
     <button type="button" onClick={onLoggedOut} className="fw-btn-secondary flex min-h-11 w-full items-center justify-center gap-2 text-sm"><LogOut size={16} /> Sign out</button>
+
+    {deletingAccount && <ProfileDialog title="Delete account" onClose={() => setDeletingAccount(false)} busy={deletionBusy}>
+      <AccountPrivacyControls demo={user.isDemo} deletionOnly onCancel={() => setDeletingAccount(false)}
+        onBusyChange={setDeletionBusy} onDeleted={onLoggedOut}/>
+    </ProfileDialog>}
 
     {editing && <ProfileDialog title="Edit profile" onClose={() => setEditing(false)} busy={saving} curved>
       <ProfilePhotoEditor user={user} onUpdated={onUserUpdated} />

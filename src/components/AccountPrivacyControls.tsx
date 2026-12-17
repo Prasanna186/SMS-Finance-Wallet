@@ -13,8 +13,10 @@ function deletionError(error: unknown): string {
   return 'Deletion could not be completed. Some data may already have been removed. Check your connection and retry.';
 }
 
-export function AccountPrivacyControls({ demo, onDeleted }: { demo: boolean; onDeleted: () => void }) {
-  const [confirm, setConfirm] = useState(false);
+export function AccountPrivacyControls({ demo, onDeleted, deletionOnly = false, onCancel, onBusyChange }: {
+  demo: boolean; onDeleted: () => void; deletionOnly?: boolean; onCancel?: () => void; onBusyChange?: (busy: boolean) => void;
+}) {
+  const [confirm, setConfirm] = useState(deletionOnly);
   const [password, setPassword] = useState('');
   const [chosen, setChosen] = useState<DeletionProvider | null>(null);
   const [busy, setBusy] = useState(false);
@@ -24,19 +26,20 @@ export function AccountPrivacyControls({ demo, onDeleted }: { demo: boolean; onD
     : ['password'];
   const provider = chosen && providers.includes(chosen) ? chosen : providers[0];
   const contact = getPrivacyContact();
-  const cancel = () => { setConfirm(false); setPassword(''); setError(''); setChosen(null); };
+  const cancel = () => { setConfirm(false); setPassword(''); setError(''); setChosen(null); if (deletionOnly) onCancel?.(); };
   async function remove(e: React.FormEvent) {
     e.preventDefault();
     if (!provider || (provider === 'password' && !password)) return;
-    setBusy(true); setError('');
+    setBusy(true); onBusyChange?.(true); setError('');
     try {
       await api.deleteAccount(provider, provider === 'password' ? password : undefined);
       setPassword('');
       onDeleted();
     } catch (err) { setError(deletionError(err)); }
-    finally { setBusy(false); }
+    finally { setBusy(false); onBusyChange?.(false); }
   }
-  return <section className="fw-card space-y-4 p-4 sm:p-6" aria-label="Privacy and account deletion">
+  return <section className={deletionOnly ? 'space-y-3' : 'fw-card space-y-4 p-4 sm:p-6'} aria-label="Privacy and account deletion">
+    {!deletionOnly && <>
     <div className="flex items-center gap-2 font-semibold"><ShieldCheck size={18} /> Privacy controls</div>
     <details className="text-sm">
       <summary className="cursor-pointer font-medium">Privacy information</summary>
@@ -48,7 +51,8 @@ export function AccountPrivacyControls({ demo, onDeleted }: { demo: boolean; onD
         {contact && <p>Privacy contact <a className="underline" href={'mailto:' + contact}>{contact}</a></p>}
       </div>
     </details>
-    <div className="border-t border-slate-400/20 pt-4">
+    </>}
+    <div className={deletionOnly ? '' : 'border-t border-slate-400/20 pt-4'}>
       <h3 className="flex items-center gap-2 text-sm font-semibold text-red-500"><ShieldAlert size={17} /> Delete account and wallet data</h3>
       <p className="mt-1 text-xs text-[var(--fw-text-muted)]">Permanently removes your login and stored wallet records. This cannot be undone.</p>
       {demo ? <p className="mt-2 text-xs">The shared demo account cannot be deleted.</p> : !confirm ?
