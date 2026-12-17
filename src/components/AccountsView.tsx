@@ -24,6 +24,7 @@ import {
 
 interface AccountsViewProps {
   accounts: AccountRecord[];
+  initialEditId?: string | null;
   transactions?: TransactionRecord[];
   hideBalances: boolean;
   dateFormat?: 'DD/MM/YYYY' | 'YYYY-MM-DD';
@@ -44,6 +45,7 @@ type TransferEntryMode = 'SELF' | 'TRANSFER';
 
 export const AccountsView: React.FC<AccountsViewProps> = ({
   accounts,
+  initialEditId = null,
   transactions = [],
   hideBalances,
   dateFormat = 'DD/MM/YYYY',
@@ -59,7 +61,10 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   const [includeInTotals, setIncludeInTotals] = useState(true);
 
   const [entryMode, setEntryMode] = useState<TransferEntryMode>('TRANSFER');
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(initialEditId);
+  useEffect(() => {
+    if (editingId) document.getElementById('edit-account-' + editingId)?.scrollIntoView({ block: 'center' });
+  }, [editingId]);
   const [transferNotice, setTransferNotice] = useState('');
   const [fromId, setFromId] = useState(accounts[0]?.id ?? '');
   const [toId, setToId] = useState(accounts[1]?.id ?? accounts[0]?.id ?? '');
@@ -568,7 +573,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           ) : (
             displayedAccounts.map((acc) => (
               <div key={acc.id} className="fw-card fw-card-glow p-5">
-                {editingId === acc.id && <form className="mb-4 grid gap-3 text-sm" onSubmit={e => editAccount(e,acc)}>
+                {editingId === acc.id && <form id={'edit-account-' + acc.id} className="mb-4 grid gap-3 text-sm" onSubmit={e => editAccount(e,acc)}>
                   <label>Account name<input name="name" className="fw-input mt-1 min-h-11 w-full px-3" defaultValue={acc.name} required maxLength={80}/></label>
                   <label>Institution<input name="institution" className="fw-input mt-1 min-h-11 w-full px-3" defaultValue={acc.institution} required maxLength={80}/></label>
                   <label>Last four digits<input name="mask" className="fw-input mt-1 min-h-11 w-full px-3" defaultValue={acc.accountMask.slice(-4)} required inputMode="numeric" pattern="[0-9]{4}" maxLength={4}/></label>

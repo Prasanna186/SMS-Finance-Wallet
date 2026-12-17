@@ -24,7 +24,7 @@ import { formatInrFromPaise, formatShortDate } from '../lib/format.ts';
 import { AnimatedInr } from './AnimatedNumber.tsx';
 import { RechartsCategoryPieChart } from './RechartsCategoryPieChart.tsx';
 import { WalletGreeting } from './WalletGreeting';
-import { BankLogo, bankLogoFromVariant } from './BankLogo';
+import { DeleteAccountDialog, HomeAccountCard } from './HomeAccountCard';
 import type { WalletPersonalization } from '../../shared/personalization';
 
 interface DashboardViewProps {
@@ -38,6 +38,7 @@ interface DashboardViewProps {
   dateFormat: 'DD/MM/YYYY' | 'YYYY-MM-DD';
   onNavigate: (tab: string) => void;
   onAddAccount: () => void;
+  onEditAccount: (id: string) => void;
   onOpenAddTransaction: (initialType?: TransactionType) => void;
   onInspectInsight: (insight: FinancialInsight) => void;
   onInspectTransaction: (tx: TransactionRecord) => void;
@@ -56,10 +57,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   dateFormat,
   onNavigate,
   onAddAccount,
+  onEditAccount,
   onOpenAddTransaction,
   onInspectTransaction, onRefresh,
 }) => {
   const [recycling,setRecycling] = useState(false);
+  const [deleteAccount, setDeleteAccount] = useState<AccountRecord | null>(null);
   const accountStrip = useRef<HTMLDivElement>(null);
   const homeAccounts = useMemo(() => data.accounts
     .filter(account => !account.archived && account.type !== 'CREDIT_CARD' && account.type !== 'CASH')
@@ -180,15 +183,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {personalization.sections.shortcuts && <nav aria-label="Accounts" className="flex w-full items-center gap-2">
         <div ref={accountStrip} className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none]">
           {homeAccounts.map(account => (
-            <button key={account.id} type="button" onClick={() => onNavigate('accounts')}
-              style={account.cardColor && /^#[0-9a-f]{6}$/i.test(account.cardColor) ? { borderLeftColor: account.cardColor, borderLeftWidth: 3 } : undefined}
-              className="flex min-w-[108px] max-w-[150px] shrink-0 items-center gap-1.5 rounded-lg border border-[var(--fw-border)] bg-[var(--fw-surface)] px-1.5 py-1.5 text-left hover:bg-[var(--fw-surface-subtle)]">
-              <BankLogo slug={bankLogoFromVariant(account.cardVariant, account.institution)?.slug} size={24}/>
-              <span className="min-w-0">
-                <span className="block truncate text-[11px] font-semibold leading-4 text-[var(--fw-text)]">{account.name}</span>
-                <span className="block truncate text-[11px] leading-4 text-[var(--fw-text-muted)]">{money(account.currentBalancePaise ?? account.openingBalancePaise)}</span>
-              </span>
-            </button>
+            <HomeAccountCard key={account.id} account={account}
+              balance={money(account.currentBalancePaise ?? account.openingBalancePaise)}
+              onOpen={() => onNavigate('accounts')} onEdit={() => onEditAccount(account.id)}
+              onDelete={() => setDeleteAccount(account)}/>
           ))}
           {homeAccounts.length === 0 &&
             <button onClick={() => onNavigate('accounts')} className="flex items-center gap-2 rounded-xl border border-[var(--fw-border)] px-2.5 py-2 text-xs font-semibold">
@@ -200,6 +198,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <Plus size={17} aria-hidden="true" />
         </button>
       </nav>}
+      {deleteAccount && <DeleteAccountDialog account={deleteAccount} onClose={() => setDeleteAccount(null)}
+        onDeleted={() => { setDeleteAccount(null); void onRefresh(); }}/>}
 
       {(personalization.sections.budget || personalization.sections.payments) && <div className={'grid gap-4 ' + (personalization.sections.budget && personalization.sections.payments ? 'md:grid-cols-2' : '')}>
         {personalization.sections.budget && <button className="fw-card fw-card-interactive flex min-w-0 flex-col justify-center gap-3 p-4 text-left sm:p-5" onClick={() => onNavigate('budgets')}>
