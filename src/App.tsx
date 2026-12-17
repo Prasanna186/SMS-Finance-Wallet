@@ -13,8 +13,6 @@ import {
   Compass,
   CreditCard,
   Landmark,
-  Eye,
-  EyeOff,
   FileText,
   LayoutDashboard,
   ListOrdered,
@@ -240,6 +238,8 @@ export default function App() {
   const [dismissedCardAlerts, setDismissedCardAlerts] = useState<Set<string>>(() => new Set());
   const [alertsMenuOpen, setAlertsMenuOpen] = useState(false);
   const alertsMenuRef = useRef<HTMLDivElement | null>(null);
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const themeMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -410,11 +410,9 @@ export default function App() {
     }
   };
 
-  const handleCycleTheme = async () => {
+  const handleSetTheme = async (nextMode: ThemeMode) => {
     if (!user) return;
-    const order: ThemeMode[] = ['light', 'dark', 'system'];
-    const current = user.preferences.theme;
-    const nextMode = order[(order.indexOf(current) + 1) % order.length];
+    setThemeMenuOpen(false);
     setUser({
       ...user,
       preferences: { ...user.preferences, theme: nextMode },
@@ -425,6 +423,12 @@ export default function App() {
     } catch {
       // keep optimistic UI state
     }
+  };
+
+  const handleCycleTheme = () => {
+    if (!user) return;
+    const order: ThemeMode[] = ['light', 'dark', 'system'];
+    void handleSetTheme(order[(order.indexOf(user.preferences.theme) + 1) % order.length]);
   };
 
   const handleLogout = async () => {
@@ -467,6 +471,22 @@ export default function App() {
     document.addEventListener('mousedown', onDocClick);
     return () => document.removeEventListener('mousedown', onDocClick);
   }, [alertsMenuOpen]);
+
+  useEffect(() => {
+    if (!themeMenuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!themeMenuRef.current?.contains(event.target as Node)) setThemeMenuOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setThemeMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [themeMenuOpen]);
 
   const currentMonthKey = walletDate().slice(0, 7);
   const budgetCategoryAlerts = useMemo<BudgetCategoryCheckResult[]>(() => {
@@ -647,7 +667,6 @@ export default function App() {
     unreadCount,
     activeToastAlerts.length + activeCardToastAlerts.length
   );
-  const activeNavLabel = NAV_ITEMS.find((i) => i.id === activeTab)?.label ?? 'Dashboard';
   const ThemeIcon =
     user.preferences.theme === 'dark'
       ? Moon
@@ -895,14 +914,9 @@ export default function App() {
               >
                 <Menu className="h-5 w-5" />
               </button>
-              <div className="truncate text-base font-medium text-[#64748B] sm:text-sm dark:text-[#A4B1C4]">
-                <span className="hidden sm:inline">
-                  Workspace <span className="mx-1.5">/</span>{' '}
-                </span>
-                <span className="font-semibold text-[#172033] dark:text-[#F3F6FC]">
-                  {activeNavLabel}
-                </span>
-              </div>
+              <span className="truncate text-base font-semibold text-[#172033] sm:text-lg dark:text-[#F3F6FC]">
+                SMS Finance Wallet
+              </span>
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
@@ -917,8 +931,8 @@ export default function App() {
                 >
                   <Bell className="h-4 w-4 text-[var(--fw-primary)] sm:h-3.5 sm:w-3.5 dark:text-[var(--fw-primary)]" />
                   {totalAlertBadgeCount > 0 && (
-                    <span className="font-mono-num ml-1 inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#D97706] px-1 text-[10px] font-semibold text-white dark:bg-[#FBBF24] dark:text-[#08111F]">
-                      {totalAlertBadgeCount}
+                    <span aria-hidden="true" className="notification-count font-mono-num absolute -right-1.5 -top-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-white bg-[#DC2626] px-0.5 text-[9px] font-bold leading-none text-white dark:border-[#101C2E]">
+                      {totalAlertBadgeCount > 99 ? '99+' : totalAlertBadgeCount}
                     </span>
                   )}
                 </button>
@@ -1069,32 +1083,28 @@ export default function App() {
                 </AnimatePresence>
               </div>
 
-              <button
-                type="button"
-                onClick={handleCycleTheme}
-                aria-label={`Appearance: ${themeLabel}. Click to switch.`}
-                title={`Theme: ${themeLabel} (click to switch Light / Dark / System)`}
-                className="fw-btn-secondary hidden min-h-[38px] items-center gap-1.5 px-3 py-2 text-xs whitespace-nowrap sm:inline-flex"
-              >
-                <ThemeIcon className="h-3.5 w-3.5 text-[var(--fw-secondary)] dark:text-[var(--fw-secondary)]" />
-                <span className="hidden md:inline">{themeLabel}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleToggleHideBalances}
-                aria-label={hideBalances ? 'Show Balances' : 'Hide Balances'}
-                className="fw-btn-secondary inline-flex h-10 min-w-[40px] items-center justify-center gap-1.5 px-2.5 text-xs whitespace-nowrap sm:min-h-[38px] sm:px-3"
-              >
-                {hideBalances ? (
-                  <Eye className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
-                ) : (
-                  <EyeOff className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+              <div ref={themeMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => { setThemeMenuOpen(open => !open); setAlertsMenuOpen(false); }}
+                  aria-label={`Appearance: ${themeLabel}`}
+                  aria-expanded={themeMenuOpen}
+                  title="Appearance"
+                  className="fw-btn-secondary inline-flex h-10 min-w-[40px] items-center justify-center px-2.5 sm:min-h-[38px] sm:px-3"
+                >
+                  <Moon className="h-4 w-4 text-[var(--fw-secondary)]" />
+                </button>
+                {themeMenuOpen && (
+                  <div className="absolute right-0 z-50 mt-2 w-40 rounded-xl border border-[#E2E8F0] bg-white p-1.5 shadow-lg dark:border-[#26364D] dark:bg-[#101C2E]" aria-label="Appearance options">
+                    {([{ mode: 'light', label: 'Light', icon: Sun }, { mode: 'dark', label: 'Dark', icon: Moon }, { mode: 'system', label: 'System', icon: Monitor }] as const).map(({ mode, label, icon: Icon }) => (
+                      <button key={mode} type="button" onClick={() => void handleSetTheme(mode)} aria-pressed={user.preferences.theme === mode}
+                        className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm ${user.preferences.theme === mode ? 'bg-[var(--fw-secondary-soft)] font-semibold text-[var(--fw-secondary)]' : 'hover:bg-[#F5F7FC] dark:hover:bg-[#16243A]'}`}>
+                        <Icon className="h-4 w-4" />{label}
+                      </button>
+                    ))}
+                  </div>
                 )}
-                <span className="hidden sm:inline">
-                  {hideBalances ? 'Show Balances' : 'Hide Balances'}
-                </span>
-              </button>
+              </div>
 
               <button
                 type="button"

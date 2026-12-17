@@ -509,3 +509,13 @@ html[data-wallet-density="compact"] .wallet-dashboard {
 html[data-wallet-density="compact"] .wallet-dashboard > :not(:last-child) {
   margin-block-end: .75rem !important;
 }
+
+@keyframes notification-attention {
+  0%, 70%, 100% { transform: scale(1); }
+  80% { transform: scale(1.22); }
+  90% { transform: scale(1.04); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .notification-count { animation: notification-attention 2.4s ease-in-out infinite; }
+}
