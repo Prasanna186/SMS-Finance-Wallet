@@ -98,7 +98,7 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
         const { Icon } = goalVisualFor(g.name, g.goalType, true);
         const opening=g.savedAmountPaise-g.contributions.reduce((s,c)=>s+c.amountPaise,0);
         const timing=!p.remaining?'Completed':p.days<0?Math.abs(p.days)+' days overdue':p.days===0?'Due today':p.days+' days left';
-        return <div key={g.id} className="mx-auto w-[calc(100%-1rem)] max-w-[20rem] overflow-hidden rounded-2xl border border-[var(--fw-border)]">
+        return <div key={g.id} className="mx-auto w-[calc(100%-1rem)] max-w-[18rem] overflow-hidden rounded-2xl border border-[var(--fw-border)]">
           <SwipeRow compact reverseActions label={g.name + ' goal'} disabled={busy} edit={()=>open({kind:'edit',goal:g})} remove={()=>open({kind:'delete',goal:g})}>
           <article className="min-w-0 space-y-3 p-3">
           <div className="flex items-center gap-3">
@@ -110,6 +110,9 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
             {!p.remaining && <span className="shrink-0 -rotate-12 rounded border-2 border-double border-emerald-600 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-emerald-700 dark:border-emerald-400 dark:text-emerald-400">
               ACHIEVED
             </span>}
+            {p.remaining>0 && <button type="button" aria-label={'Add funds to ' + g.name} title="Add funds"
+              className="grid size-8 shrink-0 place-items-center rounded-full border border-[var(--fw-border)] bg-[var(--fw-secondary-soft)] text-[var(--fw-secondary)] hover:brightness-95"
+              onClick={()=>open({kind:'deposit',goal:g})}><Plus size={16}/></button>}
           </div>
           <div>
             <div role="progressbar" aria-label={g.name} aria-valuenow={p.pct} className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
@@ -121,12 +124,6 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
               {p.remaining>0 && <span>{money(p.remaining)} left</span>}
             </div>
           </div>
-          {p.remaining>0 && <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm">{p.days>0?money(p.monthly)+' / month':'Target outstanding'}</span>
-            <button type="button" aria-label={'Add funds to ' + g.name} title="Add funds"
-              className="grid size-8 shrink-0 place-items-center rounded-full border border-[var(--fw-border)] bg-[var(--fw-secondary-soft)] text-[var(--fw-secondary)] hover:brightness-95"
-              onClick={()=>open({kind:'deposit',goal:g})}><Plus size={16}/></button>
-          </div>}
           <details className="group border-t border-slate-400/20 pt-1 text-sm">
             <summary className="flex cursor-pointer list-none items-center justify-center gap-1.5 py-0.5 text-xs [&::-webkit-details-marker]:hidden">
               <span>History ({g.contributions.length})</span>
