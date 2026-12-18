@@ -10,6 +10,7 @@ import { api } from '../lib/api.ts';
 import { matchMerchantCategory } from '../../shared/financeEngine.ts';
 import { ForeignCurrencyInput } from './ForeignCurrencyInput';
 import { formatAccountOptionLabel } from '../lib/format.ts';
+import { SwipeToSave } from './SwipeToSave';
 
 interface TransactionModalProps {
   accounts: AccountRecord[];
@@ -84,6 +85,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const aiRequestSeqRef = useRef(0);
   const lastAutoKeyRef = useRef('');
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -407,7 +409,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   };
 
   return (
-    <dialog ref={dialogRef} className="transaction-sheet" aria-labelledby="transaction-sheet-title"
+    <dialog ref={dialogRef} className={'transaction-sheet' + (editingTx ? ' transaction-edit-sheet' : '')} aria-labelledby="transaction-sheet-title"
       onCancel={e => { e.preventDefault(); if (!saving && !creatingDefaultAccount) onClose(); }}>
         <div className="transaction-sheet-header">
           <div aria-hidden="true" className="transaction-sheet-handle" />
@@ -419,7 +421,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             onClick={onClose}
             disabled={saving || creatingDefaultAccount}
             className="sheet-close"
-            aria-label="Close modal"
+            aria-label={editingTx ? 'Cancel editing transaction' : 'Close modal'}
           >
             <X className="h-5 w-5" />
           </button>
@@ -507,7 +509,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="tx-amount" className="mb-1 block text-xs font-medium text-[#172033] dark:text-[#F3F6FC]">
@@ -821,7 +823,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               </div>
               </details>
 
-              <div className="transaction-sheet-footer">
+              {editingTx ? <div className="transaction-sheet-footer transaction-edit-footer">
+                <SwipeToSave disabled={saving} onComplete={() => formRef.current?.requestSubmit()}/>
+              </div> : <div className="transaction-sheet-footer">
                 <button
                   type="button"
                   onClick={onClose}
@@ -836,7 +840,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                 >
                   {saving ? 'Saving...' : editingTx ? 'Save Changes' : 'Save Transaction'}
                 </button>
-              </div>
+              </div>}
             </form>
           </>
         )}
