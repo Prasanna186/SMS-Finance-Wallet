@@ -18,7 +18,7 @@ export function CardDatePicker({ label, mode, value, onChange }: {
   const display = mode === 'monthly'
     ? formatCardBillingDate(nextDate)
     : value ? `${MONTHS[Number(value.slice(5, 7)) - 1]} ${value.slice(0, 4)}` : 'Select expiry';
-  return <div className="grid min-w-0 gap-1 text-xs font-medium">
+  return <div className="flex min-w-0 flex-col gap-1 text-[11px] font-medium">
     <span>{label}</span>
     <button type="button" aria-label={label + ': ' + display} aria-haspopup="dialog" onClick={() => setOpen(true)}
       className="fw-input flex min-h-10 w-full min-w-0 items-center justify-between gap-1 px-2 text-left text-sm">

@@ -10,7 +10,7 @@ import { CardDatePicker } from './CardDatePicker';
 const COLORS = ['#0B1F4D', '#2563EB', '#0F766E', '#15803D', '#7C3AED', '#BE185D', '#B45309', '#334155', '#111827', '#64748B', '#D4AF37', '#D1D5DB'];
 const CUSTOM = 'Other / Custom Card';
 const input = 'fw-input min-h-10 w-full min-w-0 px-2 text-sm';
-const field = 'grid min-w-0 gap-1 text-xs font-medium';
+const field = 'flex min-w-0 flex-col gap-1 text-[11px] font-medium';
 
 export function InsertCardSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () => Promise<void> }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -73,12 +73,12 @@ export function InsertCardSheet({ onClose, onSaved }: { onClose: () => void; onS
         <h2 id="insert-card-title" className="text-lg font-semibold">Insert card</h2>
         <button type="button" aria-label="Cancel" disabled={saving} onClick={onClose} className="sheet-close"><X size={20}/></button>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 items-end gap-2">
         <label className={field}>Card holder name<input autoFocus required maxLength={120} value={holder} onChange={e => setHolder(e.target.value)} className={input}/></label>
         <label className={field}>Bank name<input required maxLength={120} list="card-bank-names" value={bank} onChange={e => { setBank(e.target.value); setVariant(''); }} className={input}/></label>
         <datalist id="card-bank-names">{INDIAN_BANK_NAMES.map(item => <option key={item} value={item}/>)}</datalist>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 items-end gap-2">
         <label className={field}>Card type<select required value={selectedVariant} onChange={e => setVariant(e.target.value)} className={input}>
           <option value="">Select type</option>{cardTypes.map(item => <option key={item}>{item}</option>)}
         </select></label>
@@ -94,20 +94,20 @@ export function InsertCardSheet({ onClose, onSaved }: { onClose: () => void; onS
           onClick={() => { setColor(item); setPaletteOpen(false); }} className={'h-8 rounded-md border ' + (color === item ? 'ring-2 ring-[var(--fw-secondary)]' : 'border-[var(--fw-border)]')} style={{ backgroundColor: item }}/>)}
         <label className="col-span-6 flex items-center gap-2 text-xs">Custom color<input type="color" value={color} onChange={e => setColor(e.target.value)} className="h-8 w-10"/></label>
       </div>}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 items-end gap-2">
         <label className={field}>Card network<select required value={network} onChange={e => setNetwork(e.target.value as CardNetwork)} className={input}>
           <option value="">Select network</option>{CARD_NETWORKS.map(item => <option key={item}>{item}</option>)}
         </select></label>
         <CardDatePicker label="Expiry date" mode="expiry" value={expiry} onChange={setExpiry}/>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 items-end gap-2">
         <CardDatePicker label="Bill generation" mode="monthly" value={statementDay} onChange={setStatementDay}/>
         <CardDatePicker label="Next due date" mode="monthly" value={dueDay} onChange={setDueDay}/>
       </div>
-      <div className="grid grid-cols-3 gap-2">
-        <label className={field}>Credit limit<input required inputMode="decimal" value={limit} onChange={e => setLimit(formatInrLiveInput(e.target.value))} className={input}/></label>
-        <label className={field}>Available limit<input required inputMode="decimal" value={available ?? limit} onChange={e => setAvailable(formatInrLiveInput(e.target.value))} className={input}/></label>
-        <label className={field}>Last 4 digits<input required inputMode="numeric" maxLength={4} value={lastFour} onChange={e => setLastFour(e.target.value.replace(/\D/g, ''))} className={input}/></label>
+      <div className="grid grid-cols-3 items-end gap-2">
+        <label className="flex min-w-0 flex-col gap-1 text-[11px] font-medium"><span>Credit limit</span><input required inputMode="decimal" value={limit} onChange={e => setLimit(formatInrLiveInput(e.target.value))} className={input}/></label>
+        <label className="flex min-w-0 flex-col gap-1 text-[11px] font-medium"><span>Available limit</span><input required inputMode="decimal" value={available ?? limit} onChange={e => setAvailable(formatInrLiveInput(e.target.value))} className={input}/></label>
+        <label className="flex min-w-0 flex-col gap-1 text-[11px] font-medium"><span>Last 4 digits</span><input required inputMode="numeric" maxLength={4} value={lastFour} onChange={e => setLastFour(e.target.value.replace(/\D/g, ''))} className={input}/></label>
       </div>
       {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
       <SwipeToSave disabled={saving} label="Swipe right to insert card" actionLabel="Insert card" onComplete={() => form.current?.requestSubmit()}/>
