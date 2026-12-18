@@ -1362,8 +1362,8 @@ export default function App() {
           setTxModalInitialType('EXPENSE');
           setShowTxModal(true);
         }}
-        className="no-print fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-35 grid size-14 place-items-center rounded-full bg-[var(--fw-primary)] text-white shadow-lg transition-transform active:scale-95 lg:right-6 lg:bottom-6 dark:text-[#08111F]">
-        <Plus size={26} aria-hidden="true"/>
+        className="no-print fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-35 grid size-11 place-items-center rounded-full bg-[var(--fw-primary)] text-white shadow-md transition-transform active:scale-95 lg:right-6 lg:bottom-6 dark:text-[#08111F]">
+        <Plus size={21} aria-hidden="true"/>
       </button>}
 
       {/* Classic Mobile Bottom Navigation Dock */}
