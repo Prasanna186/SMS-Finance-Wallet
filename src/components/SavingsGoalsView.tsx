@@ -98,7 +98,7 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
         const { Icon } = goalVisualFor(g.name, g.goalType, true);
         const opening=g.savedAmountPaise-g.contributions.reduce((s,c)=>s+c.amountPaise,0);
         const timing=!p.remaining?'Completed':p.days<0?Math.abs(p.days)+' days overdue':p.days===0?'Due today':p.days+' days left';
-        return <div key={g.id} className="mx-auto w-[calc(100%-1rem)] max-w-[18rem] overflow-hidden rounded-2xl border border-[var(--fw-border)]">
+        return <div key={g.id} className="mx-auto w-[calc(100%-1rem)] max-w-sm overflow-hidden rounded-2xl border border-[var(--fw-border)] shadow-[6px_2px_12px_-5px_color-mix(in_srgb,var(--fw-secondary)_55%,transparent)]">
           <SwipeRow compact reverseActions label={g.name + ' goal'} disabled={busy} edit={()=>open({kind:'edit',goal:g})} remove={()=>open({kind:'delete',goal:g})}>
           <article className="min-w-0 space-y-3 p-3">
           <div className="flex items-center gap-3">
