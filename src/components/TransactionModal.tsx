@@ -85,7 +85,6 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [creatingDefaultAccount, setCreatingDefaultAccount] = useState(false);
   const [quickAccountError, setQuickAccountError] = useState<string | null>(null);
   const aiRequestSeqRef = useRef(0);
-  const lastAutoKeyRef = useRef('');
   const dialogRef = useRef<HTMLDialogElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -230,36 +229,12 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     setCategoryId(matchedRuleCategory);
   }, [editingTx, manualCategoryPicked, matchedRuleCategory]);
 
-  useEffect(() => {
-    if (editingTx || !canAiCategorize || manualCategoryPicked || matchedRuleCategory) {
-      return;
-    }
-    const combined = [merchant.trim(), description.trim()].filter(Boolean).join(' ');
-    if (combined.length < 4) {
-      return;
-    }
-    const autoKey = `${txType}|${merchant.trim().toLowerCase()}|${description.trim().toLowerCase()}`;
-    if (lastAutoKeyRef.current === autoKey) {
-      return;
-    }
-
-    const timer = window.setTimeout(() => {
-      lastAutoKeyRef.current = autoKey;
-      void runAiCategorize(false);
-    }, 800);
-
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [editingTx, canAiCategorize, manualCategoryPicked, matchedRuleCategory, merchant, description, txType, runAiCategorize]);
-
   const handleTypeChange = (next: TransactionType) => {
     setFxDetails('');
     setTxType(next);
     setAiSuggestion(null);
     setAiError(null);
     setManualCategoryPicked(false);
-    lastAutoKeyRef.current = '';
     if (next !== 'EXPENSE') {
       setUseSplit(false);
     }
@@ -393,7 +368,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           time,
           accountId,
           categoryId: effectiveCategoryId,
-          merchant: merchant.trim() || 'General Merchant',
+          merchant: merchant.trim() || description.trim() || 'General Merchant',
           description: description.trim() || merchant.trim() || 'Transaction',
           paymentMethod,
           tags: tagsInput
@@ -414,9 +389,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   };
 
   return (
-    <dialog ref={dialogRef} className={'transaction-sheet' + (editingTx ? ' transaction-edit-sheet' : '')} aria-labelledby="transaction-sheet-title"
+    <dialog ref={dialogRef} className="transaction-sheet transaction-form-sheet" aria-labelledby="transaction-sheet-title"
       onCancel={e => { e.preventDefault(); if (!saving && !creatingDefaultAccount) onClose(); }}>
-      <div className={editingTx ? 'transaction-edit-content' : undefined}>
+      <div className="transaction-form-content">
         <div className="transaction-sheet-header">
           <div aria-hidden="true" className="transaction-sheet-handle" />
           <h2 id="transaction-sheet-title" ref={headingRef} tabIndex={-1} className="font-display text-lg font-semibold">
@@ -483,7 +458,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
         ) : (
           <>
             {!editingTx && (
-              <div className="mb-5 grid grid-cols-2 gap-1 rounded-[10px] border border-[#E2E8F0] bg-[#EEF2F9] p-1 sm:grid-cols-4 dark:border-[#26364D] dark:bg-[#08111F]">
+              <div className="transaction-type-selector mb-4 grid grid-cols-[1fr_0.85fr_1.45fr_0.95fr] gap-0.5 rounded-[14px] border border-[var(--fw-border)] bg-[var(--fw-surface-subtle)] p-1">
                 {(
                   [
                     ['EXPENSE', 'Expense'],
@@ -497,7 +472,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                     type="button"
                     onClick={() => handleTypeChange(val)}
                     aria-pressed={txType === val}
-                    className={`rounded-[8px] px-1 py-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-150 ${
+                    className={`min-w-0 rounded-[10px] px-0.5 py-2 text-[clamp(9px,2.8vw,12px)] font-medium whitespace-nowrap transition-colors duration-150 ${
                       txType === val
                         ? 'bg-white text-[var(--fw-primary)] shadow-xs dark:bg-[#101C2E] dark:text-[var(--fw-primary)]'
                         : 'text-[#64748B] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:text-[#F3F6FC]'
@@ -600,7 +575,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                       <label htmlFor="tx-category" className="text-xs font-medium text-[#172033] dark:text-[#F3F6FC]">
                         Category
                       </label>
-                      <div className="flex items-center gap-2.5">
+                      {editingTx && <div className="flex items-center gap-2.5">
                         {!useSplit && filteredCategories.length > 0 && (
                           <button
                             type="button"
@@ -636,7 +611,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                             {useSplit ? 'Single Category' : 'Split Transaction'}
                           </button>
                         )}
-                      </div>
+                      </div>}
                     </div>
                     {!useSplit && (
                       <>
@@ -746,7 +721,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
 
               {txType !== 'TRANSFER' && txType !== 'CREDIT_CARD_PAYMENT' && (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
+                  {editingTx && <div>
                     <label htmlFor="tx-merchant" className="mb-1 block text-xs font-medium text-[#172033] dark:text-[#F3F6FC]">
                       Merchant / Payee
                     </label>
@@ -758,7 +733,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                       placeholder="Swiggy, Uber, TechCorp..."
                       className="fw-input w-full px-3 py-2 text-sm"
                     />
-                  </div>
+                  </div>}
                   <div>
                     <label htmlFor="tx-method" className="mb-1 block text-xs font-medium text-[#172033] dark:text-[#F3F6FC]">
                       Payment Method
@@ -830,24 +805,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               </div>
               </details>
 
-              {editingTx ? <div className="transaction-sheet-footer transaction-edit-footer">
-                <SwipeToSave disabled={saving} onComplete={() => formRef.current?.requestSubmit()}/>
-              </div> : <div className="transaction-sheet-footer">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="fw-btn-secondary px-4 py-2 text-sm"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="fw-btn-primary px-5 py-2 text-sm disabled:opacity-50"
-                >
-                  {saving ? 'Saving...' : editingTx ? 'Save Changes' : 'Save Transaction'}
-                </button>
-              </div>}
+              <div className="transaction-sheet-footer transaction-swipe-footer">
+                <SwipeToSave disabled={saving} label={editingTx ? 'Swipe right to save changes' : 'Swipe right to save transaction'}
+                  actionLabel={editingTx ? 'Save changes' : 'Save transaction'} onComplete={() => formRef.current?.requestSubmit()}/>
+              </div>
             </form>
           </>
         )}
