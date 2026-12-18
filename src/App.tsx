@@ -62,7 +62,6 @@ import { BrandLogo } from './components/BrandLogo.tsx';
 import { BudgetAlertToasts, getBudgetAlertKey } from './components/BudgetAlertToasts.tsx';
 import { BudgetCreateSheet } from './components/BudgetCreateSheet';
 import { BudgetCards } from './components/BudgetCards';
-import { CreditCardsView } from './components/CreditCardsView.tsx';
 import { DashboardView } from './components/DashboardView.tsx';
 import { IntelligenceSimulatorView } from './components/IntelligenceSimulatorView.tsx';
 import { ProfileView } from './components/ProfileView.tsx';
@@ -1193,15 +1192,9 @@ export default function App() {
                 {activeTab === 'loans' && <LoansView hidden={hideBalances} dateFormat={user.preferences.dateFormat} loanRevision={loanSyncRevision} onLoansChanged={() => setLoanSyncRevision(n => n + 1)} />}
 
                 {activeTab === 'credit-cards' && (
-                  <CreditCardsView
-                    accounts={dashboard.accounts}
-                    transactions={transactions}
-                    categories={categories}
-                    hideBalances={hideBalances}
-                    dateFormat={user.preferences.dateFormat}
-                    onAddAccount={() => setShowBankAccountSheet(true)}
-                    onRefresh={loadWorkspaceData}
-                  />
+                  <section aria-label="Credit Cards">
+                    <h1 className="font-display text-xl font-semibold text-[var(--fw-text)]">Credit Cards</h1>
+                  </section>
                 )}
 
                 {activeTab === 'transactions' && (
