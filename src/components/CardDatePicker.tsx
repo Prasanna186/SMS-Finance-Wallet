@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { getNextMonthlyOccurrence, walletDate } from '../../shared/financeEngine';
+import { formatCardBillingDate } from '../../shared/cardDateFormat';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -15,7 +16,7 @@ export function CardDatePicker({ label, mode, value, onChange }: {
   const reference = new Date(todayYear, todayMonth - 1, todayDay, 12);
   const nextDate = mode === 'monthly' ? getNextMonthlyOccurrence(Number(value) || 1, reference).isoDate : '';
   const display = mode === 'monthly'
-    ? `${Number(value)} · ${MONTHS[Number(nextDate.slice(5, 7)) - 1]} ${Number(nextDate.slice(8))}`
+    ? formatCardBillingDate(nextDate)
     : value ? `${MONTHS[Number(value.slice(5, 7)) - 1]} ${value.slice(0, 4)}` : 'Select expiry';
   return <div className="grid min-w-0 gap-1 text-xs font-medium">
     <span>{label}</span>
