@@ -54,7 +54,6 @@ import type {
   TransactionType,
   UserProfile,
 } from '../shared/types.ts';
-import { AccountsView } from './components/AccountsView.tsx';
 import { BankAccountSheet } from './components/BankAccountSheet';
 import { LoansView } from './components/LoansView.tsx';
 import { loanReminderDates } from '../shared/loans.ts';
@@ -93,7 +92,6 @@ import {
 
 type NavTab =
   | 'dashboard'
-  | 'accounts'
   | 'credit-cards'
   | 'loans'
   | 'transactions'
@@ -118,7 +116,6 @@ const NAV_ITEMS: Array<{
   { id: 'transactions', label: 'Transactions', section: 'Overview', icon: ArrowDownUp },
   { id: 'reports', label: 'Reports & Export', section: 'Overview', icon: FileText },
   { id: 'shared-expenses', label: 'Shared expenses', section: 'Money & Cards', icon: ArrowLeftRight },
-  { id: 'accounts', label: 'Accounts & Transfers', section: 'Money & Cards', icon: ArrowLeftRight },
   { id: 'credit-cards', label: 'Credit Cards', section: 'Money & Cards', icon: CreditCard },
   { id: 'loans', label: 'Loans & EMIs', section: 'Money & Cards', icon: Landmark },
   { id: 'imports', label: 'SMS & Imports', section: 'Money & Cards', icon: MessageSquareText },
@@ -1198,16 +1195,6 @@ export default function App() {
                   />
                 )}
 
-                {activeTab === 'accounts' && (
-                  <AccountsView
-                    accounts={dashboard.accounts}
-                    transactions={transactions}
-                    hideBalances={hideBalances}
-                    dateFormat={user.preferences.dateFormat}
-                    onRefresh={loadWorkspaceData}
-                  />
-                )}
-
                 {activeTab === 'loans' && <LoansView hidden={hideBalances} dateFormat={user.preferences.dateFormat} loanRevision={loanSyncRevision} onLoansChanged={() => setLoanSyncRevision(n => n + 1)} />}
 
                 {activeTab === 'credit-cards' && (
@@ -1217,7 +1204,7 @@ export default function App() {
                     categories={categories}
                     hideBalances={hideBalances}
                     dateFormat={user.preferences.dateFormat}
-                    onGoToAccounts={() => setActiveTab('accounts')}
+                    onAddAccount={() => setShowBankAccountSheet(true)}
                     onRefresh={loadWorkspaceData}
                   />
                 )}
@@ -1442,7 +1429,7 @@ export default function App() {
             setTxModalInitialType('EXPENSE');
           }}
           onSaved={loadWorkspaceData}
-          onGoToAccounts={() => setActiveTab('accounts')}
+          onAddAccount={() => setShowBankAccountSheet(true)}
         />
       )}
     </div>

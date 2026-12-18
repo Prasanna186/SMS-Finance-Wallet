@@ -60,7 +60,7 @@ interface ProfileViewProps {
   recurringPayments: RecurringPaymentRecord[];
   hideBalances: boolean;
   onUserUpdated: (user: UserProfile) => void;
-  onNavigate: (tab: 'accounts' | 'credit-cards' | 'budgets' | 'settings') => void;
+  onNavigate: (tab: 'settings') => void;
   onLoggedOut: () => void;
   onRefresh?: () => Promise<void> | void;
 }

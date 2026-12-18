@@ -20,7 +20,7 @@ interface TransactionModalProps {
   initialType?: TransactionType;
   onClose: () => void;
   onSaved: () => void;
-  onGoToAccounts?: () => void;
+  onAddAccount?: () => void;
 }
 
 export const TransactionModal: React.FC<TransactionModalProps> = ({
@@ -30,7 +30,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   initialType = 'EXPENSE',
   onClose,
   onSaved,
-  onGoToAccounts,
+  onAddAccount,
 }) => {
   const [txType, setTxType] = useState<TransactionType>(editingTx?.type ?? initialType);
   const [amountInr, setAmountInr] = useState(
@@ -426,16 +426,16 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
               >
                 Cancel
               </button>
-              {onGoToAccounts && (
+              {onAddAccount && (
                 <button
                   type="button"
                   onClick={() => {
                     onClose();
-                    onGoToAccounts();
+                    onAddAccount();
                   }}
                   className="fw-btn-secondary px-4 py-2 text-xs"
                 >
-                  Custom Account
+                  Add account
                 </button>
               )}
               <button

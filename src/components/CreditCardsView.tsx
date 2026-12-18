@@ -48,7 +48,7 @@ interface CreditCardsViewProps {
   categories: CategoryRecord[];
   hideBalances: boolean;
   dateFormat: 'DD/MM/YYYY' | 'YYYY-MM-DD';
-  onGoToAccounts: () => void;
+  onAddAccount: () => void;
   onRefresh: () => void;
 }
 
@@ -667,7 +667,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
   categories,
   hideBalances,
   dateFormat,
-  onGoToAccounts,
+  onAddAccount,
   onRefresh,
 }) => {
   const creditCards = useMemo(
@@ -1973,7 +1973,7 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                                 <span>Add a bank, savings, or UPI account to pay this bill.</span>
                                 <button
                                   type="button"
-                                  onClick={onGoToAccounts}
+                                  onClick={onAddAccount}
                                   className="fw-btn-primary px-3 py-1.5"
                                 >
                                   Add Bank Account

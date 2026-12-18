@@ -145,7 +145,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <section aria-label="Balance overview" className="wallet-summary w-full rounded-3xl p-4 text-white sm:p-5">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 space-y-1">
-            <button onClick={() => onNavigate('accounts')} className="block text-left text-sm leading-5 text-slate-200">Net balance</button>
+            <span className="block text-left text-sm leading-5 text-slate-200">Net balance</span>
             <button onClick={onToggleBalance} aria-label={hideBalances ? "Show balances" : "Hide balances"} className="block text-left">
               <strong className="block text-2xl leading-tight tracking-tight sm:text-4xl"><AnimatedInr paise={data.netWorthPaise} hideBalances={hideBalances}/></strong>
             </button>
@@ -169,11 +169,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {homeAccounts.map(account => (
             <HomeAccountCard key={account.id} account={account}
               balance={money(account.currentBalancePaise ?? account.openingBalancePaise)}
-              onOpen={() => onNavigate('accounts')} onEdit={() => setEditAccount(account)}
+              onOpen={() => setEditAccount(account)} onEdit={() => setEditAccount(account)}
               onDelete={() => setDeleteAccount(account)}/>
           ))}
           {homeAccounts.length === 0 &&
-            <button onClick={() => onNavigate('accounts')} className="flex items-center gap-2 rounded-xl border border-[var(--fw-border)] px-2.5 py-2 text-xs font-semibold">
+            <button onClick={onAddAccount} className="flex items-center gap-2 rounded-xl border border-[var(--fw-border)] px-2.5 py-2 text-xs font-semibold">
               <Landmark size={17} aria-hidden="true"/> Accounts
             </button>}
         </div>
