@@ -1,6 +1,17 @@
 export const FOREIGN_CURRENCIES = ['USD', 'EUR', 'GBP', 'AED', 'SGD', 'AUD', 'CAD'] as const;
 export type ForeignCurrency = typeof FOREIGN_CURRENCIES[number];
 
+export const FOREIGN_CURRENCY_NAMES: Record<ForeignCurrency, string> = {
+  USD: 'US Dollar', EUR: 'Euro', GBP: 'British Pound', AED: 'UAE Dirham',
+  SGD: 'Singapore Dollar', AUD: 'Australian Dollar', CAD: 'Canadian Dollar',
+};
+
+export function searchForeignCurrencies(query: string): ForeignCurrency[] {
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return FOREIGN_CURRENCIES.filter(code => terms.every(term =>
+    `${code} ${FOREIGN_CURRENCY_NAMES[code]}`.toLowerCase().includes(term)));
+}
+
 /** Convert a two-decimal foreign amount using a user-supplied INR rate, rounded to paise. */
 export function foreignToPaise(amount: string, rate: string): number | null {
   const a = /^(\d{1,10})(?:\.(\d{1,2}))?$/.exec(amount.trim());
