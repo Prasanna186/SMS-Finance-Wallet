@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CategoryRecord, DashboardResponse } from '../../shared/types';
 import { walletDate } from '../../shared/financeEngine';
 import { changeBudgetCategory } from '../../shared/budgetCategoryChanges';
-import { budgetProgressClip, budgetProgressGradient } from '../../shared/budgetProgressGradient';
+import { budgetProgressClip, budgetProgressGradient, budgetRiskLevel } from '../../shared/budgetProgressGradient';
 import { api } from '../lib/api';
 import { formatInrFromPaise } from '../lib/format';
 import { BudgetCreateSheet } from './BudgetCreateSheet';
@@ -64,6 +64,7 @@ export function BudgetCards({ budgets, categories, hideBalances, onUpdated }: {
     {budgets.map(budget => {
       const actualPercent = budget.limitPaise > 0 ? budget.spentPaise / budget.limitPaise * 100 : 0;
       const percent = Math.round(actualPercent);
+      const risk = budgetRiskLevel(actualPercent);
       return <div key={budget.categoryId} className="overflow-hidden rounded-2xl border border-[var(--fw-border)]">
         <SwipeRow compact reverseActions disabled={!!panel} label={budget.categoryName + ' budget'}
           edit={() => setPanel({ kind: 'edit', budget })} remove={() => setPanel({ kind: 'delete', budget })}>
@@ -79,7 +80,13 @@ export function BudgetCards({ budgets, categories, hideBalances, onUpdated }: {
           <div className="h-full w-full"
             style={{ backgroundImage: budgetProgressGradient, clipPath: budgetProgressClip(actualPercent) }}/>
         </div>
-        <p className="text-xs text-[var(--fw-text-muted)]">{money(Math.abs(budget.remainingPaise))} {budget.remainingPaise < 0 ? 'over limit' : 'remaining'}</p>
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <p className="text-[var(--fw-text-muted)]">{money(Math.abs(budget.remainingPaise))} {budget.remainingPaise < 0 ? 'over limit' : 'remaining'}</p>
+          <span className={'shrink-0 font-semibold ' + (risk === 'safe' ? 'text-green-700 dark:text-green-400' :
+            risk === 'moderate' ? 'text-yellow-700 dark:text-yellow-400' : 'text-red-700 dark:text-red-400')}>
+            {risk === 'safe' ? 'Safe' : risk === 'moderate' ? 'Moderate risk' : 'High risk'}
+          </span>
+        </div>
       </article></SwipeRow></div>;
     })}
   </div>
