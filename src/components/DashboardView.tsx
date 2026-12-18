@@ -20,6 +20,7 @@ import type {
   UserProfile,
 } from '../../shared/types.ts';
 import { formatInrFromPaise, formatShortDate } from '../lib/format.ts';
+import { formatTransactionAmount, transactionTone } from '../lib/transactionTone';
 import { AnimatedInr } from './AnimatedNumber.tsx';
 import { RechartsCategoryPieChart } from './RechartsCategoryPieChart.tsx';
 import { WalletGreeting } from './WalletGreeting';
@@ -151,10 +152,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </span>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-3 border-t border-white/20 pt-3">
-          <div className="min-w-0 space-y-0.5"><span className="flex items-center gap-1 text-sm leading-5 text-emerald-200"><ArrowDownRight size={16} className="shrink-0"/>Income</span>
+          <div className="min-w-0 space-y-0.5 fw-text-income"><span className="flex items-center gap-1 text-sm leading-5"><ArrowDownRight size={16} className="shrink-0"/>Income</span>
             <strong className="block text-lg leading-tight">{money(data.periodIncomePaise)}</strong>
           </div>
-          <div className="min-w-0 space-y-0.5"><span className="flex items-center gap-1 text-sm leading-5 text-orange-200"><ArrowUpRight size={16} className="shrink-0"/>Expenses</span>
+          <div className="min-w-0 space-y-0.5 fw-text-expense"><span className="flex items-center gap-1 text-sm leading-5"><ArrowUpRight size={16} className="shrink-0"/>Expenses</span>
             <strong className="block text-lg leading-tight">{money(data.periodExpensePaise)}</strong>
           </div>
         </div>
@@ -375,16 +376,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       </div>
                     </div>
                     <span
-                      className={`font-mono-num shrink-0 text-sm font-semibold ${
-                        isIncome
-                          ? 'fw-text-income'
-                          : isSelfOrTransfer
-                            ? 'text-[var(--fw-secondary)] dark:text-[var(--fw-secondary)]'
-                            : 'fw-text-expense'
-                      }`}
+                      className={`font-mono-num shrink-0 text-sm font-semibold ${transactionTone(tx)}`}
                     >
-                      {isIncome ? '+' : isSelfOrTransfer ? '' : '-'}
-                      {formatInrFromPaise(tx.amountPaise, hideBalances)}
+                      {formatTransactionAmount(tx, hideBalances)}
                     </span>
                   </button>
                   </SwipeRow>

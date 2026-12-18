@@ -3,6 +3,7 @@ import type { AccountRecord, TransactionRecord } from '../../shared/types';
 import { reviewStatement, type StatementMatch } from '../../shared/statementReview';
 import { api } from '../lib/api';
 import { formatInrFromPaise } from '../lib/format';
+import { transactionTone } from '../lib/transactionTone';
 
 export function StatementReview({ account, transactions, hidden, onImported }: {
   account: AccountRecord; transactions: TransactionRecord[]; hidden: boolean; onImported: () => void;
@@ -60,14 +61,14 @@ export function StatementReview({ account, transactions, hidden, onImported }: {
         <p className="text-sm">{rows.filter(r => r.status === 'matched').length} matched · {rows.filter(r => r.status === 'possible').length} possible · {rows.filter(r => r.status === 'unmatched').length} missing</p>
         {walletOnly.length > 0 && <details className="text-xs">
           <summary className="cursor-pointer">{walletOnly.length} wallet entries without a confirmed match</summary>
-          {walletOnly.map(t => <p key={t.id} className="py-1">{t.date} · {t.merchant} · {formatInrFromPaise(t.amountPaise, hidden)}</p>)}
+          {walletOnly.map(t => <p key={t.id} className="py-1">{t.date} · {t.merchant} · <span className={transactionTone(t, account.id)}>{formatInrFromPaise(t.amountPaise, hidden)}</span></p>)}
         </details>}
         <div className="max-h-72 space-y-2 overflow-auto">
           {rows.map(({ row, status }, i) => <label key={i} className="flex items-center gap-3 rounded-lg border border-[var(--fw-border)] p-2 text-xs">
             <input type="checkbox" checked={selected.has(i)} disabled={busy || status === 'matched'} onChange={e => {
               const next = new Set(selected); if (e.target.checked) next.add(i); else next.delete(i); setSelected(next);
             }} />
-            <span>{row.date} · {row.merchant} · {formatInrFromPaise(row.amountPaise, hidden)} · {status}</span>
+            <span>{row.date} · {row.merchant} · <span className={row.type === 'INCOME' ? 'fw-text-income' : 'fw-text-expense'}>{formatInrFromPaise(row.amountPaise, hidden)}</span> · {status}</span>
           </label>)}
         </div>
         <button className="fw-btn-primary min-h-11 px-3" disabled={busy || !selected.size} onClick={() => void commit()}>Import selected rows</button>

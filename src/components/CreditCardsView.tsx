@@ -38,6 +38,7 @@ import {
   normalizeCardMonthYear,
 } from '../../shared/financeEngine.ts';
 import { api } from '../lib/api.ts';
+import { formatTransactionAmount, transactionTone } from '../lib/transactionTone';
 import { formatInrFromPaise, formatShortDate } from '../lib/format.ts';
 import { AnimatedInr } from './AnimatedNumber.tsx';
 
@@ -2415,16 +2416,9 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                         </div>
                       </div>
                       <div
-                        className={`font-mono-num shrink-0 text-sm font-semibold ${
-                          isSettlement
-                            ? 'fw-text-transfer'
-                            : isRefund
-                              ? 'fw-text-income'
-                              : 'fw-text-expense'
-                        }`}
+                        className={`font-mono-num shrink-0 text-sm font-semibold ${transactionTone(tx, cardObj?.id)}`}
                       >
-                        {isSettlement || isRefund ? '+' : '-'}
-                        {formatInrFromPaise(tx.amountPaise, hideBalances)}
+{formatTransactionAmount(tx, hideBalances, cardObj?.id)}
                       </div>
                     </div>
                   );
@@ -2474,16 +2468,9 @@ export const CreditCardsView: React.FC<CreditCardsViewProps> = ({
                             {isSettlement ? 'Bill Settlement' : catObj?.name ?? tx.type}
                           </td>
                           <td
-                            className={`font-mono-num py-3 text-right font-semibold whitespace-nowrap ${
-                              isSettlement
-                                ? 'fw-text-transfer'
-                                : isRefund
-                                  ? 'fw-text-income'
-                                  : 'fw-text-expense'
-                            }`}
+                            className={`font-mono-num py-3 text-right font-semibold whitespace-nowrap ${transactionTone(tx, cardObj?.id)}`}
                           >
-                            {isSettlement || isRefund ? '+' : '-'}
-                            {formatInrFromPaise(tx.amountPaise, hideBalances)}
+{formatTransactionAmount(tx, hideBalances, cardObj?.id)}
                           </td>
                         </tr>
                       );

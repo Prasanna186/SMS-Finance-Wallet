@@ -23,6 +23,7 @@ import type {
 } from '../../shared/types.ts';
 import { buildTransactionsCsv } from '../../shared/financeEngine.ts';
 import { api } from '../lib/api.ts';
+import { formatTransactionAmount, transactionTone } from '../lib/transactionTone';
 import {
   formatAccountOptionLabel,
   formatInrFromPaise,
@@ -1015,19 +1016,9 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         </div>
                       </div>
                       <div
-                        className={`font-mono-num shrink-0 text-sm font-semibold ${
-                          tx.type === 'INCOME' || tx.type === 'REFUND'
-                            ? 'fw-text-income'
-                            : tx.type === 'TRANSFER' || tx.type === 'CREDIT_CARD_PAYMENT'
-                              ? 'fw-text-transfer'
-                              : 'fw-text-expense'
-                        }`}
+                        className={`font-mono-num shrink-0 text-sm font-semibold ${transactionTone(tx)}`}
                       >
-                        {tx.type === 'INCOME' || tx.type === 'REFUND'
-                          ? formatInrFromPaise(tx.amountPaise, hideBalances, true)
-                          : tx.type === 'EXPENSE'
-                            ? `-${formatInrFromPaise(tx.amountPaise, hideBalances)}`
-                            : formatInrFromPaise(tx.amountPaise, hideBalances)}
+{formatTransactionAmount(tx, hideBalances)}
                       </div>
                     </div>
                     <div className="flex items-center justify-between text-xs text-[#64748B] dark:text-[#A4B1C4]">
@@ -1140,19 +1131,9 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                           {accDisplay}
                         </td>
                         <td
-                          className={`font-mono-num px-4 py-3 text-right font-semibold whitespace-nowrap ${
-                            tx.type === 'INCOME' || tx.type === 'REFUND'
-                              ? 'fw-text-income'
-                              : tx.type === 'TRANSFER' || tx.type === 'CREDIT_CARD_PAYMENT'
-                                ? 'fw-text-transfer'
-                                : 'fw-text-expense'
-                          }`}
+                          className={`font-mono-num px-4 py-3 text-right font-semibold whitespace-nowrap ${transactionTone(tx)}`}
                         >
-                          {tx.type === 'INCOME' || tx.type === 'REFUND'
-                            ? formatInrFromPaise(tx.amountPaise, hideBalances, true)
-                            : tx.type === 'EXPENSE'
-                              ? `-${formatInrFromPaise(tx.amountPaise, hideBalances)}`
-                              : formatInrFromPaise(tx.amountPaise, hideBalances)}
+{formatTransactionAmount(tx, hideBalances)}
                         </td>
                         <td className="px-4 py-3 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1">
@@ -1428,19 +1409,9 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                                 {accDisplay}
                               </td>
                               <td
-                                className={`font-mono-num px-3 py-2 text-right font-semibold whitespace-nowrap ${
-                                  tx.type === 'INCOME' || tx.type === 'REFUND'
-                                    ? 'fw-text-income'
-                                    : tx.type === 'TRANSFER' || tx.type === 'CREDIT_CARD_PAYMENT'
-                                      ? 'fw-text-transfer'
-                                      : 'fw-text-expense'
-                                }`}
+                                className={`font-mono-num px-3 py-2 text-right font-semibold whitespace-nowrap ${transactionTone(tx)}`}
                               >
-                                {tx.type === 'INCOME' || tx.type === 'REFUND'
-                                  ? formatInrFromPaise(tx.amountPaise, hideBalances, true)
-                                  : tx.type === 'EXPENSE'
-                                    ? `-${formatInrFromPaise(tx.amountPaise, hideBalances)}`
-                                    : formatInrFromPaise(tx.amountPaise, hideBalances)}
+{formatTransactionAmount(tx, hideBalances)}
                               </td>
                             </tr>
                           );

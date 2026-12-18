@@ -269,6 +269,8 @@
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
+.wallet-summary .fw-text-income { color: #86efac; }
+.wallet-summary .fw-text-expense { color: #fca5a5; }
 
 @media (pointer: coarse) { html, body { overscroll-behavior-y: contain; } }
 .spending-trend-line {

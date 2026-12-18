@@ -3,6 +3,7 @@ import { CopyCheck } from 'lucide-react';
 import { findPossibleDuplicates } from '../../shared/duplicateReview.ts';
 import type { AccountRecord, CategoryRecord, TransactionRecord } from '../../shared/types.ts';
 import { formatInrFromPaise, formatShortDate } from '../lib/format.ts';
+import { transactionTone } from '../lib/transactionTone';
 
 export function DuplicateReview({ transactions, accounts, categories, hidden, dateFormat, busy, onEdit, onRecycle }: {
   transactions: TransactionRecord[]; accounts: AccountRecord[]; categories: CategoryRecord[];
@@ -35,7 +36,7 @@ export function DuplicateReview({ transactions, accounts, categories, hidden, da
           {[pair.first, pair.second].map(tx => <div key={tx.id} className="space-y-2 rounded-lg bg-slate-400/10 p-3">
             <div className="flex flex-wrap justify-between gap-2">
               <span className="font-medium">{tx.merchant || tx.description || tx.type}</span>
-              <span className="font-mono-num text-sm font-semibold">{formatInrFromPaise(tx.amountPaise, hidden)}</span>
+              <span className={`font-mono-num text-sm font-semibold ${transactionTone(tx)}`}>{formatInrFromPaise(tx.amountPaise, hidden)}</span>
             </div>
             <p className="text-xs text-[var(--fw-text-muted)]">
               {formatShortDate(tx.date, dateFormat)} · {tx.type} · {accounts.find(a => a.id === tx.accountId)?.name ?? 'Account'}

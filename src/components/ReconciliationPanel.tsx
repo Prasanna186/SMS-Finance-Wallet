@@ -3,6 +3,7 @@ import type { AccountRecord, TransactionRecord } from '../../shared/types';
 import { parseStatementBalance, reconciliationDifference } from '../../shared/reconciliation';
 import { formatInrFromPaise, formatShortDate } from '../lib/format';
 import { api } from '../lib/api';
+import { transactionTone } from '../lib/transactionTone';
 import { StatementReview } from './StatementReview';
 
 export function ReconciliationPanel({ account, transactions, hidden, onCancel, onPosted, onImported }: {
@@ -77,7 +78,7 @@ export function ReconciliationHistory({ accountId, transactions, hidden, dateFor
     <summary className="cursor-pointer py-2 font-medium text-[var(--fw-secondary)]">Adjustment history ({entries.length})</summary>
     {entries.map(tx => <div key={tx.id} className="flex justify-between gap-3 border-t border-[var(--fw-border)] py-2">
       <span>{formatShortDate(tx.date, dateFormat)}</span>
-      <strong>{formatInrFromPaise(tx.amountPaise, hidden, true)}</strong>
+      <strong className={transactionTone(tx)}>{formatInrFromPaise(tx.amountPaise, hidden, true)}</strong>
     </div>)}
   </details>;
 }
