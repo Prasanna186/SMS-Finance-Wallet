@@ -93,7 +93,7 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
         const { Icon } = goalVisualFor(g.name, g.goalType, true);
         const opening=g.savedAmountPaise-g.contributions.reduce((s,c)=>s+c.amountPaise,0);
         const timing=!p.remaining?'Completed':p.days<0?Math.abs(p.days)+' days overdue':p.days===0?'Due today':p.days+' days left';
-        return <div key={g.id} className="mx-auto w-full max-w-md overflow-hidden rounded-2xl border border-[var(--fw-border)]">
+        return <div key={g.id} className="mx-auto w-[calc(100%-1rem)] max-w-[20rem] overflow-hidden rounded-2xl border border-[var(--fw-border)]">
           <SwipeRow compact reverseActions label={g.name + ' goal'} disabled={busy} edit={()=>open({kind:'edit',goal:g})} remove={()=>open({kind:'delete',goal:g})}>
           <article className="min-w-0 space-y-3 p-3">
           <div className="flex items-center gap-3">
@@ -118,10 +118,10 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
             <button className="fw-btn-primary min-h-11 px-3 text-sm" onClick={()=>open({kind:'deposit',goal:g})}>Add funds</button>
           </div>}
           <details className="group border-t border-slate-400/20 pt-2 text-sm">
-            <summary className="flex cursor-pointer list-none items-center justify-between py-1.5 [&::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-center justify-center gap-2 py-1.5 [&::-webkit-details-marker]:hidden">
               <span>History ({g.contributions.length})</span>
-              <span aria-hidden="true" className="flex size-7 flex-col items-center justify-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] transition-transform group-open:rotate-180">
-                <ChevronDown size={14} className="-mb-2"/><ChevronDown size={14}/>
+              <span aria-hidden="true" className="flex h-7 items-center justify-center rounded-full border border-[var(--fw-border)] px-1 text-[var(--fw-secondary)] transition-transform group-open:rotate-180">
+                <ChevronDown size={14}/><ChevronDown size={14} className="-ml-1"/>
               </span>
             </summary>
             {g.contributions.map(c=><div className="flex justify-between gap-2 border-t border-slate-400/20 py-3" key={c.id}>
