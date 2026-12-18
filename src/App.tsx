@@ -1112,7 +1112,7 @@ export default function App() {
                   setTxModalInitialType('EXPENSE');
                   setShowTxModal(true);
                 }}
-                className="fw-btn-primary hidden min-h-[38px] shrink-0 items-center gap-1.5 px-4 py-2 text-xs whitespace-nowrap sm:inline-flex"
+                className={'fw-btn-primary hidden min-h-[38px] shrink-0 items-center gap-1.5 px-4 py-2 text-xs whitespace-nowrap ' + (activeTab === 'dashboard' ? '' : 'sm:inline-flex')}
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Add Transaction</span>
@@ -1122,7 +1122,7 @@ export default function App() {
 
           {/* Content Area */}
           <PullRefresh refresh={async () => { api.refreshCloudCache(); await loadWorkspaceData(); }}>
-          <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 py-4 pb-24 sm:p-8 lg:pb-8">
+          <main className={'mx-auto w-full max-w-7xl flex-1 px-3.5 py-4 sm:p-8 ' + (activeTab === 'dashboard' ? 'pb-36 sm:pb-36 lg:pb-24' : 'pb-24 lg:pb-8')}>
             <WorkspaceSyncIndicator status={workspaceSync?.uid === user.id ? workspaceSync.status : undefined}/>
             {loadError && (
               <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#DC2626]/25 bg-[#DC2626]/8 px-4 py-3 text-sm text-[#DC2626] dark:border-[#F87171]/30 dark:bg-[#F87171]/10 dark:text-[#F87171]">
@@ -1356,10 +1356,20 @@ export default function App() {
         </div>
       </div>
 
+      {activeTab === 'dashboard' && dashboard && <button type="button" aria-label="Add transaction" title="Add transaction"
+        onClick={() => {
+          setEditingTx(null);
+          setTxModalInitialType('EXPENSE');
+          setShowTxModal(true);
+        }}
+        className="no-print fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-35 grid size-14 place-items-center rounded-full bg-[var(--fw-primary)] text-white shadow-lg transition-transform active:scale-95 lg:right-6 lg:bottom-6 dark:text-[#08111F]">
+        <Plus size={26} aria-hidden="true"/>
+      </button>}
+
       {/* Classic Mobile Bottom Navigation Dock */}
       <nav
         aria-label="Quick navigation"
-        className="no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 items-end border-t border-[#E2E8F0] bg-white/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(11,31,77,0.06)] backdrop-blur-md lg:hidden dark:border-[#26364D] dark:bg-[#101C2E]/95 dark:shadow-[0_-4px_20px_rgba(0,0,0,0.35)]"
+        className={'no-print fixed inset-x-0 bottom-0 z-40 grid items-end border-t border-[#E2E8F0] bg-white/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(11,31,77,0.06)] backdrop-blur-md lg:hidden dark:border-[#26364D] dark:bg-[#101C2E]/95 dark:shadow-[0_-4px_20px_rgba(0,0,0,0.35)] ' + (activeTab === 'dashboard' ? 'grid-cols-4' : 'grid-cols-5')}
       >
         {(
           [
@@ -1371,6 +1381,7 @@ export default function App() {
           ] as const
         ).map((item, idx) => {
           if (!item) {
+            if (activeTab === 'dashboard') return null;
             return (
               <button
                 key={`add-${idx}`}
