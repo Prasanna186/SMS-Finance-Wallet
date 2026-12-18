@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Check, ChevronDown, X } from 'lucide-react';
 import { walletDate } from '../../shared/financeEngine';
+import { changeBudgetCategory } from '../../shared/budgetCategoryChanges';
 import type { CategoryRecord } from '../../shared/types';
 import { api } from '../lib/api';
 import { formatInrLiveInput, parseInrInputToNumber } from '../lib/format';
 import { CategoryIcon } from './MobileControls';
 import { SwipeToSave } from './SwipeToSave';
 
-export function BudgetCreateSheet({ categories, onClose, onCreated }: {
+export function BudgetCreateSheet({ categories, onClose, onCreated, editing }: {
   categories: CategoryRecord[]; onClose: () => void; onCreated: () => Promise<void>;
+  editing?: { categoryId: string; limitPaise: number };
 }) {
   const expenseCategories = useMemo(() => categories.filter(category => category.kind === 'EXPENSE'), [categories]);
-  const [categoryId, setCategoryId] = useState('');
+  const [categoryId, setCategoryId] = useState(editing?.categoryId ?? '');
   const [expanded, setExpanded] = useState(false);
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState(() => editing ? formatInrLiveInput(String(editing.limitPaise / 100)) : '');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -54,7 +56,11 @@ export function BudgetCreateSheet({ categories, onClose, onCreated }: {
       const { budgets } = await api.getBudgets();
       const current = budgets.find(budget => budget.monthKey === monthKey);
       const limits = current?.categoryLimits ?? [];
-      if (limits.some(item => item.categoryId === selected.id && item.limitPaise > 0)) {
+      if (editing && (!current || !limits.some(item => item.categoryId === selected.id))) {
+        setError('Budget no longer exists.');
+        return;
+      }
+      if (!editing && limits.some(item => item.categoryId === selected.id && item.limitPaise > 0)) {
         setError('This category already has a budget for this month.');
         return;
       }
@@ -63,9 +69,12 @@ export function BudgetCreateSheet({ categories, onClose, onCreated }: {
         { categoryId: selected.id, limitInr: limit },
       ];
       const allocated = categoryLimits.reduce((sum, item) => sum + Math.round(item.limitInr * 100), 0);
+      const updatedTotal = editing && current
+        ? changeBudgetCategory(current, selected.id, Math.round(limit * 100)).totalLimitPaise
+        : Math.max(current?.totalLimitPaise ?? 0, allocated);
       await api.saveBudget({
         name: current?.name ?? 'Monthly budget', monthKey,
-        totalLimitInr: Math.max(current?.totalLimitPaise ?? 0, allocated) / 100,
+        totalLimitInr: updatedTotal / 100,
         carryOverUnused: current?.carryOverUnused ?? false, categoryLimits,
       });
       onClose();
@@ -91,13 +100,13 @@ export function BudgetCreateSheet({ categories, onClose, onCreated }: {
     }}>
     <form ref={form} onSubmit={submit} className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 id="budget-create-title" className="text-lg font-semibold">Set budget</h2>
+        <h2 id="budget-create-title" className="text-lg font-semibold">{editing ? 'Edit budget' : 'Set budget'}</h2>
         <button type="button" aria-label="Cancel budget" disabled={saving} onClick={onClose} className="sheet-close"><X size={20}/></button>
       </div>
       <div className="space-y-1.5">
         <span id="budget-category-label" className="block text-sm font-medium">Category</span>
         <button ref={categoryButton} type="button" aria-labelledby="budget-category-label budget-category-value" aria-expanded={expanded} aria-controls="budget-category-options"
-          disabled={saving} onClick={() => setExpanded(value => !value)}
+          disabled={saving || !!editing} onClick={() => setExpanded(value => !value)}
           className="fw-input flex min-h-12 w-full items-center gap-2.5 px-3 text-left text-sm">
           {selected && <CategoryIcon name={selected.name} color={selected.color}/>}
           <span id="budget-category-value" className="min-w-0 flex-1 truncate">{selected?.name ?? 'Select category'}</span><ChevronDown size={18} className={'shrink-0 text-[var(--fw-secondary)] ' + (expanded ? 'rotate-180' : '')}/>
@@ -119,7 +128,8 @@ export function BudgetCreateSheet({ categories, onClose, onCreated }: {
       </label>
       {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
       <div className="transaction-sheet-footer transaction-swipe-footer justify-center">
-        <SwipeToSave disabled={saving} label="Swipe right to set budget" actionLabel="Set budget" onComplete={() => form.current?.requestSubmit()}/>
+        <SwipeToSave disabled={saving} label={editing ? 'Swipe right to save changes' : 'Swipe right to set budget'}
+          actionLabel={editing ? 'Save changes' : 'Set budget'} onComplete={() => form.current?.requestSubmit()}/>
       </div>
     </form>
   </dialog>;

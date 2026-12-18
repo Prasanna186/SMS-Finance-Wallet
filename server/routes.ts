@@ -1595,6 +1595,15 @@ export function registerApiRoutes(app: Express): void {
     res.status(201).json({ budget });
   });
 
+  app.delete('/api/v1/budgets/:id', requireAuth, async (req: AuthedRequest, res) => {
+    const db = loadDb();
+    const index = db.budgets.findIndex(b => b.id === req.params.id && b.userId === req.userId);
+    if (index < 0) { res.status(404).json({ error: 'Budget not found.' }); return; }
+    db.budgets.splice(index, 1);
+    await saveDb(db);
+    res.json({ deleted: true });
+  });
+
   app.post('/api/v1/budgets/ai-advisor', async (req: AuthedRequest, res) => {
     const { rawToken, fromCookie } = extractRawToken(req);
     if (!rawToken) {

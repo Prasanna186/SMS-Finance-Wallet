@@ -1259,7 +1259,8 @@ export default function App() {
                       </button>
                     </div>
                     {budgetNotice && <p role="status" className="mt-2 text-sm text-[var(--fw-secondary)]">{budgetNotice}</p>}
-                    <BudgetCards budgets={dashboard.budgetUtilization.categoryBreakdown} hideBalances={hideBalances}/>
+                    <BudgetCards budgets={dashboard.budgetUtilization.categoryBreakdown} categories={categories}
+                      hideBalances={hideBalances} onUpdated={loadWorkspaceData}/>
                     {showBudgetSheet && <BudgetCreateSheet categories={categories} onClose={() => setShowBudgetSheet(false)}
                       onCreated={async () => { setBudgetNotice('Budget set for this month.'); await loadWorkspaceData(); }}/>}
                   </section>

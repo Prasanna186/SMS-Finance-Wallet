@@ -491,6 +491,10 @@ export const api = {
           body: JSON.stringify(payload),
         }),
 
+  deleteBudget: (id: string) => isFirestoreSession()
+    ? firestoreDb.deleteBudget(id)
+    : request<{ deleted: boolean }>(`/api/v1/budgets/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
   adviseMonthlyBudget: async (options?: {
     goalStyle?: 'BALANCED' | 'SAVE_MORE' | 'TRIM_EXTRAS';
     customFocus?: string;

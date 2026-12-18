@@ -607,6 +607,14 @@ html[data-wallet-density="compact"] .fw-card.p-5 {
   min-height: 2rem;
 }
 
+.transaction-sheet.budget-delete-dialog {
+  inset: 0;
+  margin: auto;
+  width: min(17rem, calc(100% - 2rem));
+  border-radius: 16px;
+  padding: .875rem;
+}
+
 .transaction-sheet.account-confirm-dialog {
   inset: 0;
   margin: auto;

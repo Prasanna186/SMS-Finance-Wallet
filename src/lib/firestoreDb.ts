@@ -2366,6 +2366,15 @@ export const firestoreDb = {
     return { budget };
   },
 
+  async deleteBudget(id: string): Promise<{ deleted: boolean }> {
+    const { uid, store } = await ensureStoreLoaded();
+    if (!store.budgets.some(b => b.id === id && b.userId === uid)) throw new Error('Budget not found.');
+    markLocalFirestoreWrite();
+    await deleteDoc(doc(db, 'users', uid, 'budgets', id));
+    store.budgets = store.budgets.filter(b => !(b.id === id && b.userId === uid));
+    return { deleted: true };
+  },
+
   // --- Analytics, Insights, Forecast, Health Score ---
   async getAnalytics(
     range: TimeRangePreset = '3m',
