@@ -188,20 +188,22 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
     {panel?.kind==='create' && <GoalCreateSheet onClose={()=>setPanel(null)} onCreate={createGoal}/>}
     {panel?.kind==='edit' && <GoalCreateSheet goal={panel.goal} onClose={()=>setPanel(null)} onCreate={createGoal} onUpdate={payload=>updateGoal(panel.goal,payload)}/>}
     {panel?.kind==='deposit' && <GoalFundsSheet goal={panel.goal} accounts={accounts} onClose={()=>setPanel(null)} onAdd={payload=>addFunds(panel.goal,payload)}/>}
-    {panel?.kind==='delete' && <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/60 sm:items-center">
+    {panel?.kind==='delete' && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/50 px-4">
       <form role="dialog" aria-modal="true" aria-label="Savings goal" onSubmit={submit}
         onKeyDown={e=>{if(e.key==='Escape'&&!busy)setPanel(null);}}
-        className="max-h-[92dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-sm sm:rounded-3xl dark:bg-[#101C2E] [&_input]:mt-1 [&_select]:mt-1 [&_label]:block">
-        <h2 className="break-words text-lg font-semibold">{panel.goal.name}</h2>
+        className="w-full max-w-[280px] space-y-2 rounded-2xl border border-[var(--fw-border)] bg-white p-4 text-sm shadow-lg dark:bg-[#101C2E]">
+        <h2 className="break-words font-semibold">Delete {panel.goal.name}?</h2>
         <p>{panel.goal.contributions.some(c=>c.transactionId)
-          ? 'Undo funded contributions before deleting this goal.'
-          : 'Delete this goal and its contribution history permanently? Account balances stay unchanged.'}</p>
+          ? 'Undo funding first.'
+          : 'This removes the goal.'}</p>
         {error && <p role="alert" className="text-red-500">{error}</p>}
-        <div className="flex justify-end gap-2">
-          <button type="button" disabled={busy} className="fw-btn-secondary min-h-11 px-4" onClick={()=>setPanel(null)}>Cancel</button>
-          <button disabled={busy || panel.goal.contributions.some(c=>c.transactionId)} className="min-h-11 rounded-xl bg-red-600 px-4 font-medium text-white disabled:opacity-50">
-            {busy?'Saving…':'Delete permanently'}
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" autoFocus disabled={busy} className="fw-btn-secondary min-h-8 px-3 text-xs" onClick={()=>setPanel(null)}>
+            {panel.goal.contributions.some(c=>c.transactionId)?'Close':'No'}
           </button>
+          {!panel.goal.contributions.some(c=>c.transactionId) && <button disabled={busy} className="min-h-8 rounded-lg bg-red-600 px-3 text-xs font-medium text-white disabled:opacity-50">
+            {busy?'Deleting…':'Yes'}
+          </button>}
         </div>
       </form>
     </div>}
