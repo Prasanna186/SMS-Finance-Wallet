@@ -1376,12 +1376,12 @@ export default function App() {
             { id: 'dashboard', label: 'Home', icon: House },
             { id: 'transactions', label: 'Transactions', icon: ArrowDownUp },
             { id: 'reports', label: 'Reports', icon: FileText },
-            { id: 'analytics', label: 'Insights', icon: Activity },
+            { id: 'goals', label: 'Goals', icon: Target },
             { id: 'more', label: 'More', icon: Menu },
           ] as const
         ).map((item) => {
           const Icon = item.icon;
-          const isCurrent = item.id === 'more' ? !['dashboard','transactions','reports','analytics'].includes(activeTab) : activeTab === item.id;
+          const isCurrent = item.id === 'more' ? !['dashboard','transactions','reports','goals'].includes(activeTab) : activeTab === item.id;
           return (
             <button
               key={item.id}
