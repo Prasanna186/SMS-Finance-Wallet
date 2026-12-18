@@ -5,6 +5,8 @@ import {
   CheckCircle2,
   Copy,
   Edit3,
+  ListFilter,
+  Plus,
   Search,
   Trash2,
   X,
@@ -13,6 +15,7 @@ import type {
   AccountRecord,
   CategoryRecord,
   TransactionRecord,
+  TransactionType,
 } from '../../shared/types.ts';
 import { api } from '../lib/api.ts';
 import { formatTransactionAmount, transactionTone } from '../lib/transactionTone';
@@ -173,6 +176,7 @@ interface TransactionsViewProps {
   initialCategoryId?: string | null;
   onClearFilterIds?: () => void;
   onClearCategoryFilter?: () => void;
+  onAddNew: (initialType?: TransactionType) => void;
   onEdit: (tx: TransactionRecord) => void;
   onRefresh: () => void;
 }
@@ -187,10 +191,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   initialCategoryId,
   onClearFilterIds,
   onClearCategoryFilter,
+  onAddNew,
   onEdit,
   onRefresh,
 }) => {
   const [bin, setBin] = useState<TransactionRecord[] | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [min, setMin] = useState('');
   const [max, setMax] = useState('');
   const [source, setSource] = useState('');
@@ -407,9 +413,21 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-xl font-semibold text-[#172033] dark:text-[#F3F6FC]">
-        Transaction Ledger
-      </h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-display text-xl font-semibold text-[#172033] dark:text-[#F3F6FC]">Transactions</h1>
+        <div className="flex shrink-0 items-center gap-2">
+          <button type="button" aria-label="Filter transactions" title="Filter transactions"
+            aria-expanded={filtersOpen} aria-controls="transaction-filters"
+            onClick={() => setFiltersOpen(open => !open)}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] hover:bg-[var(--fw-secondary-soft)]">
+            <ListFilter size={18}/>
+          </button>
+          <button type="button" aria-label="Add transaction" title="Add transaction" onClick={() => onAddNew('EXPENSE')}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[var(--fw-primary)] text-[var(--fw-on-primary)] hover:opacity-90">
+            <Plus size={19}/>
+          </button>
+        </div>
+      </div>
 
       {statusMsg && (
         <div className="flex items-center gap-2 rounded-[10px] border border-[#12805C]/30 bg-[#12805C]/10 px-4 py-3 text-sm text-[#12805C] dark:border-[#35D399]/30 dark:bg-[#35D399]/10 dark:text-[#35D399]">
@@ -513,7 +531,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               </button>
             )}
           </div>
-        <details>
+        <details id="transaction-filters" open={filtersOpen} onToggle={event => setFiltersOpen(event.currentTarget.open)}>
           <summary className="cursor-pointer py-3 text-sm font-semibold">
             Filters &amp; sorting {Boolean(min || max || source || method || accountFilter || categoryFilter || typeFilter || dateFrom || dateTo) && '· Active'}
           </summary>

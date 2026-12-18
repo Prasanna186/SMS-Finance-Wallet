@@ -1232,6 +1232,11 @@ export default function App() {
                     initialCategoryId={txCategoryFilter}
                     onClearFilterIds={() => setInsightFilterIds(null)}
                     onClearCategoryFilter={() => setTxCategoryFilter(null)}
+                    onAddNew={(initialType = 'EXPENSE') => {
+                      setEditingTx(null);
+                      setTxModalInitialType(initialType);
+                      setShowTxModal(true);
+                    }}
                     onEdit={(tx) => {
                       setEditingTx(tx);
                       setShowTxModal(true);
