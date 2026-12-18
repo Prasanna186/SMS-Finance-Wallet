@@ -116,11 +116,11 @@ function CreditCardFace({ card, hidden, dateFormat }: {
             <div><small>Due date</small><strong>{due ? formatShortDate(due, dateFormat) : 'Not set'}</strong></div>
           </div>
         </div>
+        <div className="credit-back-stripe" aria-hidden="true"/>
         <div className="credit-back-signature" aria-label="CVV placeholder">
           <span aria-hidden="true" className="credit-back-signature-lines"/>
           <span className="credit-back-cvv">CVV <b>{card.cardNetwork === 'Amex' ? '••••' : '•••'}</b></span>
         </div>
-        <div className="credit-back-stripe" aria-hidden="true"/>
       </article>
     </div>
   </div>;
