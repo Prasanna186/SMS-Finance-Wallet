@@ -1,5 +1,5 @@
 import type { DashboardResponse } from '../../shared/types';
-import { budgetProgressColor } from '../../shared/budgetProgressColor';
+import { budgetProgressClip, budgetProgressGradient } from '../../shared/budgetProgressGradient';
 import { formatInrFromPaise } from '../lib/format';
 import { CategoryIcon } from './MobileControls';
 
@@ -11,7 +11,6 @@ export function BudgetCards({ budgets, hideBalances }: {
     {budgets.map(budget => {
       const actualPercent = budget.limitPaise > 0 ? budget.spentPaise / budget.limitPaise * 100 : 0;
       const percent = Math.round(actualPercent);
-      const progressColor = budgetProgressColor(actualPercent);
       return <article key={budget.categoryId} className="space-y-2.5 rounded-2xl border border-[var(--fw-border)] bg-[var(--fw-surface)] p-3 text-[var(--fw-text)]">
         <div className="flex items-center gap-2">
           <CategoryIcon name={budget.categoryName} color={budget.color}/>
@@ -21,8 +20,8 @@ export function BudgetCards({ budgets, hideBalances }: {
         <div className="flex flex-wrap justify-between gap-1 text-xs"><span>{money(budget.spentPaise)} spent</span><span>Limit {money(budget.limitPaise)}</span></div>
         <div role="progressbar" aria-label={budget.categoryName + ' budget used'} aria-valuenow={Math.min(100, Math.max(0, percent))}
           className="h-2 overflow-hidden rounded-full bg-[var(--fw-surface-subtle)]">
-          <div className="h-full rounded-full"
-            style={{ width: Math.min(100, Math.max(0, actualPercent)) + '%', backgroundColor: progressColor }}/>
+          <div className="h-full w-full"
+            style={{ backgroundImage: budgetProgressGradient, clipPath: budgetProgressClip(actualPercent) }}/>
         </div>
         <p className="text-xs text-[var(--fw-text-muted)]">{money(Math.abs(budget.remainingPaise))} {budget.remainingPaise < 0 ? 'over limit' : 'remaining'}</p>
       </article>;
