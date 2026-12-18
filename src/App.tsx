@@ -1314,9 +1314,9 @@ export default function App() {
                   <section aria-label="Budgets">
                     <div className="flex items-center justify-between">
                       <h1 className="font-display text-xl font-semibold text-[var(--fw-text)]">Budgets</h1>
-                      <button type="button" aria-label="Add budget" onClick={() => setShowBudgetSheet(true)}
-                        className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--fw-border)] bg-[var(--fw-surface)] text-[var(--fw-text)]">
-                        <Plus size={17}/>
+                      <button type="button" aria-label="Add budget" title="Add budget" onClick={() => setShowBudgetSheet(true)}
+                        className="grid size-9 place-items-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] hover:bg-[var(--fw-secondary-soft)]">
+                        <Plus size={18}/>
                       </button>
                     </div>
                     {showBudgetSheet && <BudgetCreateSheet onClose={() => setShowBudgetSheet(false)} onCreated={loadWorkspaceData}/>}
