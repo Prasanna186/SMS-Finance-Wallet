@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Target, Laptop, Plane, Car, GraduationCap, House, ShieldCheck, Plus, Trash2 } from 'lucide-react';
+import { Target, Laptop, Plane, Car, GraduationCap, House, ShieldCheck, Plus, Trash2, CircleCheckBig } from 'lucide-react';
 import type { AccountRecord, SavingsGoalRecord } from '../../shared/types.ts';
 import { walletDate } from '../../shared/financeEngine.ts';
 import { goalError, goalPlan } from '../../shared/savings.ts';
@@ -25,12 +25,12 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
   const [target,setTarget]=useState('');
   const [initial,setInitial]=useState('');
   const [deadline,setDeadline]=useState('');
-  const [filter,setFilter]=useState<'All'|'Active'|'Completed'>('All');
+  const [showCompleted,setShowCompleted]=useState(false);
   const today=walletDate();
   const money=(n:number)=>formatInrFromPaise(n,hideBalances);
   const date=(d:string)=>formatShortDate(d,dateFormat);
   const active=goals.filter(g=>g.savedAmountPaise<g.targetAmountPaise);
-  const visible=goals.filter(g=>filter==='All'||(filter==='Active')===(g.savedAmountPaise<g.targetAmountPaise))
+  const visible=goals.filter(g=>showCompleted === (g.savedAmountPaise>=g.targetAmountPaise))
     .sort((a,b)=>a.targetDate.localeCompare(b.targetDate));
   const preview=deadline && paise(target)>0 && deadline>=today
     ? goalPlan(paise(target),paise(initial),deadline,today) : null;
@@ -57,15 +57,21 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
         const result=await api.contributeGoal(panel.goal.id,{amountInr:Number(field('amount')),accountId:field('account'),note:field('note')});
         setMessage(result.goal.savedAmountPaise>=result.goal.targetAmountPaise?'Target reached!':'Contribution recorded.');
       }
-      setPanel(null); setFilter('All'); window.scrollTo(0,0);
+      setPanel(null); setShowCompleted(false); window.scrollTo(0,0);
       await onRefresh();
     } catch(err) { setError(err instanceof Error ? err.message : 'Unable to save changes.'); }
     finally { setBusy(false); }
   }
   return <div className="space-y-4">
     <div className="flex items-center justify-between gap-2">
-      <h1 className="text-xl font-semibold">Savings goals</h1>
-      <button className="fw-btn-primary inline-flex min-h-11 items-center gap-1 px-3 text-sm" onClick={()=>open({kind:'create'})}><Plus size={16}/>New goal</button>
+      <h1 className="text-xl font-semibold">Goals</h1>
+      <div className="flex items-center gap-2">
+        <button type="button" aria-label="Add goal" title="Add goal" onClick={()=>open({kind:'create'})}
+          className="grid size-9 place-items-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] hover:bg-[var(--fw-secondary-soft)]"><Plus size={18}/></button>
+        <button type="button" aria-label="Completed goals" title="Completed goals" aria-pressed={showCompleted}
+          onClick={()=>setShowCompleted(value=>!value)}
+          className={'grid size-9 place-items-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] hover:bg-[var(--fw-secondary-soft)] '+(showCompleted?'bg-[var(--fw-secondary-soft)]':'')}><CircleCheckBig size={18}/></button>
+      </div>
     </div>
     {message && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{message}</p>}
     <section className="wallet-summary rounded-3xl p-5 text-white">
@@ -75,15 +81,11 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
         <span>{active.length} active</span><span>{goals.length-active.length} completed</span>
       </div>
     </section>
-    {goals.length>0 && <div className="flex gap-1 rounded-xl bg-slate-200/70 p-1 dark:bg-slate-800">
-      {(['All','Active','Completed'] as const).map(k=><button key={k} aria-pressed={filter===k}
-        className={'min-h-10 flex-1 rounded-lg text-sm '+(filter===k?'bg-white font-semibold shadow-sm dark:bg-slate-700':'')}
-        onClick={()=>setFilter(k)}>{k}</button>)}
-    </div>}
+    {showCompleted && <h2 className="text-base font-semibold">Completed goals</h2>}
     {!visible.length && <div className="fw-card p-6 text-center">
       <Target className="mx-auto mb-3 text-blue-500" size={32}/>
-      <h2 className="font-semibold">{!goals.length?'What are you saving for?':'No '+filter.toLowerCase()+' goals yet'}</h2>
-      {!goals.length && <p className="mt-2 text-sm">Choose New goal to set a target and see how much to save each month.</p>}
+      <h2 className="font-semibold">{showCompleted?'No completed goals yet':!goals.length?'What are you saving for?':'No active goals yet'}</h2>
+      {!goals.length && !showCompleted && <p className="mt-2 text-sm">Tap + to set a goal and see how much to save each month.</p>}
     </div>}
     <div className="grid items-start gap-4 md:grid-cols-2">
       {visible.map(g=>{
@@ -129,7 +131,7 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
       <form role="dialog" aria-modal="true" aria-label="Savings goal" onSubmit={submit}
         onKeyDown={e=>{if(e.key==='Escape'&&!busy)setPanel(null);}}
         className="max-h-[92dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-sm sm:rounded-3xl dark:bg-[#101C2E] [&_input]:mt-1 [&_select]:mt-1 [&_label]:block">
-        <h2 className="break-words text-lg font-semibold">{panel.kind==='create'?'New savings goal':panel.goal.name}</h2>
+        <h2 className="break-words text-lg font-semibold">{panel.kind==='create'?'New goal':panel.goal.name}</h2>
         {panel.kind==='create'?<>
           <label>Goal name<input className="fw-input w-full" name="name" maxLength={120} placeholder="Emergency fund" required/></label>
           <label>Category<select className="fw-input w-full" name="type">{Object.entries(kinds).map(([k,[title]])=><option key={k} value={k}>{title}</option>)}</select></label>

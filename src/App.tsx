@@ -122,7 +122,7 @@ const NAV_ITEMS: Array<{
   { id: 'credit-cards', label: 'Credit Cards', section: 'Money & Cards', icon: CreditCard },
   { id: 'loans', label: 'Loans & EMIs', section: 'Money & Cards', icon: Landmark },
   { id: 'imports', label: 'SMS & Imports', section: 'Money & Cards', icon: MessageSquareText },
-  { id: 'goals', label: 'Savings Goals', section: 'Planning & Insights', icon: Target },
+  { id: 'goals', label: 'Goals', section: 'Planning & Insights', icon: Target },
   { id: 'budgets', label: 'Budgets', section: 'Planning & Insights', icon: PiggyBank },
   { id: 'recurring', label: 'Subscriptions & EMIs', section: 'Planning & Insights', icon: Repeat },
   { id: 'analytics', label: 'Analytics & Health', section: 'Planning & Insights', icon: Activity },
