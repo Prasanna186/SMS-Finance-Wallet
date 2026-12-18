@@ -10,6 +10,7 @@ import { BankLogo, bankLogoForName } from './BankLogo';
 
 const COLORS = ['#0B1F4D', '#2563EB', '#0F766E', '#15803D', '#7C3AED', '#BE185D', '#B45309', '#334155', '#111827', '#64748B', '#D4AF37', '#D1D5DB'];
 const CUSTOM = 'Other / Custom Card';
+const CUSTOM_BANK = 'Other bank';
 const input = 'fw-input min-h-10 w-full min-w-0 px-2 text-sm';
 const field = 'flex min-w-0 flex-col gap-1 text-[11px] font-medium';
 
@@ -18,6 +19,7 @@ export function InsertCardSheet({ onClose, onSaved }: { onClose: () => void; onS
   const form = useRef<HTMLFormElement>(null);
   const [holder, setHolder] = useState('');
   const [bank, setBank] = useState('');
+  const [bankChoice, setBankChoice] = useState('');
   const [variant, setVariant] = useState('');
   const [customVariant, setCustomVariant] = useState('');
   const [color, setColor] = useState(COLORS[0]);
@@ -77,12 +79,16 @@ export function InsertCardSheet({ onClose, onSaved }: { onClose: () => void; onS
       </div>
       <div className="grid grid-cols-2 items-end gap-2">
         <label className={field}>Card holder name<input autoFocus required maxLength={120} value={holder} onChange={e => setHolder(e.target.value)} className={input}/></label>
-        <label className={field}>Bank name<span className="flex min-w-0 items-center gap-1.5">
-          {selectedLogo && <BankLogo slug={selectedLogo.slug} size={28}/>}
-          <input required maxLength={120} list="card-bank-names" value={bank} onChange={e => { setBank(e.target.value); setVariant(''); }} className={input}/>
-        </span></label>
-        <datalist id="card-bank-names">{INDIAN_BANK_NAMES.map(item => <option key={item} value={item}/>)}</datalist>
+        <label className={field}><span className="flex items-center gap-1">Bank name {selectedLogo && <BankLogo slug={selectedLogo.slug} size={14}/>}</span>
+          <select required value={bankChoice} onChange={e => {
+            const choice = e.target.value; setBankChoice(choice); setBank(choice === CUSTOM_BANK ? '' : choice); setVariant('');
+          }} className={input}>
+            <option value="">Select bank</option>{INDIAN_BANK_NAMES.map(item => <option key={item}>{item}</option>)}<option>{CUSTOM_BANK}</option>
+          </select>
+        </label>
       </div>
+      {bankChoice === CUSTOM_BANK && <label className={field}>Bank name<input required maxLength={120} value={bank}
+        onChange={e => { setBank(e.target.value); setVariant(''); }} className={input}/></label>}
       <div className="grid grid-cols-2 items-end gap-2">
         <label className={field}>Card type<select required value={selectedVariant} onChange={e => setVariant(e.target.value)} className={input}>
           <option value="">Select type</option>{cardTypes.map(item => <option key={item}>{item}</option>)}
