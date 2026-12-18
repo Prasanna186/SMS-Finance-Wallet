@@ -60,6 +60,7 @@ import { AnalyticsHealthView } from './components/AnalyticsHealthView.tsx';
 import { AuthScreen } from './components/AuthScreen.tsx';
 import { BrandLogo } from './components/BrandLogo.tsx';
 import { BudgetAlertToasts, getBudgetAlertKey } from './components/BudgetAlertToasts.tsx';
+import { BudgetCreateSheet } from './components/BudgetCreateSheet';
 import { CreditCardsView } from './components/CreditCardsView.tsx';
 import { DashboardView } from './components/DashboardView.tsx';
 import { IntelligenceSimulatorView } from './components/IntelligenceSimulatorView.tsx';
@@ -168,6 +169,7 @@ export default function App() {
   }, [user?.id,user?.preferences.smsDetectionConsent,user?.isDemo]);
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [showBankAccountSheet, setShowBankAccountSheet] = useState(false);
+  const [showBudgetSheet, setShowBudgetSheet] = useState(false);
   const [notificationRevision, setNotificationRevision] = useState(0);
   useEffect(() => {
     if (!androidAlerts) return;
@@ -1310,7 +1312,14 @@ export default function App() {
                 )}
                 {activeTab === 'budgets' && (
                   <section aria-label="Budgets">
-                    <h1 className="font-display text-xl font-semibold text-[var(--fw-text)]">Budgets</h1>
+                    <div className="flex items-center justify-between">
+                      <h1 className="font-display text-xl font-semibold text-[var(--fw-text)]">Budgets</h1>
+                      <button type="button" aria-label="Add budget" onClick={() => setShowBudgetSheet(true)}
+                        className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--fw-border)] bg-[var(--fw-surface)] text-[var(--fw-text)]">
+                        <Plus size={17}/>
+                      </button>
+                    </div>
+                    {showBudgetSheet && <BudgetCreateSheet onClose={() => setShowBudgetSheet(false)} onCreated={loadWorkspaceData}/>}
                   </section>
                 )}
 
