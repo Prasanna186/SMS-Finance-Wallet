@@ -48,9 +48,9 @@
 }
 .credit-face-top, .credit-face-bottom { justify-content: space-between; }
 .credit-face-bottom { align-items: flex-end; }
-.credit-face-bank { flex: 1; font-size: clamp(16px, 5.3cqw, 24px); font-weight: 750; }
+.credit-face-bank { flex: 1; font-size: clamp(18px, 6.2cqw, 27px); font-weight: 750; }
 .credit-face-bank span:last-child, .credit-face-holder, .credit-face-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.credit-face-network { flex-shrink: 0; font-size: clamp(14px, 4.8cqw, 22px); font-weight: 750; font-style: italic; }
+.credit-face-network { flex-shrink: 0; font-size: clamp(16px, 5.5cqw, 24px); font-weight: 750; font-style: italic; }
 .visa-mark { font-style: italic; font-weight: 900; letter-spacing: -.06em; }
 .mastercard-mark { display: flex; align-items: center; }
 .mastercard-mark i { width: 1.5em; height: 1.5em; border-radius: 50%; background: #eb001b; }
@@ -58,10 +58,10 @@
 .credit-face-middle { display: grid; grid-template-columns: 1fr 1fr 1fr; }
 .credit-face-emv { display: flex; align-items: center; gap: 1.4cqw; }
 .credit-face-chip { width: 50%; flex-shrink: 0; filter: drop-shadow(0 1px 1px #0004); }
-.credit-face-type { text-align: center; font-size: clamp(13px, 4.4cqw, 20px); font-weight: 650; }
+.credit-face-type { text-align: center; font-size: clamp(15px, 5.2cqw, 23px); font-weight: 650; }
 .credit-face-contactless { width: 32%; flex-shrink: 0; opacity: .9; }
-.credit-face-number { display: flex; justify-content: center; gap: 3cqw; font: 600 clamp(16px, 5.8cqw, 25px)/1.2 ui-monospace, monospace; letter-spacing: .06em; }
-.credit-face-bottom { font-size: clamp(13px, 4.1cqw, 19px); font-weight: 650; letter-spacing: .07em; }
+.credit-face-number { display: flex; justify-content: center; gap: 3cqw; font: 600 clamp(18px, 6.6cqw, 28px)/1.2 ui-monospace, monospace; letter-spacing: .06em; }
+.credit-face-bottom { font-size: clamp(15px, 5cqw, 22px); font-weight: 650; letter-spacing: .07em; }
 .credit-face-holder { min-width: 0; text-transform: uppercase; }
 .credit-face-holder span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .credit-face-expiry { flex-shrink: 0; text-align: right; font-family: ui-monospace, monospace; }
