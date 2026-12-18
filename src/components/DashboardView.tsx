@@ -169,7 +169,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {homeAccounts.map(account => (
             <HomeAccountCard key={account.id} account={account}
               balance={money(account.currentBalancePaise ?? account.openingBalancePaise)}
-              onOpen={() => setEditAccount(account)} onEdit={() => setEditAccount(account)}
+              onEdit={() => setEditAccount(account)}
               onDelete={() => setDeleteAccount(account)}/>
           ))}
           {homeAccounts.length === 0 &&

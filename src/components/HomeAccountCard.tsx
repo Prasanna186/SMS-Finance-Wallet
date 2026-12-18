@@ -4,17 +4,13 @@ import type { AccountRecord } from '../../shared/types';
 import { api } from '../lib/api';
 import { BankLogo, bankLogoFromVariant } from './BankLogo';
 
-export function HomeAccountCard({ account, balance, onOpen, onEdit, onDelete }: {
-  account: AccountRecord; balance: string; onOpen: () => void; onEdit: () => void; onDelete: () => void;
+export function HomeAccountCard({ account, balance, onEdit, onDelete }: {
+  account: AccountRecord; balance: string; onEdit: () => void; onDelete: () => void;
 }) {
   const pointer = useRef<{ id: number; x: number; y: number } | null>(null);
-  const suppressClick = useRef(false);
   const [offset, setOffset] = useState(0);
   const reset = () => { pointer.current = null; setOffset(0); };
-  return <button type="button" onClick={() => {
-      if (suppressClick.current) { suppressClick.current = false; return; }
-      onOpen();
-    }}
+  return <button type="button"
     onKeyDown={event => {
       if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
         event.preventDefault();
@@ -23,7 +19,6 @@ export function HomeAccountCard({ account, balance, onOpen, onEdit, onDelete }: 
     }}
     onPointerDown={event => {
       if (!event.isPrimary || event.button !== 0) return;
-      suppressClick.current = false;
       pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
       event.currentTarget.setPointerCapture(event.pointerId);
     }}
@@ -31,7 +26,6 @@ export function HomeAccountCard({ account, balance, onOpen, onEdit, onDelete }: 
       const start = pointer.current;
       if (!start || start.id !== event.pointerId) return;
       const dx = event.clientX - start.x, dy = event.clientY - start.y;
-      if (Math.max(Math.abs(dx), Math.abs(dy)) > 8) suppressClick.current = true;
       if (Math.abs(dy) > Math.abs(dx) * 1.3) setOffset(Math.max(-12, Math.min(12, dy / 3)));
     }}
     onPointerUp={event => {
@@ -40,7 +34,6 @@ export function HomeAccountCard({ account, balance, onOpen, onEdit, onDelete }: 
       const dx = event.clientX - start.x, dy = event.clientY - start.y;
       reset();
       if (Math.abs(dy) < 40 || Math.abs(dy) <= Math.abs(dx) * 1.3) return;
-      suppressClick.current = true;
       if (dy < 0) onEdit(); else onDelete();
     }}
     onPointerCancel={reset} onLostPointerCapture={reset}
