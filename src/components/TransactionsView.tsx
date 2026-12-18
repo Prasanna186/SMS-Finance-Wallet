@@ -5,7 +5,7 @@ import {
   CheckCircle2,
   Copy,
   Edit3,
-  ListFilter,
+  Filter,
   Plus,
   Search,
   Trash2,
@@ -420,7 +420,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             aria-expanded={filtersOpen} aria-controls="transaction-filters"
             onClick={() => setFiltersOpen(open => !open)}
             className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] hover:bg-[var(--fw-secondary-soft)]">
-            <ListFilter size={18}/>
+            <Filter size={18}/>
           </button>
           <button type="button" aria-label="Add transaction" title="Add transaction" onClick={() => onAddNew('EXPENSE')}
             className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[var(--fw-primary)] text-[var(--fw-on-primary)] hover:opacity-90">
