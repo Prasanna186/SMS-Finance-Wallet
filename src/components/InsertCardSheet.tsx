@@ -82,18 +82,9 @@ export function InsertCardSheet({ onClose, onSaved }: { onClose: () => void; onS
         <label className={field}>Card type<select required value={selectedVariant} onChange={e => setVariant(e.target.value)} className={input}>
           <option value="">Select type</option>{cardTypes.map(item => <option key={item}>{item}</option>)}
         </select></label>
-        <div className={field}><span>Color</span>
-          <button type="button" aria-expanded={paletteOpen} onClick={() => setPaletteOpen(open => !open)} className={input + ' flex items-center gap-2'}>
-            <span className="size-5 rounded-md border border-[var(--fw-border)]" style={{ backgroundColor: color }}/><Palette size={17}/>
-          </button>
-        </div>
+        <label className={field}><span>Last 4 digits</span><input required inputMode="numeric" maxLength={4} value={lastFour} onChange={e => setLastFour(e.target.value.replace(/\D/g, ''))} className={input}/></label>
       </div>
       {selectedVariant === CUSTOM && <label className={field}>Card type name<input required maxLength={120} value={customVariant} onChange={e => setCustomVariant(e.target.value)} className={input}/></label>}
-      {paletteOpen && <div className="grid grid-cols-6 gap-2 rounded-xl border border-[var(--fw-border)] p-2" aria-label="Card color palette">
-        {COLORS.map(item => <button key={item} type="button" aria-label={'Color ' + item} aria-pressed={color === item}
-          onClick={() => { setColor(item); setPaletteOpen(false); }} className={'h-8 rounded-md border ' + (color === item ? 'ring-2 ring-[var(--fw-secondary)]' : 'border-[var(--fw-border)]')} style={{ backgroundColor: item }}/>)}
-        <label className="col-span-6 flex items-center gap-2 text-xs">Custom color<input type="color" value={color} onChange={e => setColor(e.target.value)} className="h-8 w-10"/></label>
-      </div>}
       <div className="grid grid-cols-2 items-end gap-2">
         <label className={field}>Card network<select required value={network} onChange={e => setNetwork(e.target.value as CardNetwork)} className={input}>
           <option value="">Select network</option>{CARD_NETWORKS.map(item => <option key={item}>{item}</option>)}
@@ -107,8 +98,17 @@ export function InsertCardSheet({ onClose, onSaved }: { onClose: () => void; onS
       <div className="grid grid-cols-3 items-end gap-2">
         <label className="flex min-w-0 flex-col gap-1 text-[11px] font-medium"><span>Credit limit</span><input required inputMode="decimal" value={limit} onChange={e => setLimit(formatInrLiveInput(e.target.value))} className={input}/></label>
         <label className="flex min-w-0 flex-col gap-1 text-[11px] font-medium"><span>Available limit</span><input required inputMode="decimal" value={available ?? limit} onChange={e => setAvailable(formatInrLiveInput(e.target.value))} className={input}/></label>
-        <label className="flex min-w-0 flex-col gap-1 text-[11px] font-medium"><span>Last 4 digits</span><input required inputMode="numeric" maxLength={4} value={lastFour} onChange={e => setLastFour(e.target.value.replace(/\D/g, ''))} className={input}/></label>
+        <div className={field}><span>Color</span>
+          <button type="button" aria-expanded={paletteOpen} onClick={() => setPaletteOpen(open => !open)} className={input + ' flex items-center gap-2'}>
+            <span className="size-5 rounded-md border border-[var(--fw-border)]" style={{ backgroundColor: color }}/><Palette size={17}/>
+          </button>
+        </div>
       </div>
+      {paletteOpen && <div className="grid grid-cols-6 gap-2 rounded-xl border border-[var(--fw-border)] p-2" aria-label="Card color palette">
+        {COLORS.map(item => <button key={item} type="button" aria-label={'Color ' + item} aria-pressed={color === item}
+          onClick={() => { setColor(item); setPaletteOpen(false); }} className={'h-8 rounded-md border ' + (color === item ? 'ring-2 ring-[var(--fw-secondary)]' : 'border-[var(--fw-border)]')} style={{ backgroundColor: item }}/>)}
+        <label className="col-span-6 flex items-center gap-2 text-xs">Custom color<input type="color" value={color} onChange={e => setColor(e.target.value)} className="h-8 w-10"/></label>
+      </div>}
       {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
       <SwipeToSave disabled={saving} label="Swipe right to insert card" actionLabel="Insert card" onComplete={() => form.current?.requestSubmit()}/>
     </form>
