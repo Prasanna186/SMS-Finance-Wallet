@@ -624,6 +624,15 @@ html[data-wallet-density="compact"] .fw-card.p-5 {
   padding: .875rem;
 }
 
+.transaction-sheet.card-date-picker {
+  inset: 0;
+  margin: auto;
+  width: min(20rem, calc(100% - 2rem));
+  max-height: 85dvh;
+  border-radius: 18px;
+  padding: .875rem;
+}
+
 .transaction-sheet.account-confirm-dialog {
   inset: 0;
   margin: auto;

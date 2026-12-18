@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Palette, X } from 'lucide-react';
 import { CARD_NETWORKS, type CardNetwork } from '../../shared/cardNetworks';
-import { getCreditCardTypesForBank, getNextMonthlyOccurrence, INDIAN_BANK_NAMES, normalizeCardMonthYear } from '../../shared/financeEngine';
+import { getCreditCardTypesForBank, INDIAN_BANK_NAMES, normalizeCardMonthYear } from '../../shared/financeEngine';
 import { api } from '../lib/api';
 import { formatInrLiveInput, parseInrInputToNumber } from '../lib/format';
 import { SwipeToSave } from './SwipeToSave';
+import { CardDatePicker } from './CardDatePicker';
 
 const COLORS = ['#0B1F4D', '#2563EB', '#0F766E', '#15803D', '#7C3AED', '#BE185D', '#B45309', '#334155', '#111827', '#64748B', '#D4AF37', '#D1D5DB'];
-const DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
 const CUSTOM = 'Other / Custom Card';
 const input = 'fw-input min-h-10 w-full min-w-0 px-2 text-sm';
 const field = 'grid min-w-0 gap-1 text-xs font-medium';
@@ -66,11 +66,6 @@ export function InsertCardSheet({ onClose, onSaved }: { onClose: () => void; onS
     finally { setSaving(false); }
   }
 
-  const dayOptions = DAYS.map(day => {
-    const date = getNextMonthlyOccurrence(day).isoDate;
-    const label = new Date(date + 'T12:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-    return <option key={day} value={day}>{day} · {label}</option>;
-  });
   return <dialog ref={dialog} className="transaction-sheet insert-card-dialog" aria-labelledby="insert-card-title"
     onCancel={event => { event.preventDefault(); if (!saving) onClose(); }}>
     <form ref={form} onSubmit={submit} className="space-y-2.5">
@@ -103,11 +98,11 @@ export function InsertCardSheet({ onClose, onSaved }: { onClose: () => void; onS
         <label className={field}>Card network<select required value={network} onChange={e => setNetwork(e.target.value as CardNetwork)} className={input}>
           <option value="">Select network</option>{CARD_NETWORKS.map(item => <option key={item}>{item}</option>)}
         </select></label>
-        <label className={field}>Expiry date<input required type="month" value={expiry} onChange={e => setExpiry(e.target.value)} className={input}/></label>
+        <CardDatePicker label="Expiry date" mode="expiry" value={expiry} onChange={setExpiry}/>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <label className={field}>Bill generation<select value={statementDay} onChange={e => setStatementDay(e.target.value)} className={input}>{dayOptions}</select></label>
-        <label className={field}>Next due date<select value={dueDay} onChange={e => setDueDay(e.target.value)} className={input}>{dayOptions}</select></label>
+        <CardDatePicker label="Bill generation" mode="monthly" value={statementDay} onChange={setStatementDay}/>
+        <CardDatePicker label="Next due date" mode="monthly" value={dueDay} onChange={setDueDay}/>
       </div>
       <div className="grid grid-cols-3 gap-2">
         <label className={field}>Credit limit<input required inputMode="decimal" value={limit} onChange={e => setLimit(formatInrLiveInput(e.target.value))} className={input}/></label>
