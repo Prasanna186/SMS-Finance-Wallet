@@ -1232,11 +1232,6 @@ export default function App() {
                     initialCategoryId={txCategoryFilter}
                     onClearFilterIds={() => setInsightFilterIds(null)}
                     onClearCategoryFilter={() => setTxCategoryFilter(null)}
-                    onAddNew={(initialType = 'EXPENSE') => {
-                      setEditingTx(null);
-                      setTxModalInitialType(initialType);
-                      setShowTxModal(true);
-                    }}
                     onEdit={(tx) => {
                       setEditingTx(tx);
                       setShowTxModal(true);
@@ -1363,7 +1358,7 @@ export default function App() {
         {(
           [
             { id: 'dashboard', label: 'Home', icon: House },
-            { id: 'transactions', label: 'Activity', icon: ListOrdered },
+            { id: 'transactions', label: 'Transactions', icon: ListOrdered },
             null,
             { id: 'analytics', label: 'Insights', icon: Activity },
             { id: 'more', label: 'More', icon: Menu },

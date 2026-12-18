@@ -76,7 +76,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setRecycling(true);
     try {
       await api.deleteTransaction(id);
-      setNotice('Moved to Activity → Recycle bin.');
+      setNotice('Moved to Transactions → Recycle bin.');
       await onRefresh();
     } catch (err) {
       setNotice(err instanceof Error ? err.message : 'Could not recycle transaction.');
