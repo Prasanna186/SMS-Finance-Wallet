@@ -22,7 +22,11 @@ export function formatShortDate(isoDate: string, dateFormat: 'DD/MM/YYYY' | 'YYY
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
-export function formatTransactionTime(date: string, createdAt: string, timezone?: string): string | null {
+export function formatTransactionTime(date: string, createdAt: string, timezone?: string, time?: string): string | null {
+  if (time && /^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+    return new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'UTC' })
+      .format(new Date('2000-01-01T' + time + ':00Z'));
+  }
   const timestamp = date.includes('T') ? date : createdAt;
   if (!timestamp?.includes('T')) return null;
   const instant = new Date(timestamp);

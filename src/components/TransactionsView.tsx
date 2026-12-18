@@ -445,7 +445,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   : tx.type === 'TRANSFER' ? (tx.accountId === tx.toAccountId || tx.tags.some(t => t.toLowerCase() === 'self transaction') ? 'Self Transaction' : 'Internal Transfer')
                   : tx.splits?.length ? 'Split Expense'
                   : categories.find(c => c.id === tx.categoryId)?.name ?? 'Uncategorized';
-                const time = formatTransactionTime(tx.date, tx.createdAt, timezone);
+                const time = formatTransactionTime(tx.date, tx.createdAt, timezone, tx.time);
                 return <div key={tx.id} className="transaction-mobile-card">
                   <SwipeRow compact reverseActions disabled={!!busyId} edit={() => onEdit(tx)} remove={() => requestDelete(tx.id)}>
                     <div className="flex items-start gap-2.5 p-3">
@@ -459,7 +459,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                         </div>
                         <div className="flex flex-wrap gap-x-2 text-xs text-[var(--fw-text-muted)]">
                           <span>{formatShortDate(tx.date, dateFormat)}</span>
-                          {time && <span title={tx.date.includes('T') ? 'Transaction time' : 'Recorded time'}>{time}</span>}
+                          {time && <span title={tx.time || tx.date.includes('T') ? 'Transaction time' : 'Recorded time'}>{time}</span>}
                         </div>
                         <div className="flex min-w-0 gap-x-2 text-xs text-[var(--fw-text-muted)]">
                           <span className="truncate" title={accountName}>{accountName}</span>

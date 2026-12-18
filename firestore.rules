@@ -322,6 +322,7 @@ service cloud.firestore {
         'amountPaise',
         'currency',
         'date',
+        'time',
         'categoryId',
         'splits',
         'description',
@@ -349,6 +350,7 @@ service cloud.firestore {
       && data.amountPaise is number
       && data.currency is string && data.currency.size() <= 8 && data.currency == 'INR'
       && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+      && (!('time' in data) || (data.time is string && data.time.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')))
       && (!('categoryId' in data) || (data.categoryId is string && data.categoryId.size() <= 128))
       && (!('splits' in data) || isMapList(data.splits, 20))
       && data.description is string && data.description.size() <= 300
@@ -654,7 +656,7 @@ service cloud.firestore {
           && isValidId(transactionId)
           && isValidTransaction(incoming(), userId, transactionId)
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'accountId', 'toAccountId', 'amountPaise', 'date', 'merchant', 'description', 'categoryId', 'splits', 'paymentMethod', 'notes', 'tags', 'updatedAt'
+            'accountId', 'toAccountId', 'amountPaise', 'date', 'time', 'merchant', 'description', 'categoryId', 'splits', 'paymentMethod', 'notes', 'tags', 'updatedAt'
           ])
           && incoming().id == existing().id
           && incoming().userId == existing().userId

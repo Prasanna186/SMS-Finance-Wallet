@@ -306,6 +306,7 @@ export const api = {
     toAccountId: string;
     amountInr: number;
     date: string;
+    time?: string;
     description: string;
     isCreditCardPayment?: boolean;
     isSelfTransaction?: boolean;
@@ -346,6 +347,7 @@ export const api = {
     type: TransactionRecord['type'];
     amountInr: number;
     date: string;
+    time?: string;
     accountId: string;
     categoryId?: string;
     merchant: string;
@@ -373,6 +375,7 @@ export const api = {
       toAccountId: string;
       amountInr: number;
       date: string;
+      time: string;
       merchant: string;
       description: string;
       categoryId: string;

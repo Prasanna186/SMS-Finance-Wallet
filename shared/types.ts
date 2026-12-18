@@ -140,6 +140,7 @@ export interface TransactionRecord {
   amountPaise: number;
   currency: string;
   date: string; // ISO YYYY-MM-DD
+  time?: string; // Local transaction time, HH:mm
   categoryId?: string;
   splits?: TransactionSplit[];
   description: string;

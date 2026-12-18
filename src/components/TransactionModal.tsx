@@ -11,6 +11,7 @@ import { matchMerchantCategory } from '../../shared/financeEngine.ts';
 import { ForeignCurrencyInput } from './ForeignCurrencyInput';
 import { formatAccountOptionLabel } from '../lib/format.ts';
 import { SwipeToSave } from './SwipeToSave';
+import { TransactionTimeInput } from './TransactionTimeInput';
 
 interface TransactionModalProps {
   accounts: AccountRecord[];
@@ -36,8 +37,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     editingTx ? String(editingTx.amountPaise / 100) : ''
   );
   const [date, setDate] = useState(
-    editingTx?.date ?? new Date().toISOString().slice(0, 10)
+    editingTx?.date.slice(0, 10) ?? new Date().toLocaleDateString('sv-SE')
   );
+  const [time, setTime] = useState(editingTx?.time ?? (editingTx ? '' : new Date().toTimeString().slice(0, 5)));
   const [accountId, setAccountId] = useState(
     editingTx?.accountId ?? accounts[0]?.id ?? ''
   );
@@ -358,6 +360,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             txType === 'TRANSFER' || txType === 'CREDIT_CARD_PAYMENT' ? toAccountId : undefined,
           amountInr: numAmt,
           date,
+          time,
           merchant: merchant.trim() || 'Merchant',
           description: description.trim() || merchant.trim() || 'Transaction',
           categoryId: effectiveCategoryId,
@@ -375,6 +378,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           toAccountId,
           amountInr: numAmt,
           date,
+          time,
           description:
             description.trim() ||
             (txType === 'TRANSFER' ? 'Self Transaction' : 'Credit Card Payment'),
@@ -386,6 +390,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           type: txType,
           amountInr: numAmt,
           date,
+          time,
           accountId,
           categoryId: effectiveCategoryId,
           merchant: merchant.trim() || 'General Merchant',
@@ -411,6 +416,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   return (
     <dialog ref={dialogRef} className={'transaction-sheet' + (editingTx ? ' transaction-edit-sheet' : '')} aria-labelledby="transaction-sheet-title"
       onCancel={e => { e.preventDefault(); if (!saving && !creatingDefaultAccount) onClose(); }}>
+      <div className={editingTx ? 'transaction-edit-content' : undefined}>
         <div className="transaction-sheet-header">
           <div aria-hidden="true" className="transaction-sheet-handle" />
           <h2 id="transaction-sheet-title" ref={headingRef} tabIndex={-1} className="font-display text-lg font-semibold">
@@ -541,6 +547,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
                   />
                 </div>
               </div>
+              <TransactionTimeInput value={time} onChange={setTime}/>
               {!editingTx && ['EXPENSE', 'INCOME', 'REFUND'].includes(txType) &&
                 <ForeignCurrencyInput onApply={(paise, details) => { setAmountInr((paise / 100).toFixed(2)); setFxDetails(details); }} />}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -844,6 +851,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </form>
           </>
         )}
+      </div>
     </dialog>
   );
 };

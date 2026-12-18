@@ -347,12 +347,22 @@
   width: min(32rem, calc(100% - 1.5rem));
   max-height: min(90dvh, 54rem);
   border-radius: 20px;
+  padding: 0;
+  overflow: hidden;
+}
+.transaction-edit-content {
+  max-height: min(90dvh - 2px, calc(54rem - 2px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: inherit;
   padding: 1rem;
   scroll-padding: 4rem 0;
+  scrollbar-width: none;
 }
+.transaction-edit-content::-webkit-scrollbar { display: none; }
 .transaction-edit-sheet .transaction-sheet-header {
   position: sticky;
-  top: -1rem;
+  top: 0;
   z-index: 2;
   display: flex;
   padding: .25rem 0;
@@ -361,7 +371,7 @@
 .transaction-edit-sheet .transaction-sheet-handle { display: none; }
 .transaction-edit-sheet .transaction-sheet-footer {
   position: sticky;
-  bottom: -1rem;
+  bottom: 0;
   z-index: 1;
   justify-content: center;
   padding: .75rem 0;

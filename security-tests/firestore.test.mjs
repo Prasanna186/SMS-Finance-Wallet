@@ -32,6 +32,20 @@ const loan = (uid) => ({
   createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
 });
 
+test('transaction times are optional, validated and owner-only', async () => {
+  const alice = signedIn('alice');
+  const bob = signedIn('bob');
+  const path = 'users/alice/transactions/tx1';
+  const ref = doc(alice, path);
+  const tx = { id: 'tx1', userId: 'alice', accountId: 'acc1', type: 'EXPENSE', amountPaise: 100,
+    currency: 'INR', date: '2026-12-18', description: 'Coffee', merchant: 'Cafe', paymentMethod: 'UPI',
+    tags: [], notes: '', source: 'MANUAL', createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
+  await assertSucceeds(setDoc(ref, tx));
+  await assertSucceeds(updateDoc(ref, { time: '14:35', updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(ref, { time: '25:00', updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(bob, path), { time: '10:00', updatedAt: serverTimestamp() }));
+});
+
 test('owners can edit optional birth dates and remove their profile photo URL', async () => {
   const alice = signedIn('alice');
   const bob = signedIn('bob');

@@ -1,4 +1,5 @@
 import { readWalletExtras, restoreWalletExtras } from './walletExtras';
+import { validTransactionTime } from '../../shared/transactionTime';
 import { nextRecurringDate } from '../../shared/recurring.ts';
 import { isProfilePhoto } from '../../shared/profilePhoto';
 import { getWorkspaceSyncStatus, shouldRefreshLoanSnapshot, type CollectionSyncState, type WorkspaceSyncStatus } from '../../shared/workspaceSync';
@@ -230,6 +231,7 @@ function toTransactionDoc(tx: TransactionRecord, isCreate: boolean): Record<stri
     docData.createdAt = serverTimestamp();
   }
   if (tx.toAccountId) docData.toAccountId = tx.toAccountId;
+  if (tx.time) docData.time = validTransactionTime(tx.time);
   if (tx.transferGroupId) docData.transferGroupId = tx.transferGroupId;
   if (tx.categoryId) docData.categoryId = tx.categoryId.slice(0, 128);
   if (tx.splits && tx.splits.length > 0) {
@@ -656,6 +658,7 @@ async function ensureStoreLoaded(): Promise<{ uid: string; store: WalletDataStor
         amountPaise: Number(d.amountPaise ?? 0),
         currency: String(d.currency ?? 'INR'),
         date: String(d.date ?? new Date().toISOString().slice(0, 10)),
+        time: typeof d.time === 'string' ? d.time : undefined,
         categoryId: typeof d.categoryId === 'string' ? d.categoryId : undefined,
         splits: Array.isArray(d.splits) ? (d.splits as TransactionRecord['splits']) : undefined,
         description: String(d.description ?? ''),
@@ -1528,6 +1531,7 @@ export const firestoreDb = {
     toAccountId: string;
     amountInr: number;
     date: string;
+    time?: string;
     description: string;
     isCreditCardPayment?: boolean;
     isSelfTransaction?: boolean;
@@ -1576,6 +1580,7 @@ export const firestoreDb = {
       amountPaise,
       currency: 'INR',
       date: isoDate(payload.date),
+      time: validTransactionTime(payload.time),
       description: (payload.description.trim() || defaultDesc).slice(0, 300),
       merchant: merchantLabel.slice(0, 160),
       paymentMethod: isSelfTransaction ? 'Self Transaction' : 'Internal Transfer',
@@ -1657,6 +1662,7 @@ export const firestoreDb = {
     type: TransactionRecord['type'];
     amountInr: number;
     date: string;
+    time?: string;
     accountId: string;
     categoryId?: string;
     merchant: string;
@@ -1727,6 +1733,7 @@ export const firestoreDb = {
       amountPaise,
       currency: 'INR',
       date,
+      time: validTransactionTime(payload.time),
       categoryId: splits ? undefined : categoryId,
       splits,
       description,
@@ -1809,6 +1816,7 @@ export const firestoreDb = {
       toAccountId: string;
       amountInr: number;
       date: string;
+      time: string;
       merchant: string;
       description: string;
       categoryId: string;
@@ -1825,6 +1833,11 @@ export const firestoreDb = {
     const patch: Record<string, unknown> = {
       updatedAt: serverTimestamp(),
     };
+    if (payload.time !== undefined) {
+      const time = validTransactionTime(payload.time);
+      tx.time = time;
+      patch.time = time ?? deleteField();
+    }
 
     if (typeof payload.accountId === 'string' && payload.accountId.trim()) {
       const nextAccountId = payload.accountId.trim().slice(0, 128);

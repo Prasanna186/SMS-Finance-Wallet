@@ -1,4 +1,5 @@
 import { nextRecurringDate } from '../shared/recurring.ts';
+import { isTransactionTime, validTransactionTime } from '../shared/transactionTime.ts';
 import { goalError, recordSavings } from '../shared/savings.ts';
 import { recordLoanInstallment, undoLoanInstallment, validateLoanDetails, type LoanDetails } from '../shared/loans.ts';
 import { walletDate } from '../shared/financeEngine.ts';
@@ -840,6 +841,7 @@ export function registerApiRoutes(app: Express): void {
   });
 
   app.post('/api/v1/transfers', requireAuth, async (req: AuthedRequest, res) => {
+    if (!isTransactionTime(req.body?.time)) { res.status(400).json({ error: 'Invalid transaction time.' }); return; }
     const fromAccountId = String(req.body?.fromAccountId ?? '');
     const toAccountId = String(req.body?.toAccountId ?? '');
     const amountPaise = toPaise(req.body?.amountInr);
@@ -888,6 +890,7 @@ export function registerApiRoutes(app: Express): void {
       amountPaise,
       currency: 'INR',
       date,
+      time: validTransactionTime(req.body?.time),
       description,
       merchant: merchant.slice(0, 160),
       paymentMethod: isSelfTransaction ? 'Self Transaction' : 'Internal Transfer',
@@ -1059,6 +1062,7 @@ export function registerApiRoutes(app: Express): void {
   });
 
   app.post('/api/v1/transactions', requireAuth, async (req: AuthedRequest, res) => {
+    if (!isTransactionTime(req.body?.time)) { res.status(400).json({ error: 'Invalid transaction time.' }); return; }
     const rawType = String(req.body?.type ?? 'EXPENSE');
     const validTxTypes: TransactionType[] = [
       'INCOME',
@@ -1147,6 +1151,7 @@ export function registerApiRoutes(app: Express): void {
       amountPaise,
       currency: 'INR',
       date,
+      time: validTransactionTime(req.body?.time),
       categoryId: splits ? splits[0].categoryId : categoryId,
       splits,
       description,
@@ -1192,6 +1197,7 @@ export function registerApiRoutes(app: Express): void {
   });
 
   app.put('/api/v1/transactions/:id', requireAuth, async (req: AuthedRequest, res) => {
+    if (!isTransactionTime(req.body?.time)) { res.status(400).json({ error: 'Invalid transaction time.' }); return; }
     const db = loadDb();
     const tx = db.transactions.find((t) => t.id === req.params.id && t.userId === req.userId);
     if (!tx) {
@@ -1235,6 +1241,7 @@ export function registerApiRoutes(app: Express): void {
       tx.amountPaise = nextPaise;
     }
     if (typeof req.body?.date === 'string') tx.date = req.body.date;
+    if (req.body?.time !== undefined) tx.time = validTransactionTime(req.body.time);
     if (typeof req.body?.merchant === 'string') tx.merchant = req.body.merchant.trim();
     if (typeof req.body?.description === 'string') tx.description = req.body.description.trim();
     if (typeof req.body?.categoryId === 'string') tx.categoryId = req.body.categoryId;
