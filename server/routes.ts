@@ -1,6 +1,6 @@
 import { nextRecurringDate } from '../shared/recurring.ts';
 import { isTransactionTime, validTransactionTime } from '../shared/transactionTime.ts';
-import { goalError, recordSavings } from '../shared/savings.ts';
+import { goalContributionDetails, goalError, recordSavings } from '../shared/savings.ts';
 import { recordLoanInstallment, undoLoanInstallment, validateLoanDetails, type LoanDetails } from '../shared/loans.ts';
 import { walletDate } from '../shared/financeEngine.ts';
 import crypto from 'node:crypto';
@@ -1885,7 +1885,7 @@ export function registerApiRoutes(app: Express): void {
     }
     try {
       Object.assign(goal,recordSavings(goal,{id:generateId('gc'),goalId:goal.id,accountId,amountPaise,
-        date:walletDate(),note:(note || 'Goal contribution').slice(0,200)}));
+        ...goalContributionDetails(req.body ?? {}, walletDate()),note:(note || 'Goal contribution').slice(0,200)}));
     } catch (err) {
       return void res.status(400).json({error:err instanceof Error ? err.message : 'Invalid contribution.'});
     }

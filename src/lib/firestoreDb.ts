@@ -4,7 +4,7 @@ import { nextRecurringDate } from '../../shared/recurring.ts';
 import { isProfilePhoto } from '../../shared/profilePhoto';
 import { getWorkspaceSyncStatus, shouldRefreshLoanSnapshot, type CollectionSyncState, type WorkspaceSyncStatus } from '../../shared/workspaceSync';
 export type { WorkspaceSyncStatus } from '../../shared/workspaceSync';
-import { goalError, recordSavings } from '../../shared/savings.ts';
+import { goalContributionDetails, goalError, recordSavings } from '../../shared/savings.ts';
 import { recordLoanInstallment, undoLoanInstallment, validateLoanBackup, validateLoanDetails, type LoanDetails } from '../../shared/loans.ts';
 import { validDateOfBirth } from '../../shared/profileDetails';
 import { walletDate } from '../../shared/financeEngine.ts';
@@ -303,6 +303,8 @@ function toGoalDoc(g: SavingsGoalRecord, isCreate: boolean): Record<string, unkn
       accountId: c.accountId,
       amountPaise: Math.max(0, Math.round(c.amountPaise)),
       date: isoDate(c.date),
+      ...(c.time ? { time: c.time } : {}),
+      ...(c.paymentMethod ? { paymentMethod: c.paymentMethod } : {}),
       note: (c.note ?? '').slice(0, 200),
     })),
     updatedAt: serverTimestamp(),
@@ -2488,7 +2490,7 @@ export const firestoreDb = {
 
   async contributeGoal(
     id: string,
-    payload: { amountInr: number; accountId: string; note: string }
+    payload: { amountInr: number; accountId: string; note: string; date?: string; time?: string; paymentMethod?: string }
   ): Promise<{ goal: SavingsGoalRecord }> {
     const { uid, store } = await ensureStoreLoaded();
     const goal = store.goals.find((g) => g.id === id && g.userId === uid);
@@ -2503,7 +2505,7 @@ export const firestoreDb = {
     if (accountId && !store.accounts.some(a=>a.id===accountId && a.userId===uid && !a.archived && a.type!=='CREDIT_CARD')) {
       throw new Error('Select an active savings source.');
     }
-    const entry = { id:generateId('gc'),goalId:id,accountId,amountPaise,date:walletDate(),
+    const entry = { id:generateId('gc'),goalId:id,accountId,amountPaise,...goalContributionDetails(payload, walletDate()),
       note:(payload.note.trim() || 'Goal contribution').slice(0,200) };
     const ref = doc(db,'users',uid,'goals',id);
     markLocalFirestoreWrite();

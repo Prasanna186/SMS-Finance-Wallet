@@ -259,6 +259,8 @@ export interface SavingsGoalContribution {
   accountId: string;
   amountPaise: number;
   date: string;
+  time?: string;
+  paymentMethod?: string;
   note: string;
 }
 

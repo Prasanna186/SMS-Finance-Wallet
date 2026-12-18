@@ -642,7 +642,7 @@ export const api = {
           body: JSON.stringify(payload),
         }),
 
-  contributeGoal: (id: string, payload: { amountInr: number; accountId: string; note: string }) =>
+  contributeGoal: (id: string, payload: { amountInr: number; accountId: string; note: string; date?: string; time?: string; paymentMethod?: string }) =>
     isFirestoreSession()
       ? firestoreDb.contributeGoal(id, payload)
       : request<{ goal: SavingsGoalRecord }>(`/api/v1/goals/${id}/contribute`, {

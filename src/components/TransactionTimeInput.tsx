@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-export function TransactionTimeInput({ value, onChange }: { value: string; onChange: (time: string) => void }) {
+export function TransactionTimeInput({ value, onChange, compact = false }: { value: string; onChange: (time: string) => void; compact?: boolean }) {
   const id = useId();
   const [rawHour, minute = '00'] = value ? value.split(':') : ['', '00'];
   const hour24 = rawHour === '' ? null : Number(rawHour);
@@ -11,10 +11,10 @@ export function TransactionTimeInput({ value, onChange }: { value: string; onCha
     const h = Number(nextHour) % 12 + (nextPeriod === 'PM' ? 12 : 0);
     onChange(String(h).padStart(2, '0') + ':' + nextMinute);
   }
-  const selectClass = 'fw-input min-w-0 flex-1 px-2 py-2 text-sm';
+  const selectClass = 'fw-input min-w-0 flex-1 ' + (compact ? 'appearance-none px-1 py-2 text-center text-xs' : 'px-2 py-2 text-sm');
   return <fieldset className="min-w-0">
     <legend className="mb-1 text-xs font-medium text-[var(--fw-text)]">Time</legend>
-    <div className="flex gap-2">
+    <div className={'flex ' + (compact ? 'gap-1' : 'gap-2')}>
       <select id={id} aria-label="Hour" value={hour} onChange={e => update(e.target.value, minute, period)} className={selectClass}>
         <option value="">Hour</option>
         {Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}

@@ -1,4 +1,21 @@
 import type { SavingsGoalRecord, SavingsGoalContribution } from './types.ts';
+import { validTransactionTime } from './transactionTime.ts';
+
+export const GOAL_PAYMENT_METHODS = ['UPI', 'Debit Card', 'Bank Transfer', 'Cash', 'Net Banking', 'Other'] as const;
+
+export function goalContributionDetails(input: { date?: unknown; time?: unknown; paymentMethod?: unknown }, today: string) {
+  const date = input.date === undefined || input.date === '' ? today : input.date;
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date || date > today) {
+    throw new Error('Choose a valid funding date today or earlier.');
+  }
+  const time = validTransactionTime(input.time);
+  const method = input.paymentMethod;
+  if (method !== undefined && (typeof method !== 'string' || !GOAL_PAYMENT_METHODS.some(m => m === method))) {
+    throw new Error('Choose a valid payment method.');
+  }
+  return { date, ...(time ? { time } : {}), ...(typeof method === 'string' ? { paymentMethod: method } : {}) };
+}
 
 export function goalPlan(target:number, saved:number, deadline:string, today:string) {
   const remaining = Math.max(0,target-saved);
