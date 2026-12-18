@@ -1,7 +1,6 @@
 import { SwipeRow, CategoryIcon } from './MobileControls';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Calendar,
   CheckCircle2,
   Copy,
   Edit3,
@@ -18,9 +17,10 @@ import type {
   TransactionType,
 } from '../../shared/types.ts';
 import { api } from '../lib/api.ts';
+import { emptyTransactionFilters, hasTransactionFilters, matchesTransactionFilters } from '../lib/transactionFilters';
+import { TransactionFilterDropdown } from './TransactionFilterDropdown';
 import { formatTransactionAmount, transactionTone } from '../lib/transactionTone';
 import {
-  formatAccountOptionLabel,
   formatInrFromPaise,
   formatShortDate,
 } from '../lib/format.ts';
@@ -196,30 +196,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   onRefresh,
 }) => {
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [min, setMin] = useState('');
-  const [max, setMax] = useState('');
-  const [source, setSource] = useState('');
-  const [method, setMethod] = useState('');
-  const narrowed = useMemo(() => transactions.filter(t =>
-    (!source || source === t.source) && (!method || method === t.paymentMethod) &&
-    (!min || t.amountPaise >= Math.round(Number(min) * 100)) &&
-    (!max || t.amountPaise <= Math.round(Number(max) * 100))
-  ), [transactions, min, max, method, source]);
-
+  const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState(initialCategoryId ?? '');
+  const [appliedFilters, setAppliedFilters] = useState(emptyTransactionFilters);
   const resetFilters = () => {
-    setMin(''); setMax(''); setSource(''); setMethod('');
-    setSearch(''); setAccountFilter(''); setCategoryFilter(''); setTypeFilter('');
-    setDateFrom(''); setDateTo(''); setUserPickedSort(false); setSortDir('date_desc');
+    setSearch(''); setCategoryFilter(''); setAppliedFilters(emptyTransactionFilters());
     onClearCategoryFilter?.(); onClearFilterIds?.();
   };
-  const [search, setSearch] = useState('');
-  const [accountFilter, setAccountFilter] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState(initialCategoryId ?? '');
-  const [typeFilter, setTypeFilter] = useState('');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
-  const [sortDir, setSortDir] = useState<'date_desc' | 'amt_desc' | 'amt_asc' | 'relevance'>('date_desc');
-  const [userPickedSort, setUserPickedSort] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -234,34 +217,15 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   );
 
   const hasSearchQuery = search.trim().length > 0;
-  const effectiveSort = hasSearchQuery && !userPickedSort ? 'relevance' : sortDir;
-
   const filtered = useMemo(() => {
-    let list = narrowed;
+    let list = transactions.filter(tx => matchesTransactionFilters(tx, appliedFilters, accounts));
     if (initialFilterIds && initialFilterIds.length > 0) {
       const idSet = new Set(initialFilterIds);
-      list = list.filter((t) => idSet.has(t.id));
-    }
-    if (dateFrom) {
-      list = list.filter((t) => t.date >= dateFrom);
-    }
-    if (dateTo) {
-      list = list.filter((t) => t.date <= dateTo);
-    }
-    if (accountFilter) {
-      list = list.filter((t) => t.accountId === accountFilter || t.toAccountId === accountFilter);
+      list = list.filter(t => idSet.has(t.id));
     }
     if (categoryFilter) {
-      list = list.filter(
-        (t) =>
-          t.categoryId === categoryFilter ||
-          t.splits?.some((s) => s.categoryId === categoryFilter)
-      );
+      list = list.filter(t => t.categoryId === categoryFilter || t.splits?.some(s => s.categoryId === categoryFilter));
     }
-    if (typeFilter) {
-      list = list.filter((t) => t.type === typeFilter);
-    }
-
     const getCategoryNamesForTx = (t: TransactionRecord): string[] => {
       if (t.type === 'TRANSFER') return ['Internal Transfer', 'Transfer'];
       if (t.type === 'CREDIT_CARD_PAYMENT') return ['Card Settlement', 'Credit Card Payment'];
@@ -285,32 +249,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       }))
       .filter((entry) => entry.score > 0);
 
-    if (effectiveSort === 'amt_desc') {
-      scored.sort((a, b) => b.tx.amountPaise - a.tx.amountPaise);
-    } else if (effectiveSort === 'amt_asc') {
-      scored.sort((a, b) => a.tx.amountPaise - b.tx.amountPaise);
-    } else if (effectiveSort === 'relevance' && hasSearchQuery) {
-      scored.sort(
-        (a, b) => b.score - a.score || b.tx.date.localeCompare(a.tx.date)
-      );
+    if (hasSearchQuery) {
+      scored.sort((a, b) => b.score - a.score || b.tx.date.localeCompare(a.tx.date));
     } else {
       scored.sort((a, b) => b.tx.date.localeCompare(a.tx.date));
     }
-
-    return scored.map((entry) => entry.tx);
-  }, [
-    narrowed, transactions,
-    initialFilterIds,
-    dateFrom,
-    dateTo,
-    search,
-    hasSearchQuery,
-    accountFilter,
-    categoryFilter,
-    typeFilter,
-    effectiveSort,
-    categoryNameById,
-  ]);
+    return scored.map(entry => entry.tx);
+  }, [transactions, accounts, appliedFilters, initialFilterIds, categoryFilter, search, hasSearchQuery, categoryNameById]);
 
   const handleDelete = async (id: string) => {
     setError(null);
@@ -380,32 +325,27 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     }
   };
 
-  const hasNonDateLedgerFilters = Boolean(
-    hasSearchQuery ||
-      accountFilter ||
-      categoryFilter ||
-      typeFilter ||
-      (initialFilterIds && initialFilterIds.length > 0)
-  );
-
-  const hasActiveFilters = Boolean(hasNonDateLedgerFilters || dateFrom || dateTo);
-
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="relative flex items-center justify-between gap-3">
         <h1 className="font-display text-xl font-semibold text-[#172033] dark:text-[#F3F6FC]">Transactions</h1>
         <div className="flex shrink-0 items-center gap-2">
-          <button type="button" aria-label="Filter transactions" title="Filter transactions"
+          <button type="button" data-transaction-filter-trigger aria-label="Filter transactions" title="Filter transactions"
             aria-expanded={filtersOpen} aria-controls="transaction-filters"
             onClick={() => setFiltersOpen(open => !open)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] hover:bg-[var(--fw-secondary-soft)]">
+            className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] hover:bg-[var(--fw-secondary-soft)]">
             <Filter size={18}/>
+            {hasTransactionFilters(appliedFilters) && <span aria-label="Filters active" className="absolute right-0 top-0 size-2 rounded-full bg-[var(--fw-secondary)]"/>}
           </button>
           <button type="button" aria-label="Add transaction" title="Add transaction" onClick={() => onAddNew('EXPENSE')}
             className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] hover:bg-[var(--fw-secondary-soft)]">
             <Plus size={19}/>
           </button>
         </div>
+        {filtersOpen && <TransactionFilterDropdown value={appliedFilters} accounts={accounts} categories={categories}
+          onClose={() => setFiltersOpen(false)} onApply={filters => {
+            setAppliedFilters(filters); setCategoryFilter(''); onClearCategoryFilter?.(); setFiltersOpen(false);
+          }}/>}
       </div>
 
       {statusMsg && (
@@ -458,181 +398,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         </div>
       )}
 
-      {/* Filters Bar */}
-      <div className={filtersOpen ? 'fw-card space-y-3 p-3' : 'space-y-2'}>
-          <div className="relative w-full max-w-[16rem]">
-            <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#64748B] dark:text-[#A4B1C4]" />
-            <input
-              type="text"
-              aria-label="Search transactions"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                if (!e.target.value.trim()) {
-                  setUserPickedSort(false);
-                }
-              }}
-              placeholder="Search transactions"
-              className="fw-input w-full py-2 pr-9 pl-9 text-sm"
-            />
-            {search && (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => {
-                  setSearch('');
-                  setUserPickedSort(false);
-                }}
-                className="absolute top-2 right-2.5 rounded-[6px] p-0.5 text-[#64748B] hover:bg-[#EEF2F9] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:bg-[#16243A] dark:hover:text-[#F3F6FC]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-        <div id="transaction-filters" hidden={!filtersOpen}>
-          <div className="mb-3 grid gap-3 lg:grid-cols-3">
-          <select
-            value={accountFilter}
-            onChange={(e) => setAccountFilter(e.target.value)}
-            className="fw-input px-3 py-2 text-sm"
-          >
-            <option value="">All Accounts</option>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {formatAccountOptionLabel(a)}
-              </option>
-            ))}
-          </select>
-          <select
-            value={categoryFilter}
-            onChange={(e) => {
-              setCategoryFilter(e.target.value);
-              if (!e.target.value) onClearCategoryFilter?.();
-            }}
-            className="fw-input px-3 py-2 text-sm"
-          >
-            <option value="">All Categories</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-          <div className="flex gap-2">
-            <select
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-              className="fw-input flex-1 px-2.5 py-2 text-sm"
-            >
-              <option value="">All Types</option>
-              <option value="EXPENSE">Expense</option>
-              <option value="INCOME">Income</option>
-              <option value="TRANSFER">Self / Transfer</option>
-              <option value="CREDIT_CARD_PAYMENT">Card Pay</option>
-            </select>
-            <select
-              value={effectiveSort}
-              onChange={(e) => {
-                setSortDir(e.target.value as typeof sortDir);
-                setUserPickedSort(true);
-              }}
-              className="fw-input px-2.5 py-2 text-sm"
-            >
-              {hasSearchQuery && <option value="relevance">Best Match</option>}
-              <option value="date_desc">Newest</option>
-              <option value="amt_desc">Highest ₹</option>
-              <option value="amt_asc">Lowest ₹</option>
-            </select>
-          </div>
-        </div>
-        <div className="flex flex-col gap-2.5 border-t border-[#E2E8F0] pt-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 dark:border-[#26364D]">
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <div className="flex items-center justify-between sm:justify-start">
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-[#A4B1C4]">
-                <Calendar className="h-3.5 w-3.5" />
-                Date Range
-              </span>
-              {(dateFrom || dateTo) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDateFrom('');
-                    setDateTo('');
-                  }}
-                  className="text-xs font-medium text-[var(--fw-secondary)] hover:underline sm:hidden dark:text-[var(--fw-secondary)]"
-                >
-                  Clear Dates
-                </button>
-              )}
-            </div>
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 sm:flex sm:gap-2">
-              <input
-                type="date"
-                aria-label="Filter from date"
-                value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
-                className="fw-input min-w-0 px-2.5 py-1.5 text-xs"
-              />
-              <span className="text-center text-xs text-[#64748B] dark:text-[#A4B1C4]">to</span>
-              <input
-                type="date"
-                aria-label="Filter to date"
-                value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
-                className="fw-input min-w-0 px-2.5 py-1.5 text-xs"
-              />
-            </div>
-            {(dateFrom || dateTo) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setDateFrom('');
-                  setDateTo('');
-                }}
-                className="hidden text-xs font-medium text-[var(--fw-secondary)] hover:underline sm:inline dark:text-[var(--fw-secondary)]"
-              >
-                Clear Dates
-              </button>
-            )}
-          </div>
-          <span className="font-mono-num text-xs text-[#64748B] dark:text-[#A4B1C4]">
-            Showing {filtered.length} of {transactions.length} entries
-          </span>
-        </div>
-        <div className="grid grid-cols-2 gap-2 pt-3 sm:grid-cols-4">
-          <input className="fw-input min-w-0 text-xs" type="number" step="0.01" min="0" placeholder="Min INR" aria-label="Minimum INR" value={min} onChange={e => setMin(e.target.value)} />
-          <input className="fw-input min-w-0 text-xs" type="number" step="0.01" min="0" placeholder="Max INR" aria-label="Maximum INR" value={max} onChange={e => setMax(e.target.value)} />
-          <select className="fw-input min-w-0 text-xs" aria-label="Source" value={source} onChange={e => setSource(e.target.value)}>
-            <option value="">All sources</option>
-            {[...new Set(transactions.map(t => t.source))].sort().map(v => <option key={v} value={v}>{v.replaceAll('_', ' ')}</option>)}
-          </select>
-          <select className="fw-input min-w-0 text-xs" aria-label="Payment method" value={method} onChange={e => setMethod(e.target.value)}>
-            <option value="">All methods</option>
-            {[...new Set(transactions.map(t => t.paymentMethod))].sort().map(v => <option key={v}>{v}</option>)}
-          </select>
-        </div>
-        {min && max && Number(min) > Number(max) && <p role="alert" className="text-xs text-red-500">Minimum exceeds maximum.</p>}
-        </div>
-        {hasSearchQuery && (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B] dark:text-[#A4B1C4]">
-            <span>
-              <strong className="font-mono-num text-[#172033] dark:text-[#F3F6FC]">
-                {filtered.length}
-              </strong>{' '}
-              result{filtered.length === 1 ? '' : 's'}
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setSearch('');
-                setUserPickedSort(false);
-              }}
-              className="font-medium text-[var(--fw-secondary)] hover:underline dark:text-[var(--fw-secondary)]"
-            >
-              Clear Search
-            </button>
-          </div>
-        )}
+      <div className="relative w-full max-w-[16rem]">
+        <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[var(--fw-text-muted)]"/>
+        <input type="text" aria-label="Search transactions" placeholder="Search transactions" value={search}
+          onChange={e => setSearch(e.target.value)} className="fw-input w-full py-2 pr-9 pl-9 text-sm"/>
+        {search && <button type="button" aria-label="Clear search" onClick={() => setSearch('')}
+          className="absolute top-2 right-2.5 rounded p-0.5 text-[var(--fw-text-muted)]"><X size={16}/></button>}
       </div>
 
       {/* High-Density Financial Data Grid (Desktop) & Mobile Card List */}
@@ -640,7 +411,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         {filtered.length === 0 ? (
           <div className="space-y-2 p-10 text-center text-sm text-[#64748B] dark:text-[#A4B1C4]">
             <p>No transactions match the current filters.</p>
-            {(hasSearchQuery || accountFilter || categoryFilter || typeFilter || dateFrom || dateTo) && (
+            {(hasSearchQuery || categoryFilter || hasTransactionFilters(appliedFilters)) && (
               <button
                 type="button"
                 onClick={resetFilters}
