@@ -170,6 +170,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [showBankAccountSheet, setShowBankAccountSheet] = useState(false);
   const [showBudgetSheet, setShowBudgetSheet] = useState(false);
+  const [budgetNotice, setBudgetNotice] = useState('');
   const [notificationRevision, setNotificationRevision] = useState(0);
   useEffect(() => {
     if (!androidAlerts) return;
@@ -1314,12 +1315,14 @@ export default function App() {
                   <section aria-label="Budgets">
                     <div className="flex items-center justify-between">
                       <h1 className="font-display text-xl font-semibold text-[var(--fw-text)]">Budgets</h1>
-                      <button type="button" aria-label="Add budget" title="Add budget" onClick={() => setShowBudgetSheet(true)}
+                      <button type="button" aria-label="Add budget" title="Add budget" onClick={() => { setBudgetNotice(''); setShowBudgetSheet(true); }}
                         className="grid size-9 place-items-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] hover:bg-[var(--fw-secondary-soft)]">
                         <Plus size={18}/>
                       </button>
                     </div>
-                    {showBudgetSheet && <BudgetCreateSheet onClose={() => setShowBudgetSheet(false)} onCreated={loadWorkspaceData}/>}
+                    {budgetNotice && <p role="status" className="mt-2 text-sm text-[var(--fw-secondary)]">{budgetNotice}</p>}
+                    {showBudgetSheet && <BudgetCreateSheet categories={categories} onClose={() => setShowBudgetSheet(false)}
+                      onCreated={async () => { setBudgetNotice('Budget set for this month.'); await loadWorkspaceData(); }}/>}
                   </section>
                 )}
 
