@@ -135,6 +135,8 @@ const NAV_SECTIONS: Array<'Overview' | 'Money & Cards' | 'Planning & Insights' |
   'Account',
 ];
 
+const MORE_MENU_ITEMS: NavTab[] = [];
+
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const { personalization, updatePersonalization } = useWalletPersonalization(user?.id);
@@ -934,9 +936,10 @@ export default function App() {
                   className="grid size-9 place-items-center rounded-xl text-[var(--fw-text-muted)] hover:bg-[var(--fw-secondary-soft)]"><X size={19}/></button>
               </div>
               <nav aria-label="More sections" className="no-scrollbar flex-1 space-y-4 overflow-y-auto">
+                {!MORE_MENU_ITEMS.length && <p className="px-2 py-2 text-sm text-[var(--fw-text-muted)]">No items added yet.</p>}
                 {NAV_SECTIONS.map(section=>{
                   const items = NAV_ITEMS.filter(item=>item.section===section &&
-                    !['dashboard','transactions','reports','goals'].includes(item.id));
+                    MORE_MENU_ITEMS.includes(item.id));
                   if (!items.length) return null;
                   return <div key={section}>
                     <p className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--fw-text-muted)]">{section}</p>
