@@ -62,6 +62,7 @@ import { BrandLogo } from './components/BrandLogo.tsx';
 import { BudgetAlertToasts, getBudgetAlertKey } from './components/BudgetAlertToasts.tsx';
 import { BudgetCreateSheet } from './components/BudgetCreateSheet';
 import { BudgetCards } from './components/BudgetCards';
+import { InsertCardSheet } from './components/InsertCardSheet';
 import { DashboardView } from './components/DashboardView.tsx';
 import { IntelligenceSimulatorView } from './components/IntelligenceSimulatorView.tsx';
 import { ProfileView } from './components/ProfileView.tsx';
@@ -170,6 +171,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [showBankAccountSheet, setShowBankAccountSheet] = useState(false);
   const [showBudgetSheet, setShowBudgetSheet] = useState(false);
+  const [showInsertCard, setShowInsertCard] = useState(false);
+  const [cardNotice, setCardNotice] = useState('');
   const [budgetNotice, setBudgetNotice] = useState('');
   const [notificationRevision, setNotificationRevision] = useState(0);
   useEffect(() => {
@@ -1193,7 +1196,16 @@ export default function App() {
 
                 {activeTab === 'credit-cards' && (
                   <section aria-label="Credit Cards">
-                    <h1 className="font-display text-xl font-semibold text-[var(--fw-text)]">Credit Cards</h1>
+                    <div className="flex items-center justify-between gap-2">
+                      <h1 className="font-display text-xl font-semibold text-[var(--fw-text)]">Credit Cards</h1>
+                      <button type="button" onClick={() => { setCardNotice(''); setShowInsertCard(true); }}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--fw-border)] px-3 text-sm font-medium text-[var(--fw-secondary)] hover:bg-[var(--fw-secondary-soft)]">
+                        Insert Card <Plus size={18}/>
+                      </button>
+                    </div>
+                    {cardNotice && <p role="status" className="mt-2 text-sm text-[var(--fw-secondary)]">{cardNotice}</p>}
+                    {showInsertCard && <InsertCardSheet onClose={() => setShowInsertCard(false)}
+                      onSaved={async () => { setCardNotice('Card inserted.'); await loadWorkspaceData(); }}/>}
                   </section>
                 )}
 
