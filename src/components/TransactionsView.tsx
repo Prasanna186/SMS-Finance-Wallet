@@ -459,12 +459,12 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       )}
 
       {/* Filters Bar */}
-      <div className="fw-card space-y-2.5 p-4">
-          <div className="relative">
+      <div className={filtersOpen ? 'fw-card space-y-3 p-3' : 'space-y-2'}>
+          <div className="relative w-full max-w-[16rem]">
             <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#64748B] dark:text-[#A4B1C4]" />
             <input
               type="text"
-              aria-label="Fuzzy search transactions"
+              aria-label="Search transactions"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -472,7 +472,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   setUserPickedSort(false);
                 }
               }}
-              placeholder="Search description, merchant, or category (fuzzy)..."
+              placeholder="Search transactions"
               className="fw-input w-full py-2 pr-9 pl-9 text-sm"
             />
             {search && (
@@ -489,10 +489,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
               </button>
             )}
           </div>
-        <details id="transaction-filters" open={filtersOpen} onToggle={event => setFiltersOpen(event.currentTarget.open)}>
-          <summary className="cursor-pointer py-3 text-sm font-semibold">
-            Filters &amp; sorting {Boolean(min || max || source || method || accountFilter || categoryFilter || typeFilter || dateFrom || dateTo) && '· Active'}
-          </summary>
+        <div id="transaction-filters" hidden={!filtersOpen}>
           <div className="mb-3 grid gap-3 lg:grid-cols-3">
           <select
             value={accountFilter}
@@ -615,11 +612,10 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           </select>
         </div>
         {min && max && Number(min) > Number(max) && <p role="alert" className="text-xs text-red-500">Minimum exceeds maximum.</p>}
-        </details>
+        </div>
         {hasSearchQuery && (
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B] dark:text-[#A4B1C4]">
             <span>
-              Fuzzy matching across descriptions, merchants, and categories:{' '}
               <strong className="font-mono-num text-[#172033] dark:text-[#F3F6FC]">
                 {filtered.length}
               </strong>{' '}
