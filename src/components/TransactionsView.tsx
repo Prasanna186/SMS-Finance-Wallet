@@ -195,7 +195,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   onEdit,
   onRefresh,
 }) => {
-  const [bin, setBin] = useState<TransactionRecord[] | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [min, setMin] = useState('');
   const [max, setMax] = useState('');
@@ -313,25 +312,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     categoryNameById,
   ]);
 
-  const manageBin = async (id?: string, action: 'restore' | 'purge' = 'restore') => {
-    if (id && action === 'purge' && !window.confirm('Delete permanently? This cannot be undone.')) return;
-    setError(null);
-    setStatusMsg(null);
-    setBusyId(id ?? 'loading');
-    try {
-      if (id) {
-        await api.manageRecycled(id, action);
-        setStatusMsg(action === 'restore' ? 'Transaction restored.' : 'Permanently deleted.');
-        onRefresh();
-      }
-      setBin(await api.recycled());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to update recycle bin.');
-    } finally {
-      setBusyId(null);
-    }
-  };
-
   const handleDelete = async (id: string) => {
     setError(null);
     setStatusMsg(null);
@@ -339,7 +319,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     try {
       await api.deleteTransaction(id);
       setStatusMsg('Moved to recycle bin. Balances recalculated.');
-      if (bin) setBin(await api.recycled());
       await onRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to delete transaction.');
@@ -478,27 +457,6 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           </button>
         </div>
       )}
-
-      <div className="flex justify-between text-sm">
-        <button className="fw-btn-secondary px-3 py-2" disabled={!!busyId} onClick={() => bin ? setBin(null) : void manageBin()}>
-          {bin ? 'Close recycle bin' : 'Recycle bin'}
-        </button>
-        <button className="px-3 text-blue-600 dark:text-blue-400" onClick={resetFilters}>Reset filters</button>
-      </div>
-      {bin && <section className="fw-card space-y-3 p-4 text-sm">
-        <h2 className="font-semibold">Recycle bin ({bin.length})</h2>
-        <p className="text-xs">Deleted entries stay here until restored or permanently deleted. They are excluded from balances and exports.</p>
-        {bin.map(t => <div key={t.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-400/20 pt-3">
-          <div className="min-w-0 break-words">
-            <strong>{t.merchant || t.description || t.type}</strong>
-            <div className="text-xs">{formatShortDate(t.date, dateFormat)} · {accounts.find(a => a.id === t.accountId)?.name} · {formatInrFromPaise(t.amountPaise, hideBalances)}</div>
-          </div>
-          <div className="flex gap-3 text-xs font-medium">
-            <button className="py-3 text-blue-600 dark:text-blue-400" disabled={!!busyId} onClick={() => manageBin(t.id)}>Restore</button>
-            <button className="py-3 text-red-600 dark:text-red-400" disabled={!!busyId} onClick={() => manageBin(t.id, 'purge')}>Delete forever</button>
-          </div>
-        </div>)}
-      </section>}
 
       {/* Filters Bar */}
       <div className="fw-card space-y-2.5 p-4">
