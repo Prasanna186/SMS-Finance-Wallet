@@ -1,0 +1,49 @@
+.credit-face {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 420px;
+  aspect-ratio: 1.586;
+  padding: 5.5%;
+  overflow: hidden;
+  border: 1px solid #ffffff40;
+  border-radius: 18px;
+  color: var(--card-ink);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--card-color), white 15%), var(--card-color) 48%, color-mix(in srgb, var(--card-color), black 25%));
+  box-shadow: 0 8px 18px #0a173a30, inset 0 1px 1px #ffffff55;
+}
+.credit-face::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: repeating-linear-gradient(125deg, transparent 0 12px, #ffffff0d 13px 14px, transparent 15px 27px),
+    radial-gradient(ellipse at 95% 0%, #ffffff3b, transparent 55%);
+  pointer-events: none;
+}
+.credit-face-top, .credit-face-bottom, .credit-face-bank, .credit-face-middle {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 2cqw;
+}
+.credit-face-top, .credit-face-bottom { justify-content: space-between; }
+.credit-face-bank { flex: 1; font-size: clamp(14px, 4.5cqw, 21px); font-weight: 750; }
+.credit-face-bank span:last-child, .credit-face-holder, .credit-face-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.credit-face-network { flex-shrink: 0; font-size: clamp(12px, 4.2cqw, 20px); font-weight: 750; font-style: italic; }
+.visa-mark { font-style: italic; font-weight: 900; letter-spacing: -.06em; }
+.mastercard-mark { display: flex; align-items: center; }
+.mastercard-mark i { width: 1.5em; height: 1.5em; border-radius: 50%; background: #eb001b; }
+.mastercard-mark i + i { margin-left: -.6em; background: #f79e1bdf; }
+.credit-face-middle { justify-content: space-between; }
+.credit-face-chip { width: 16%; flex-shrink: 0; filter: drop-shadow(0 1px 1px #0004); }
+.credit-face-type { flex: 1; text-align: center; font-size: clamp(11px, 3.5cqw, 17px); font-weight: 650; }
+.credit-face-contactless { width: 8%; flex-shrink: 0; opacity: .9; }
+.credit-face-number { font: 600 clamp(13px, 4.4cqw, 21px)/1.2 ui-monospace, monospace; letter-spacing: .12em; }
+.credit-face-bottom { font-size: clamp(11px, 3.3cqw, 16px); font-weight: 650; letter-spacing: .07em; }
+.credit-face-holder { text-transform: uppercase; }
+.credit-face-expiry { flex-shrink: 0; font-family: ui-monospace, monospace; }
