@@ -1,56 +1,45 @@
 import { useState, type FormEvent } from 'react';
-import { Target, Laptop, Plane, Car, GraduationCap, House, ShieldCheck, Plus, Trash2, CircleCheckBig } from 'lucide-react';
+import { Target, Plus, Trash2, CircleCheckBig } from 'lucide-react';
 import type { AccountRecord, SavingsGoalRecord } from '../../shared/types.ts';
 import { walletDate } from '../../shared/financeEngine.ts';
-import { goalError, goalPlan } from '../../shared/savings.ts';
+import { goalPlan } from '../../shared/savings.ts';
 import { api } from '../lib/api';
 import { formatInrFromPaise, formatShortDate } from '../lib/format';
-
-const kinds = {
-  GENERAL:['Custom',Target], EMERGENCY_FUND:['Emergency fund',ShieldCheck], LAPTOP:['Laptop / tech',Laptop],
-  VACATION:['Travel',Plane], VEHICLE:['Vehicle',Car], EDUCATION:['Education',GraduationCap], HOME:['Home',House],
-} as const;
+import { GoalCreateSheet, goalKinds as kinds } from './GoalCreateSheet';
 type Props = {
   goals:SavingsGoalRecord[]; accounts:AccountRecord[]; hideBalances:boolean;
   dateFormat:'DD/MM/YYYY'|'YYYY-MM-DD'; onRefresh:()=>Promise<void>;
 };
 type Panel = {kind:'create'} | {kind:'deposit'|'delete';goal:SavingsGoalRecord};
-const paise = (value:string)=>Math.round(Number(value)*100);
 
 export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefresh}:Props) {
   const [panel,setPanel]=useState<Panel|null>(null);
   const [error,setError]=useState('');
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
-  const [target,setTarget]=useState('');
-  const [initial,setInitial]=useState('');
-  const [deadline,setDeadline]=useState('');
   const [showCompleted,setShowCompleted]=useState(false);
   const today=walletDate();
   const money=(n:number)=>formatInrFromPaise(n,hideBalances);
   const date=(d:string)=>formatShortDate(d,dateFormat);
-  const active=goals.filter(g=>g.savedAmountPaise<g.targetAmountPaise);
   const visible=goals.filter(g=>showCompleted === (g.savedAmountPaise>=g.targetAmountPaise))
     .sort((a,b)=>a.targetDate.localeCompare(b.targetDate));
-  const preview=deadline && paise(target)>0 && deadline>=today
-    ? goalPlan(paise(target),paise(initial),deadline,today) : null;
   function open(next:Panel) {
-    setMessage(''); setError(''); setTarget(''); setInitial(''); setDeadline(''); setPanel(next);
+    setMessage(''); setError(''); setPanel(next);
+  }
+  async function createGoal(payload: Parameters<typeof api.createGoal>[0]) {
+    await api.createGoal(payload);
+    setPanel(null); setShowCompleted(false); setMessage('Goal created.');
+    window.scrollTo(0, 0);
+    await onRefresh();
   }
   async function submit(e:FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!panel || busy) return;
+    if (!panel || panel.kind==='create' || busy) return;
     const form=new FormData(e.currentTarget);
     const field=(key:string)=>String(form.get(key)??'').trim();
     setError(''); setBusy(true);
     try {
-      if (panel.kind==='create') {
-        const invalid=goalError(field('name'),paise(target),paise(initial),deadline,today);
-        if (invalid) throw new Error(invalid);
-        await api.createGoal({name:field('name'),goalType:field('type') as SavingsGoalRecord['goalType'],
-          targetAmountInr:Number(target),savedAmountInr:Number(initial),targetDate:deadline});
-        setMessage('Savings goal created.');
-      } else if (panel.kind==='delete') {
+      if (panel.kind==='delete') {
         await api.deleteGoal(panel.goal.id);
         setMessage('Goal removed.');
       } else {
@@ -74,13 +63,6 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
       </div>
     </div>
     {message && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{message}</p>}
-    <section className="wallet-summary rounded-3xl p-5 text-white">
-      <p className="text-sm">Total saved across goals</p>
-      <strong className="mt-1 block break-words text-3xl">{money(goals.reduce((sum,g)=>sum+g.savedAmountPaise,0))}</strong>
-      <div className="mt-4 flex justify-between border-t border-white/20 pt-3 text-sm">
-        <span>{active.length} active</span><span>{goals.length-active.length} completed</span>
-      </div>
-    </section>
     {showCompleted && <h2 className="text-base font-semibold">Completed goals</h2>}
     {!visible.length && <div className="fw-card p-6 text-center">
       <Target className="mx-auto mb-3 text-blue-500" size={32}/>
@@ -127,21 +109,13 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
         </article>;
       })}
     </div>
-    {panel && <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/60 sm:items-center">
+    {panel?.kind==='create' && <GoalCreateSheet onClose={()=>setPanel(null)} onCreate={createGoal}/>}
+    {panel && panel.kind!=='create' && <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/60 sm:items-center">
       <form role="dialog" aria-modal="true" aria-label="Savings goal" onSubmit={submit}
         onKeyDown={e=>{if(e.key==='Escape'&&!busy)setPanel(null);}}
         className="max-h-[92dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-sm sm:rounded-3xl dark:bg-[#101C2E] [&_input]:mt-1 [&_select]:mt-1 [&_label]:block">
-        <h2 className="break-words text-lg font-semibold">{panel.kind==='create'?'New goal':panel.goal.name}</h2>
-        {panel.kind==='create'?<>
-          <label>Goal name<input className="fw-input w-full" name="name" maxLength={120} placeholder="Emergency fund" required/></label>
-          <label>Category<select className="fw-input w-full" name="type">{Object.entries(kinds).map(([k,[title]])=><option key={k} value={k}>{title}</option>)}</select></label>
-          <div className="grid grid-cols-2 gap-3">
-            <label>Target (INR)<input className="fw-input w-full" type="number" inputMode="decimal" min="0.01" step="0.01" required value={target} onChange={e=>setTarget(e.target.value)}/></label>
-            <label>Already saved<input className="fw-input w-full" type="number" inputMode="decimal" min="0" step="0.01" max={target||undefined} placeholder="0" value={initial} onChange={e=>setInitial(e.target.value)}/></label>
-          </div>
-          <label>Target date<input className="fw-input w-full" type="date" required min={today} value={deadline} onChange={e=>setDeadline(e.target.value)}/></label>
-          {preview && <p className="rounded-xl bg-blue-50 p-3 text-blue-900">{preview.remaining?money(preview.monthly)+' per month, starting this month.':'Target reached'}</p>}
-        </>:panel.kind==='delete'?<p>Delete this goal and its contribution history permanently? Account balances stay unchanged.</p>:<>
+        <h2 className="break-words text-lg font-semibold">{panel.goal.name}</h2>
+        {panel.kind==='delete'?<p>Delete this goal and its contribution history permanently? Account balances stay unchanged.</p>:<>
           <p>Record savings you have already set aside. This does not transfer money or change your account balance.</p>
           <label>Amount (INR)<input className="fw-input w-full" name="amount" type="number" step="0.01" inputMode="decimal" min="0.01" max={(panel.goal.targetAmountPaise-panel.goal.savedAmountPaise)/100} required/></label>
           <label>Source account<select className="fw-input w-full" name="account"><option value="">Unlinked</option>
@@ -152,7 +126,7 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
         <div className="flex justify-end gap-2">
           <button type="button" disabled={busy} className="fw-btn-secondary min-h-11 px-4" onClick={()=>setPanel(null)}>Cancel</button>
           <button disabled={busy} className={'min-h-11 rounded-xl px-4 font-medium text-white '+(panel.kind==='delete'?'bg-red-600':'bg-blue-600')}>
-            {busy?'Saving…':panel.kind==='delete'?'Delete permanently':panel.kind==='create'?'Create goal':'Record savings'}
+            {busy?'Saving…':panel.kind==='delete'?'Delete permanently':'Record savings'}
           </button>
         </div>
       </form>
