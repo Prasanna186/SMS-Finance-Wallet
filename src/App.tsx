@@ -61,6 +61,7 @@ import { AuthScreen } from './components/AuthScreen.tsx';
 import { BrandLogo } from './components/BrandLogo.tsx';
 import { BudgetAlertToasts, getBudgetAlertKey } from './components/BudgetAlertToasts.tsx';
 import { BudgetCreateSheet } from './components/BudgetCreateSheet';
+import { BudgetCards } from './components/BudgetCards';
 import { CreditCardsView } from './components/CreditCardsView.tsx';
 import { DashboardView } from './components/DashboardView.tsx';
 import { IntelligenceSimulatorView } from './components/IntelligenceSimulatorView.tsx';
@@ -248,7 +249,6 @@ export default function App() {
   const [editingTx, setEditingTx] = useState<TransactionRecord | null>(null);
   const [insightFilterIds, setInsightFilterIds] = useState<string[] | null>(null);
   const [txCategoryFilter, setTxCategoryFilter] = useState<string | null>(null);
-  const [dismissedBudgetAlerts, setDismissedBudgetAlerts] = useState<Set<string>>(() => new Set());
   const [dismissedCardAlerts, setDismissedCardAlerts] = useState<Set<string>>(() => new Set());
   const [alertsMenuOpen, setAlertsMenuOpen] = useState(false);
   const alertsMenuRef = useRef<HTMLDivElement | null>(null);
@@ -550,12 +550,6 @@ export default function App() {
     return getCreditCardDueAlerts(dashboard.accounts, new Date(), 5);
   }, [dashboard, user]);
 
-  const activeToastAlerts = useMemo(
-    () =>
-      budgetCategoryAlerts.filter((item) => !dismissedBudgetAlerts.has(getBudgetAlertKey(item))),
-    [budgetCategoryAlerts, dismissedBudgetAlerts]
-  );
-
   useEffect(() => {
     if (!androidAlerts || !user || !walletExtras.ready) return;
     void device.syncNotificationTypes({ bank: walletExtras.value.notificationTypes.bank,
@@ -613,14 +607,6 @@ export default function App() {
     return () => { active = false; };
   }, [user?.id, user?.isDemo, user?.preferences.notifyBudgetAlerts, budgetCategoryAlerts, notifications, notificationRevision, walletExtras.ready, workspaceDataOwner, walletExtras.value.notificationTypes]);
 
-  const handleDismissBudgetAlert = (alertKey: string) => {
-    setDismissedBudgetAlerts((prev) => {
-      const next = new Set(prev);
-      next.add(alertKey);
-      return next;
-    });
-  };
-
   const handleDismissCardAlert = (alertKey: string) => {
     setDismissedCardAlerts((prev) => {
       const next = new Set(prev);
@@ -630,13 +616,6 @@ export default function App() {
   };
 
   const handleDismissAllBudgetAlerts = () => {
-    setDismissedBudgetAlerts((prev) => {
-      const next = new Set(prev);
-      for (const item of budgetCategoryAlerts) {
-        next.add(getBudgetAlertKey(item));
-      }
-      return next;
-    });
     setDismissedCardAlerts((prev) => {
       const next = new Set(prev);
       for (const item of creditCardAlerts) {
@@ -668,10 +647,11 @@ export default function App() {
   }
 
   const hideBalances = user.preferences.privacyHideBalances;
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  const visibleNotifications = notifications.filter(n => n.category !== 'BUDGET');
+  const unreadCount = visibleNotifications.filter((n) => !n.read).length;
   const totalAlertBadgeCount = Math.max(
     unreadCount,
-    activeToastAlerts.length + activeCardToastAlerts.length
+    activeCardToastAlerts.length
   );
   const ThemeIcon =
     user.preferences.theme === 'dark'
@@ -975,7 +955,7 @@ export default function App() {
                   onClick={() => setAlertsMenuOpen((prev) => !prev)}
                   aria-label={`Notifications (${totalAlertBadgeCount} active)`}
                   aria-expanded={alertsMenuOpen}
-                  title="Budget & Financial Alerts"
+                  title="Financial notifications"
                   className="fw-btn-secondary inline-flex h-9 w-9 items-center justify-center"
                 >
                   <span className="relative inline-flex h-4 w-4">
@@ -1001,7 +981,7 @@ export default function App() {
                     >
                       <div className="mb-3 flex items-center justify-between border-b border-[#E2E8F0] pb-2.5 dark:border-[#26364D]">
                         <span className="text-xs font-semibold text-[#172033] dark:text-[#F3F6FC]">
-                          Budget & Financial Alerts
+                          Notifications
                         </span>
                         <div className="flex items-center gap-3">
                           {unreadCount > 0 && (
@@ -1013,24 +993,13 @@ export default function App() {
                               Mark all read
                             </button>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setAlertsMenuOpen(false);
-                              setActiveTab('budgets');
-                            }}
-                            className="text-[11px] font-medium text-[#64748B] hover:text-[#172033] dark:text-[#A4B1C4] dark:hover:text-[#F3F6FC]"
-                          >
-                            Budgets
-                          </button>
                         </div>
                       </div>
 
-                      {notifications.length === 0 &&
-                      budgetCategoryAlerts.length === 0 &&
+                      {visibleNotifications.length === 0 &&
                       creditCardAlerts.length === 0 ? (
                         <p className="py-4 text-center text-xs text-[#64748B] dark:text-[#A4B1C4]">
-                          All budgets, bills, and card EMI dates are clear right now.
+                          No notifications right now.
                         </p>
                       ) : (
                         <div className="max-h-72 space-y-2.5 overflow-y-auto pr-1">
@@ -1072,38 +1041,7 @@ export default function App() {
                             </button>
                           ))}
 
-                          {budgetCategoryAlerts.map((b) => (
-                            <div
-                              key={getBudgetAlertKey(b)}
-                              className={`rounded-[10px] border p-2.5 text-xs ${
-                                b.isExceeded
-                                  ? 'border-[#DC2626]/25 bg-[#DC2626]/6 dark:border-[#F87171]/30 dark:bg-[#F87171]/10'
-                                  : 'border-[#D97706]/25 bg-[#D97706]/6 dark:border-[#FBBF24]/30 dark:bg-[#FBBF24]/10'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-semibold text-[#172033] dark:text-[#F3F6FC]">
-                                  {b.categoryName}
-                                </span>
-                                <span
-                                  className={`font-mono-num text-[11px] font-semibold ${
-                                    b.isExceeded
-                                      ? 'text-[#DC2626] dark:text-[#F87171]'
-                                      : 'text-[#D97706] dark:text-[#FBBF24]'
-                                  }`}
-                                >
-                                  {b.isExceeded ? 'Exceeded' : 'Used'} · {b.utilizationPct}%
-                                </span>
-                              </div>
-                              <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-[#A4B1C4]">
-                                {b.isExceeded
-                                  ? `Limit exceeded by ${formatInrFromPaise(b.overagePaise, hideBalances)}.`
-                                  : `${b.monthKey} · ${formatInrFromPaise(b.remainingPaise,hideBalances)} remaining.`}
-                              </p>
-                            </div>
-                          ))}
-
-                          {notifications.slice(0, 6).map((n) => (
+                          {visibleNotifications.slice(0, 6).map((n) => (
                             <div
                               key={n.id}
                               className="rounded-[10px] border border-[#E2E8F0] p-2.5 text-xs dark:border-[#26364D]"
@@ -1321,6 +1259,7 @@ export default function App() {
                       </button>
                     </div>
                     {budgetNotice && <p role="status" className="mt-2 text-sm text-[var(--fw-secondary)]">{budgetNotice}</p>}
+                    <BudgetCards budgets={dashboard.budgetUtilization.categoryBreakdown} hideBalances={hideBalances}/>
                     {showBudgetSheet && <BudgetCreateSheet categories={categories} onClose={() => setShowBudgetSheet(false)}
                       onCreated={async () => { setBudgetNotice('Budget set for this month.'); await loadWorkspaceData(); }}/>}
                   </section>
@@ -1465,10 +1404,10 @@ export default function App() {
       </nav>
 
       <BudgetAlertToasts
-        alerts={activeToastAlerts}
+        alerts={[]}
         cardAlerts={activeCardToastAlerts}
         hideBalances={hideBalances}
-        onDismiss={handleDismissBudgetAlert}
+        onDismiss={() => {}}
         onDismissCardAlert={handleDismissCardAlert}
         onDismissAll={handleDismissAllBudgetAlerts}
         onViewBudgets={() => setActiveTab('budgets')}
