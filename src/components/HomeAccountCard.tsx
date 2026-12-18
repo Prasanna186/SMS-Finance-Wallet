@@ -55,8 +55,8 @@ export function HomeAccountCard({ account, balance, onEdit, onDelete }: {
   </button>;
 }
 
-export function DeleteAccountDialog({ account, onClose, onDeleted }: {
-  account: AccountRecord; onClose: () => void; onDeleted: () => void;
+export function DeleteAccountDialog({ account, onClose, onDeleted, itemLabel = 'account' }: {
+  account: AccountRecord; onClose: () => void; onDeleted: () => void; itemLabel?: 'account' | 'card';
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
@@ -82,7 +82,7 @@ export function DeleteAccountDialog({ account, onClose, onDeleted }: {
   }
   return <dialog ref={dialog} className="transaction-sheet account-confirm-dialog" aria-labelledby="delete-account-title"
     onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
-    <h2 id="delete-account-title" className="text-sm font-semibold">Delete account?</h2>
+    <h2 id="delete-account-title" className="text-sm font-semibold">Delete {itemLabel}?</h2>
     <p className="mt-0.5 break-words text-xs text-[var(--fw-text-muted)]">{account.name}</p>
     <p className="text-[10px] text-[var(--fw-text-muted)]">Restorable from Archived Accounts.</p>
     {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}

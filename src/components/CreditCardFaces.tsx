@@ -5,6 +5,9 @@ import { budgetProgressClip, budgetProgressGradient } from '../../shared/budgetP
 import { getNextMonthlyOccurrence } from '../../shared/financeEngine';
 import { formatInrFromPaise, formatShortDate } from '../lib/format';
 import { BankLogo, bankLogoForName } from './BankLogo';
+import { SwipeRow } from './MobileControls';
+import { InsertCardSheet } from './InsertCardSheet';
+import { DeleteAccountDialog } from './HomeAccountCard';
 import './CreditCardFaces.css';
 
 function cardInk(hex?: string) {
@@ -59,10 +62,7 @@ function CreditCardFace({ card, hidden, dateFormat }: {
     if (!start) return;
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
-    if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) {
-      lastTap.current = null;
-      setFlipped(value => !value);
-    } else if (Math.hypot(dx, dy) < 12) {
+    if (Math.hypot(dx, dy) < 12) {
       const previous = lastTap.current;
       const now = Date.now();
       if (previous && now - previous.time < 350 && Math.hypot(start.x - previous.x, start.y - previous.y) < 32) {
@@ -72,17 +72,15 @@ function CreditCardFace({ card, hidden, dateFormat }: {
     } else lastTap.current = null;
   }
   return <div className={'credit-card-flipper' + (flipped ? ' is-flipped' : '')} role="button" tabIndex={0}
-    aria-label={`${card.institution} ${card.cardVariant ?? 'credit card'}, ${flipped ? 'back' : 'front'}. Double tap, swipe horizontally, or press Enter to flip.`}
-    aria-pressed={flipped} title="Double tap or swipe to flip"
+    aria-label={`${card.institution} ${card.cardVariant ?? 'credit card'}, ${flipped ? 'back' : 'front'}. Press Enter to flip.`}
+    onKeyDown={event => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); setFlipped(value => !value); }
+    }}
     onPointerDown={event => {
       if (event.button !== 0 || !event.isPrimary) return;
       gesture.current = { x: event.clientX, y: event.clientY };
-      event.currentTarget.setPointerCapture(event.pointerId);
     }} onPointerUp={endGesture} onPointerCancel={() => { gesture.current = null; lastTap.current = null; }}
-    onClick={event => { if (event.detail === 0) setFlipped(value => !value); }}
-    onKeyDown={event => {
-      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setFlipped(value => !value); }
-    }} style={{ '--card-color': color, '--card-ink': ink } as CSSProperties}>
+    style={{ '--card-color': color, '--card-ink': ink } as CSSProperties}>
     <div className="credit-card-rotator">
       <article className="credit-face credit-face-front" aria-hidden={flipped}>
         <div className="credit-face-top">
@@ -124,11 +122,21 @@ function CreditCardFace({ card, hidden, dateFormat }: {
   </div>;
 }
 
-export function CreditCardFaces({ accounts, hidden = false, dateFormat = 'DD/MM/YYYY' }: {
-  accounts: AccountRecord[]; hidden?: boolean; dateFormat?: 'DD/MM/YYYY' | 'YYYY-MM-DD';
+export function CreditCardFaces({ accounts, hidden = false, dateFormat = 'DD/MM/YYYY', onUpdated }: {
+  accounts: AccountRecord[]; hidden?: boolean; dateFormat?: 'DD/MM/YYYY' | 'YYYY-MM-DD'; onUpdated: () => Promise<void>;
 }) {
+  const [panel, setPanel] = useState<{ kind: 'edit' | 'delete'; card: AccountRecord } | null>(null);
   const cards = accounts.filter(account => account.type === 'CREDIT_CARD' && !account.archived);
-  return <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-    {cards.map(card => <CreditCardFace key={card.id} card={card} hidden={hidden} dateFormat={dateFormat}/>)}
-  </div>;
+  return <><div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    {cards.map(card => <div key={card.id} className="credit-card-swipe-shell">
+      <SwipeRow compact reverseActions disabled={!!panel} label={card.name + ' credit card'}
+        edit={() => setPanel({ kind: 'edit', card })} remove={() => setPanel({ kind: 'delete', card })}>
+        <CreditCardFace card={card} hidden={hidden} dateFormat={dateFormat}/>
+      </SwipeRow>
+    </div>)}
+  </div>
+    {panel?.kind === 'edit' && <InsertCardSheet editing={panel.card} onClose={() => setPanel(null)} onSaved={onUpdated}/>}
+    {panel?.kind === 'delete' && <DeleteAccountDialog account={panel.card} itemLabel="card"
+      onClose={() => setPanel(null)} onDeleted={() => { setPanel(null); void onUpdated(); }}/>}
+  </>;
 }

@@ -85,3 +85,8 @@
   box-shadow: inset 0 1px 3px #0009, 0 1px 1px #ffffff30;
 }
 @media (prefers-reduced-motion: reduce) { .credit-card-rotator { transition: none; } }
+.credit-card-swipe-shell {
+  width: 100%; max-width: 420px; border-radius: 18px;
+  box-shadow: 0 8px 18px #0a173a30;
+}
+.credit-card-swipe-shell > div { border-radius: inherit; }
