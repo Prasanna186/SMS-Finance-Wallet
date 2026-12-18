@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Target, Plus, ChevronDown, CircleCheckBig, ArrowLeft } from 'lucide-react';
-import type { AccountRecord, SavingsGoalRecord } from '../../shared/types.ts';
+import type { AccountRecord, SavingsGoalContribution, SavingsGoalRecord } from '../../shared/types.ts';
 import { walletDate } from '../../shared/financeEngine.ts';
 import { goalPlan } from '../../shared/savings.ts';
 import { api } from '../lib/api';
@@ -14,6 +14,31 @@ type Props = {
   dateFormat:'DD/MM/YYYY'|'YYYY-MM-DD'; onRefresh:()=>Promise<void>;
 };
 type Panel = {kind:'create'} | {kind:'deposit'|'delete'|'edit';goal:SavingsGoalRecord};
+
+function LegacyFundingDebit({ entry, accounts, busy, onRecord }: {
+  entry: SavingsGoalContribution; accounts: AccountRecord[]; busy: boolean; onRecord: (accountId:string)=>Promise<void>;
+}) {
+  const sources = accounts.filter(a => !a.archived && a.type !== 'CREDIT_CARD');
+  const [open,setOpen] = useState(false);
+  const [account,setAccount] = useState(sources.some(a => a.id === entry.accountId) ? entry.accountId : '');
+  return open ? <div className="mt-2 space-y-1 text-xs">
+    <label className="block">Debit account
+      <select className="fw-input mt-1 w-full p-1" value={account} onChange={e=>setAccount(e.target.value)}>
+        <option value="">Select account</option>
+        {sources.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
+      </select>
+    </label>
+    <div className="flex gap-2">
+      <button type="button" disabled={busy || !account} className="text-[var(--fw-secondary)] underline disabled:opacity-50"
+        onClick={async()=>{
+          if (!window.confirm('Record this debit only if it has not already been entered in Transactions. This reduces the selected wallet balance. Continue?')) return;
+          try { await onRecord(account); setOpen(false); } catch { /* Error is shown by the goal view. */ }
+        }}>Confirm debit</button>
+      <button type="button" onClick={()=>setOpen(false)}>Cancel</button>
+    </div>
+  </div> : <button type="button" disabled={busy} onClick={()=>setOpen(true)}
+    className="mt-1 text-xs text-[var(--fw-secondary)] underline">Record debit</button>;
+}
 
 export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefresh}:Props) {
   const [panel,setPanel]=useState<Panel|null>(null);
@@ -56,6 +81,17 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
       await onRefresh();
     } catch (err) { setError(err instanceof Error ? err.message : 'Unable to undo funding.'); }
     finally { setBusy(false); }
+  }
+  async function linkFunds(goalId:string, contributionId:string, accountId:string) {
+    setBusy(true); setError(''); setMessage('');
+    try {
+      await api.linkLegacyGoalFunding(goalId, contributionId, accountId);
+      setMessage('Debit recorded. Account balance updated.');
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to record debit.');
+      throw err;
+    } finally { setBusy(false); }
   }
   async function submit(e:FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -137,6 +173,8 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
               <div className="shrink-0 text-right"><strong>{money(c.amountPaise)}</strong>
                 {c.transactionId && <button type="button" disabled={busy} onClick={()=>void undoFunds(g.id,c.id)}
                   className="block text-xs text-[var(--fw-secondary)] underline">Undo</button>}
+                {!c.transactionId && <LegacyFundingDebit entry={c} accounts={accounts} busy={busy}
+                  onRecord={accountId=>linkFunds(g.id,c.id,accountId)}/>}
               </div>
             </div>)}
             {opening>0 && <p className="flex justify-between py-2"><span>Earlier savings</span>{money(opening)}</p>}

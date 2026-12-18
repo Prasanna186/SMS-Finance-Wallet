@@ -2,7 +2,7 @@ import { after, before, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDoc, getDocFromServer, getDocs, getDocsFromServer, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocFromServer, getDocs, getDocsFromServer, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 
 // A demo project ID keeps these tests isolated from any live Firebase project.
 const projectId = 'demo-wallet-security';
@@ -69,6 +69,31 @@ test('goal funding debits and transactions remain owner-only', async () => {
   await assertSucceeds(setDoc(doc(alice, 'users/alice/ledgerEntries/goal_txgoal'), ledger));
   await assertFails(setDoc(doc(bob, 'users/alice/transactions/txgoal'), tx));
   await assertFails(setDoc(doc(bob, 'users/alice/ledgerEntries/goal_txgoal'), ledger));
+});
+
+test('goal funding atomically updates the goal, transaction and account ledger', async () => {
+  const db = signedIn('alice');
+  const goalRef = doc(db, 'users/alice/goals/goal1');
+  await assertSucceeds(setDoc(goalRef, {id:'goal1',userId:'alice',name:'Bike',goalType:'VEHICLE',
+    targetAmountPaise:20000,savedAmountPaise:0,targetDate:'2027-12-01',contributions:[],
+    createdAt:serverTimestamp(),updatedAt:serverTimestamp()}));
+  const batch = writeBatch(db);
+  batch.update(goalRef, {savedAmountPaise:10000,contributions:[{id:'gc1',goalId:'goal1',accountId:'acc1',
+    transactionId:'tx1',amountPaise:10000,date:'2026-12-18',time:'14:30',paymentMethod:'UPI',note:'Goal contribution'}],
+    updatedAt:serverTimestamp()});
+  batch.set(doc(db,'users/alice/transactions/tx1'), {id:'tx1',userId:'alice',accountId:'acc1',
+    type:'GOAL_FUNDING',amountPaise:10000,currency:'INR',date:'2026-12-18',time:'14:30',
+    description:'Goal funding: Bike',merchant:'Bike',paymentMethod:'UPI',tags:['Goal funding'],notes:'',
+    source:'MANUAL',createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  batch.set(doc(db,'users/alice/ledgerEntries/goal_tx1'), {id:'goal_tx1',userId:'alice',transactionId:'tx1',
+    accountId:'acc1',debitPaise:10000,creditPaise:0,date:'2026-12-18',entryKind:'GOAL_FUNDING',
+    memo:'GOAL_FUNDING: Bike',createdAt:serverTimestamp()});
+  await assertSucceeds(batch.commit());
+  const txs = await assertSucceeds(getDocsFromServer(query(collection(db,'users/alice/transactions'),where('userId','==','alice'))));
+  const ledger = await assertSucceeds(getDocFromServer(doc(db,'users/alice/ledgerEntries/goal_tx1')));
+  assert.equal(txs.docs[0].data().type,'GOAL_FUNDING');
+  assert.equal(ledger.data().debitPaise,10000);
+  assert.equal((await getDocFromServer(goalRef)).data().savedAmountPaise,10000);
 });
 
 test('owners can edit optional birth dates and remove their profile photo URL', async () => {

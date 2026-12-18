@@ -51,6 +51,17 @@ export function removeGoalFunding(goal: SavingsGoalRecord, contributionId: strin
     contributions: goal.contributions.filter(c => c.id !== contributionId) } };
 }
 
+/** Link an older contribution without adding its amount to the goal a second time. */
+export function linkLegacyGoalFunding(goal: SavingsGoalRecord, contributionId: string, accountId: string, transactionId: string) {
+  const entry = goal.contributions.find(c => c.id === contributionId);
+  if (!entry || entry.transactionId || !Number.isSafeInteger(entry.amountPaise) || entry.amountPaise <= 0) {
+    throw new Error('Unlinked contribution not found.');
+  }
+  if (!accountId) throw new Error('Select an account for the debit.');
+  const linked = { ...entry, accountId, transactionId };
+  return { entry: linked, goal: { ...goal, contributions: goal.contributions.map(c => c.id === contributionId ? linked : c) } };
+}
+
 export function goalPlan(target:number, saved:number, deadline:string, today:string) {
   const remaining = Math.max(0,target-saved);
   const days = Math.round((Date.parse(deadline)-Date.parse(today))/86400000);

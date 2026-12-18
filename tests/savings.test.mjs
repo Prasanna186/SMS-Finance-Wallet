@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import express from 'express';
-import {goalPlan,goalError,recordSavings,homeOutflowBreakdown,GOAL_FUNDING_CATEGORY} from '../shared/savings.ts';
+import {goalPlan,goalError,recordSavings,homeOutflowBreakdown,GOAL_FUNDING_CATEGORY,linkLegacyGoalFunding} from '../shared/savings.ts';
 import {walletDate} from '../shared/financeEngine.ts';
 
 test('home chart includes in-range goal debits separately from expenses', () => {
@@ -37,6 +37,15 @@ test('a full goal history is preserved',()=>{
   const goal={id:'g',targetAmountPaise:500,savedAmountPaise:200,contributions:Array(200).fill({amountPaise:1})};
   assert.throws(()=>recordSavings(goal,{goalId:'g',amountPaise:1}),/200/);
   assert.equal(goal.savedAmountPaise,200);
+});
+
+test('linking an older contribution preserves goal savings and prevents a second debit',()=>{
+  const goal={id:'g',savedAmountPaise:5000,contributions:[{id:'c',goalId:'g',accountId:'',amountPaise:5000,date:'2026-12-18',note:''}]};
+  const linked=linkLegacyGoalFunding(goal,'c','bank','tx_goal_c');
+  assert.equal(linked.goal.savedAmountPaise,5000);
+  assert.equal(linked.entry.accountId,'bank');
+  assert.equal(linked.entry.transactionId,'tx_goal_c');
+  assert.throws(()=>linkLegacyGoalFunding(linked.goal,'c','bank','another'),/Unlinked/);
 });
 
 test('goals isolate users and preserve amounts, dates, notes and ledger balances',async t=>{
@@ -96,4 +105,13 @@ test('goals isolate users and preserve amounts, dates, notes and ledger balances
   assert.equal((await undo.json()).goal.savedAmountPaise,9999);
   assert.equal(db.ledgerEntries.length,1);
   assert.equal(db.transactions.length,1);
+  const legacyGoal = db.goals.find(g=>g.id===goal.id);
+  legacyGoal.contributions.push({id:'old',goalId:goal.id,accountId:'a',amountPaise:100,date:walletDate(),note:'Earlier'});
+  legacyGoal.savedAmountPaise += 100;
+  const link = () => fetch(base+'/contributions/old/debit',{method:'POST',headers,body:JSON.stringify({accountId:'a'})});
+  assert.equal((await link()).status,200);
+  assert.equal(legacyGoal.savedAmountPaise,10099);
+  assert.equal((await link()).status,400);
+  assert.equal(db.ledgerEntries.length,2);
+  assert.equal(db.transactions.length,2);
 });

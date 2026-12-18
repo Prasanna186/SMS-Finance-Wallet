@@ -4,7 +4,7 @@ import { nextRecurringDate } from '../../shared/recurring.ts';
 import { isProfilePhoto } from '../../shared/profilePhoto';
 import { getWorkspaceSyncStatus, shouldRefreshLoanSnapshot, type CollectionSyncState, type WorkspaceSyncStatus } from '../../shared/workspaceSync';
 export type { WorkspaceSyncStatus } from '../../shared/workspaceSync';
-import { goalContributionDetails, goalError, goalFundingTransaction, recordSavings, removeGoalFunding, updatedGoalDetails } from '../../shared/savings.ts';
+import { goalContributionDetails, goalError, goalFundingTransaction, linkLegacyGoalFunding, recordSavings, removeGoalFunding, updatedGoalDetails } from '../../shared/savings.ts';
 import { recordLoanInstallment, undoLoanInstallment, validateLoanBackup, validateLoanDetails, type LoanDetails } from '../../shared/loans.ts';
 import { validDateOfBirth } from '../../shared/profileDetails';
 import { walletDate } from '../../shared/financeEngine.ts';
@@ -457,6 +457,16 @@ export function clearFirestoreCache(): void {
   cachedUid = null;
   cachedStore = null;
   loadingPromise = null;
+}
+
+function cacheGoalFunding(store: WalletDataStore, goal: SavingsGoalRecord, tx: TransactionRecord, ledgers: LedgerEntry[], notice?: NotificationItem) {
+  if (cachedStore !== store) { clearFirestoreCache(); return; }
+  store.goals = store.goals.map(g => g.id === goal.id ? goal : g);
+  if (!store.transactions.some(t => t.id === tx.id)) store.transactions.push(tx);
+  for (const ledger of ledgers) {
+    if (!store.ledgerEntries.some(l => l.id === ledger.id)) store.ledgerEntries.push(ledger);
+  }
+  if (notice && !store.notifications.some(n => n.id === notice.id)) store.notifications.unshift(notice);
 }
 
 export function subscribeToUserWorkspace(
@@ -2531,7 +2541,7 @@ export const firestoreDb = {
       note:(payload.note.trim() || 'Goal contribution').slice(0,200) };
     const ref = doc(db,'users',uid,'goals',id);
     markLocalFirestoreWrite();
-    const updated = await runTransaction(db,async batch=>{
+    const result = await runTransaction(db,async batch=>{
       const live = await batch.get(ref);
       if (!live.exists() || live.data().userId!==uid) throw new Error('Goal no longer available.');
       const source = await batch.get(doc(db,'users',uid,'accounts',accountId));
@@ -2542,19 +2552,53 @@ export const firestoreDb = {
         contributions:live.data().contributions},entry);
       batch.update(ref,{savedAmountPaise:saved.savedAmountPaise,contributions:saved.contributions,updatedAt:serverTimestamp()});
       const tx = goalFundingTransaction(saved, entry, entry.transactionId);
+      const ledgers = buildLedgerForTransaction(tx);
       batch.set(doc(db,'users',uid,'transactions',tx.id),toTransactionDoc(tx,true));
-      for (const ledger of buildLedgerForTransaction(tx)) {
+      for (const ledger of ledgers) {
         batch.set(doc(db,'users',uid,'ledgerEntries',ledger.id),toLedgerEntryDoc(ledger));
       }
+      let notice: NotificationItem | undefined;
       if (saved.savedAmountPaise===saved.targetAmountPaise) {
-        const notice:NotificationItem = {id:generateId('ntf'),userId:uid,category:'SAVINGS',severity:'SUCCESS',
+        notice = {id:generateId('ntf'),userId:uid,category:'SAVINGS',severity:'SUCCESS',
           title:'Goal achieved: '+saved.name,message:'You reached your savings target.',read:false,createdAt:new Date().toISOString()};
         batch.set(doc(db,'users',uid,'notifications',notice.id),toNotificationDoc(notice,true));
       }
-      return saved;
+      return { goal:saved, tx, ledgers, notice };
     });
-    clearFirestoreCache();
-    return {goal:updated};
+    cacheGoalFunding(store, result.goal, result.tx, result.ledgers, result.notice);
+    return {goal:result.goal};
+  },
+
+  async linkLegacyGoalFunding(id: string, contributionId: string, accountId: string): Promise<{ goal: SavingsGoalRecord }> {
+    const { uid, store } = await ensureStoreLoaded();
+    const cached = store.goals.find(g => g.id === id && g.userId === uid);
+    if (!cached) throw new Error('Goal not found.');
+    const transactionId = 'tx_goal_' + contributionId;
+    markLocalFirestoreWrite();
+    const result = await runTransaction(db, async batch => {
+      const ref = doc(db,'users',uid,'goals',id);
+      const live = await batch.get(ref);
+      const account = await batch.get(doc(db,'users',uid,'accounts',accountId));
+      const txRef = doc(db,'users',uid,'transactions',transactionId);
+      const ledgerRef = doc(db,'users',uid,'ledgerEntries','goal_' + transactionId);
+      const existingTx = await batch.get(txRef), existingLedger = await batch.get(ledgerRef);
+      if (!live.exists() || live.data().userId !== uid) throw new Error('Goal not found.');
+      if (!account.exists() || account.data().userId !== uid || account.data().archived || account.data().type === 'CREDIT_CARD') {
+        throw new Error('Select an active savings source.');
+      }
+      if (existingTx.exists() || existingLedger.exists()) throw new Error('This debit is already recorded.');
+      const { entry, goal } = linkLegacyGoalFunding({ ...cached, savedAmountPaise:live.data().savedAmountPaise,
+        contributions:live.data().contributions } as SavingsGoalRecord,
+        contributionId, accountId, transactionId);
+      const tx = goalFundingTransaction(goal, entry, transactionId);
+      const ledgers = buildLedgerForTransaction(tx);
+      batch.update(ref, { contributions:goal.contributions, updatedAt:serverTimestamp() });
+      batch.set(txRef, toTransactionDoc(tx,true));
+      for (const ledger of ledgers) batch.set(ledgerRef, toLedgerEntryDoc(ledger));
+      return { goal, tx, ledgers };
+    });
+    cacheGoalFunding(store, result.goal, result.tx, result.ledgers);
+    return { goal:result.goal };
   },
 
   async undoGoalFunding(id: string, contributionId: string): Promise<{ goal: SavingsGoalRecord }> {

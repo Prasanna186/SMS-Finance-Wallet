@@ -1,6 +1,6 @@
 import { nextRecurringDate } from '../shared/recurring.ts';
 import { isTransactionTime, validTransactionTime } from '../shared/transactionTime.ts';
-import { goalContributionDetails, goalError, goalFundingTransaction, recordSavings, removeGoalFunding, updatedGoalDetails } from '../shared/savings.ts';
+import { goalContributionDetails, goalError, goalFundingTransaction, linkLegacyGoalFunding, recordSavings, removeGoalFunding, updatedGoalDetails } from '../shared/savings.ts';
 import { recordLoanInstallment, undoLoanInstallment, validateLoanDetails, type LoanDetails } from '../shared/loans.ts';
 import { walletDate } from '../shared/financeEngine.ts';
 import crypto from 'node:crypto';
@@ -1924,6 +1924,27 @@ export function registerApiRoutes(app: Express): void {
 
     await saveDb(db);
     res.json({ goal });
+  });
+
+  app.post('/api/v1/goals/:id/contributions/:contributionId/debit', requireAuth, async (req: AuthedRequest, res) => {
+    const db = loadDb();
+    const goal = db.goals.find(g => g.id === req.params.id && g.userId === req.userId);
+    const accountId = String(req.body?.accountId ?? '');
+    if (!goal) return void res.status(404).json({error:'Goal not found.'});
+    if (!db.accounts.some(a => a.id === accountId && a.userId === req.userId && !a.archived && a.type !== 'CREDIT_CARD')) {
+      return void res.status(400).json({error:'Select an active savings source.'});
+    }
+    try {
+      const transactionId = 'tx_goal_' + req.params.contributionId;
+      if (db.transactions.some(t => t.id === transactionId && t.userId === req.userId)) throw new Error('This debit is already recorded.');
+      const { entry, goal: next } = linkLegacyGoalFunding(goal, req.params.contributionId, accountId, transactionId);
+      const tx = goalFundingTransaction(next, entry, transactionId);
+      const ledgers = buildLedgerForTransaction(tx);
+      Object.assign(goal, next);
+      db.transactions.push(tx); db.ledgerEntries.push(...ledgers);
+      await saveDb(db);
+      res.json({goal});
+    } catch (err) { res.status(400).json({error:err instanceof Error ? err.message : 'Unable to record debit.'}); }
   });
 
   app.delete('/api/v1/goals/:id/contributions/:contributionId', requireAuth, async (req: AuthedRequest, res) => {

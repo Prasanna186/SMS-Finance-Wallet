@@ -658,6 +658,12 @@ export const api = {
     isFirestoreSession() ? firestoreDb.undoGoalFunding(id, contributionId)
       : request<{ goal: SavingsGoalRecord }>(`/api/v1/goals/${id}/contributions/${contributionId}`, { method: 'DELETE' }),
 
+  linkLegacyGoalFunding: (id: string, contributionId: string, accountId: string) =>
+    isFirestoreSession() ? firestoreDb.linkLegacyGoalFunding(id, contributionId, accountId)
+      : request<{ goal: SavingsGoalRecord }>(`/api/v1/goals/${id}/contributions/${contributionId}/debit`, {
+          method: 'POST', body: JSON.stringify({ accountId }),
+        }),
+
   deleteGoal: (id: string) =>
     isFirestoreSession()
       ? firestoreDb.deleteGoal(id)
