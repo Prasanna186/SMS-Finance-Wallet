@@ -1,5 +1,9 @@
-import { useId, type CSSProperties } from 'react';
+import { useId, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import type { AccountRecord } from '../../shared/types';
+import { cardUtilization } from '../../shared/cardUtilization';
+import { budgetProgressClip, budgetProgressGradient } from '../../shared/budgetProgressGradient';
+import { getNextMonthlyOccurrence } from '../../shared/financeEngine';
+import { formatInrFromPaise, formatShortDate } from '../lib/format';
 import { BankLogo, bankLogoForName } from './BankLogo';
 import './CreditCardFaces.css';
 
@@ -37,14 +41,50 @@ function NetworkMark({ network }: { network?: AccountRecord['cardNetwork'] }) {
   return <span className={'credit-face-network ' + (network === 'Visa' ? 'visa-mark' : '')}>{network}</span>;
 }
 
-export function CreditCardFaces({ accounts }: { accounts: AccountRecord[] }) {
-  const cards = accounts.filter(account => account.type === 'CREDIT_CARD' && !account.archived);
-  return <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-    {cards.map(card => {
-      const { color, ink } = cardInk(card.cardColor);
-      const logo = bankLogoForName(card.institution);
-      return <article key={card.id} aria-label={`${card.institution} ${card.cardVariant ?? 'credit card'}`}
-        className="credit-face" style={{ '--card-color': color, '--card-ink': ink } as CSSProperties}>
+function CreditCardFace({ card, hidden, dateFormat }: {
+  card: AccountRecord; hidden: boolean; dateFormat: 'DD/MM/YYYY' | 'YYYY-MM-DD';
+}) {
+  const [flipped, setFlipped] = useState(false);
+  const gesture = useRef<{ x: number; y: number } | null>(null);
+  const lastTap = useRef<{ time: number; x: number; y: number } | null>(null);
+  const { color, ink } = cardInk(card.cardColor);
+  const logo = bankLogoForName(card.institution);
+  const usage = cardUtilization(card.currentBalancePaise ?? card.openingBalancePaise, card.creditLimitPaise);
+  const due = card.dueDay && card.dueDay >= 1 && card.dueDay <= 31
+    ? getNextMonthlyOccurrence(card.dueDay).isoDate : null;
+  const money = (amount: number | null) => amount === null ? 'Not set' : formatInrFromPaise(amount, hidden);
+  function endGesture(event: PointerEvent<HTMLDivElement>) {
+    const start = gesture.current;
+    gesture.current = null;
+    if (!start) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) {
+      lastTap.current = null;
+      setFlipped(value => !value);
+    } else if (Math.hypot(dx, dy) < 12) {
+      const previous = lastTap.current;
+      const now = Date.now();
+      if (previous && now - previous.time < 350 && Math.hypot(start.x - previous.x, start.y - previous.y) < 32) {
+        lastTap.current = null;
+        setFlipped(value => !value);
+      } else lastTap.current = { time: now, ...start };
+    } else lastTap.current = null;
+  }
+  return <div className={'credit-card-flipper' + (flipped ? ' is-flipped' : '')} role="button" tabIndex={0}
+    aria-label={`${card.institution} ${card.cardVariant ?? 'credit card'}, ${flipped ? 'back' : 'front'}. Double tap, swipe horizontally, or press Enter to flip.`}
+    aria-pressed={flipped} title="Double tap or swipe to flip"
+    onPointerDown={event => {
+      if (event.button !== 0 || !event.isPrimary) return;
+      gesture.current = { x: event.clientX, y: event.clientY };
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }} onPointerUp={endGesture} onPointerCancel={() => { gesture.current = null; lastTap.current = null; }}
+    onClick={event => { if (event.detail === 0) setFlipped(value => !value); }}
+    onKeyDown={event => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setFlipped(value => !value); }
+    }} style={{ '--card-color': color, '--card-ink': ink } as CSSProperties}>
+    <div className="credit-card-rotator">
+      <article className="credit-face credit-face-front" aria-hidden={flipped}>
         <div className="credit-face-top">
           <div className="credit-face-bank"><BankLogo slug={logo?.slug} size={30}/><span>{card.institution}</span></div>
           <NetworkMark network={card.cardNetwork}/>
@@ -61,7 +101,34 @@ export function CreditCardFaces({ accounts }: { accounts: AccountRecord[] }) {
           <div className="credit-face-holder"><span>{card.name}</span></div>
           {card.validThru && <div className="credit-face-expiry"><small>Valid thru</small><span>{card.validThru}</span></div>}
         </div>
-      </article>;
-    })}
+      </article>
+      <article className="credit-face credit-face-back" aria-hidden={!flipped}>
+        <div className="credit-back-content">
+          <div className="credit-back-limits">
+            <div><small>Total limit</small><strong>{money(usage.limit)}</strong></div>
+            <div><small>Used limit</small><strong>{money(usage.outstanding)}</strong></div>
+          </div>
+          <div className="credit-back-progress" role="progressbar" aria-label="Credit limit used"
+            aria-valuenow={hidden || usage.percent === null ? undefined : Math.min(100, Math.round(usage.percent))}>
+            <div style={{ backgroundImage: budgetProgressGradient, clipPath: budgetProgressClip(hidden ? 0 : usage.percent ?? 0) }}/>
+          </div>
+          <div className="credit-back-stats">
+            <div><small>Available limit</small><strong>{money(usage.available)}</strong></div>
+            <div><small>Used</small><strong>{hidden ? '•••' : usage.percent === null ? '—' : `${Number(usage.percent.toFixed(1))}%`}</strong></div>
+            <div><small>Due date</small><strong>{due ? formatShortDate(due, dateFormat) : 'Not set'}</strong></div>
+          </div>
+        </div>
+        <div className="credit-back-stripe" aria-hidden="true"/>
+      </article>
+    </div>
+  </div>;
+}
+
+export function CreditCardFaces({ accounts, hidden = false, dateFormat = 'DD/MM/YYYY' }: {
+  accounts: AccountRecord[]; hidden?: boolean; dateFormat?: 'DD/MM/YYYY' | 'YYYY-MM-DD';
+}) {
+  const cards = accounts.filter(account => account.type === 'CREDIT_CARD' && !account.archived);
+  return <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    {cards.map(card => <CreditCardFace key={card.id} card={card} hidden={hidden} dateFormat={dateFormat}/>)}
   </div>;
 }

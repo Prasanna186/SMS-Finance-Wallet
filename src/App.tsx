@@ -1203,7 +1203,7 @@ export default function App() {
                         Insert Card <Plus size={18}/>
                       </button>
                     </div>
-                    <CreditCardFaces accounts={dashboard.accounts}/>
+                    <CreditCardFaces accounts={dashboard.accounts} hidden={hideBalances} dateFormat={user.preferences.dateFormat}/>
                     {showInsertCard && <InsertCardSheet onClose={() => setShowInsertCard(false)}
                       onSaved={loadWorkspaceData}/>}
                   </section>
