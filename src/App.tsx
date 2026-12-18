@@ -8,6 +8,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { androidAlerts, bankAlerts } from './lib/bankAlerts';
 import {
   Activity,
+  ArrowDownUp,
   ArrowLeftRight,
   Bell,
   Compass,
@@ -15,7 +16,6 @@ import {
   Landmark,
   FileText,
   House,
-  ListOrdered,
   LogOut,
   Menu,
   MessageSquareText,
@@ -115,7 +115,7 @@ const NAV_ITEMS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: 'dashboard', label: 'Dashboard', section: 'Overview', icon: House },
-  { id: 'transactions', label: 'Transactions', section: 'Overview', icon: ListOrdered },
+  { id: 'transactions', label: 'Transactions', section: 'Overview', icon: ArrowDownUp },
   { id: 'shared-expenses', label: 'Shared expenses', section: 'Money & Cards', icon: ArrowLeftRight },
   { id: 'accounts', label: 'Accounts & Transfers', section: 'Money & Cards', icon: ArrowLeftRight },
   { id: 'credit-cards', label: 'Credit Cards', section: 'Money & Cards', icon: CreditCard },
@@ -1374,7 +1374,7 @@ export default function App() {
         {(
           [
             { id: 'dashboard', label: 'Home', icon: House },
-            { id: 'transactions', label: 'Transactions', icon: ListOrdered },
+            { id: 'transactions', label: 'Transactions', icon: ArrowDownUp },
             null,
             { id: 'analytics', label: 'Insights', icon: Activity },
             { id: 'more', label: 'More', icon: Menu },
