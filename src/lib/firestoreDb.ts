@@ -1,4 +1,5 @@
 import { readWalletExtras, restoreWalletExtras } from './walletExtras';
+import { archiveLedgerTransaction, commitLedgerEdit, fingerprintDocument } from './financialWrites';
 import { validTransactionTime } from '../../shared/transactionTime';
 import { isCardNetwork } from '../../shared/cardNetworks';
 import { nextRecurringDate } from '../../shared/recurring.ts';
@@ -268,6 +269,26 @@ function toLedgerEntryDoc(entry: LedgerEntry): Record<string, unknown> {
   };
 }
 
+function transactionFromDoc(d: Record<string, unknown>, id: string, uid: string): TransactionRecord {
+  return {
+    id: String(d.id ?? id), userId: uid, accountId: String(d.accountId ?? ''),
+    toAccountId: typeof d.toAccountId === 'string' ? d.toAccountId : undefined,
+    transferGroupId: typeof d.transferGroupId === 'string' ? d.transferGroupId : undefined,
+    type: (d.type as TransactionRecord['type']) ?? 'EXPENSE', amountPaise: Number(d.amountPaise ?? 0),
+    currency: String(d.currency ?? 'INR'), date: String(d.date ?? ''),
+    time: typeof d.time === 'string' ? d.time : undefined,
+    categoryId: typeof d.categoryId === 'string' ? d.categoryId : undefined,
+    splits: Array.isArray(d.splits) ? d.splits as TransactionRecord['splits'] : undefined,
+    description: String(d.description ?? ''), merchant: String(d.merchant ?? ''),
+    paymentMethod: String(d.paymentMethod ?? 'UPI'),
+    referenceNumber: typeof d.referenceNumber === 'string' ? d.referenceNumber : undefined,
+    tags: Array.isArray(d.tags) ? d.tags.map(String) : [], notes: String(d.notes ?? ''),
+    source: (d.source as TransactionRecord['source']) ?? 'MANUAL',
+    isDuplicateWarning: typeof d.isDuplicateWarning === 'boolean' ? d.isDuplicateWarning : undefined,
+    createdAt: tsToIso(d.createdAt),
+  };
+}
+
 function toBudgetDoc(b: BudgetRecord, isCreate: boolean): Record<string, unknown> {
   const docData: Record<string, unknown> = {
     id: b.id,
@@ -489,7 +510,6 @@ export function subscribeToUserWorkspace(
   let debounceTimer: number | null = null;
   const triggerSync = () => {
     if (isAccountDeletionInProgress()) return;
-    if (Date.now() < suppressSnapshotUntil) return;
     if (debounceTimer !== null && typeof window !== 'undefined') {
       window.clearTimeout(debounceTimer);
     }
@@ -499,7 +519,8 @@ export function subscribeToUserWorkspace(
       onRemoteChange();
     };
     if (typeof window !== 'undefined') {
-      debounceTimer = window.setTimeout(fire, 350);
+      // A remote change arriving during a local write must still trigger a refresh.
+      debounceTimer = window.setTimeout(fire, Math.max(350, suppressSnapshotUntil - Date.now() + 50));
     } else {
       fire();
     }
@@ -662,30 +683,7 @@ async function ensureStoreLoaded(): Promise<{ uid: string; store: WalletDataStor
           : [],
         isDefault: Boolean(d.isDefault),
       })),
-      fetchSubcollectionDocs<TransactionRecord>(uid, 'transactions', (d, id) => ({
-        id: String(d.id ?? id),
-        userId: uid,
-        accountId: String(d.accountId ?? ''),
-        toAccountId: typeof d.toAccountId === 'string' ? d.toAccountId : undefined,
-        transferGroupId: typeof d.transferGroupId === 'string' ? d.transferGroupId : undefined,
-        type: (d.type as TransactionRecord['type']) ?? 'EXPENSE',
-        amountPaise: Number(d.amountPaise ?? 0),
-        currency: String(d.currency ?? 'INR'),
-        date: String(d.date ?? new Date().toISOString().slice(0, 10)),
-        time: typeof d.time === 'string' ? d.time : undefined,
-        categoryId: typeof d.categoryId === 'string' ? d.categoryId : undefined,
-        splits: Array.isArray(d.splits) ? (d.splits as TransactionRecord['splits']) : undefined,
-        description: String(d.description ?? ''),
-        merchant: String(d.merchant ?? ''),
-        paymentMethod: String(d.paymentMethod ?? 'UPI'),
-        referenceNumber: typeof d.referenceNumber === 'string' ? d.referenceNumber : undefined,
-        tags: Array.isArray(d.tags) ? d.tags.map(String) : [],
-        notes: String(d.notes ?? ''),
-        source: (d.source as TransactionRecord['source']) ?? 'MANUAL',
-        isDuplicateWarning:
-          typeof d.isDuplicateWarning === 'boolean' ? d.isDuplicateWarning : undefined,
-        createdAt: tsToIso(d.createdAt),
-      })),
+      fetchSubcollectionDocs<TransactionRecord>(uid, 'transactions', (d, id) => transactionFromDoc(d, id, uid)),
       fetchSubcollectionDocs<LedgerEntry>(uid, 'ledgerEntries', (d, id) => ({
         id: String(d.id ?? id),
         userId: uid,
@@ -1251,15 +1249,11 @@ export const firestoreDb = {
     if (acc.type === 'CREDIT_CARD') {
       const cardNotifs = evaluateCreditCardDueNotifications(store, uid);
       if (cardNotifs.length > 0) {
-        await commitOperationsInChunks(
-          uid,
-          cardNotifs.map(
-            (cn) => (batch: WriteBatch) =>
-              batch.set(doc(db, 'users', uid, 'notifications', cn.id), toNotificationDoc(cn, true))
-          ),
-          'notifications'
-        );
-        store.notifications.unshift(...cardNotifs);
+        try {
+          await commitOperationsInChunks(uid, cardNotifs.map((cn) => (batch: WriteBatch) =>
+            batch.set(doc(db, 'users', uid, 'notifications', cn.id), toNotificationDoc(cn, true))), 'notifications');
+          store.notifications.unshift(...cardNotifs);
+        } catch (error) { console.warn('Card notification could not be saved.', error); }
       }
     }
     const updated = computeAccountBalances(store, uid).find((a) => a.id === acc.id)!;
@@ -1286,8 +1280,9 @@ export const firestoreDb = {
     }>
   ): Promise<{ account: AccountRecord }> {
     const { uid, store } = await ensureStoreLoaded();
-    const acc = store.accounts.find((a) => a.id === id && a.userId === uid);
-    if (!acc) throw new Error('Account not found.');
+    const existing = store.accounts.find((a) => a.id === id && a.userId === uid);
+    if (!existing) throw new Error('Account not found.');
+    const acc = { ...existing };
 
     const patch: Record<string, unknown> = {
       updatedAt: serverTimestamp(),
@@ -1407,6 +1402,7 @@ export const firestoreDb = {
       handleFirestoreError(error, OperationType.UPDATE, path);
     }
 
+    store.accounts = store.accounts.map(account => account.id === id ? acc : account);
     if (acc.type === 'CREDIT_CARD') {
       const cardNotifs = evaluateCreditCardDueNotifications(store, uid);
       if (cardNotifs.length > 0) {
@@ -1836,8 +1832,10 @@ export const firestoreDb = {
     }>
   ): Promise<{ transaction: TransactionRecord }> {
     const { uid, store } = await ensureStoreLoaded();
-    const tx = store.transactions.find((t) => t.id === id && t.userId === uid);
-    if (!tx) throw new Error('Transaction not found.');
+    const original = await getDocFromServer(doc(db, 'users', uid, 'transactions', id));
+    if (!original.exists() || original.data().userId !== uid) throw new Error('Transaction not found.');
+    const originalData = fingerprintDocument(original.data());
+    const tx = transactionFromDoc(original.data(), id, uid);
     if (tx.type === 'GOAL_FUNDING') throw new Error('Manage goal funding from the Goals screen.');
 
     const patch: Record<string, unknown> = {
@@ -1961,9 +1959,6 @@ export const firestoreDb = {
       patch.tags = tx.tags;
     }
 
-    const oldLedgers = store.ledgerEntries.filter(
-      (l) => l.transactionId === tx.id && l.userId === uid
-    );
     const newLedgers = buildLedgerForTransaction(tx);
 
     const budgetNotifs =
@@ -1971,52 +1966,28 @@ export const firestoreDb = {
         ? evaluateBudgetLimitNotifications(store, uid, { monthKey: tx.date.slice(0, 7) })
         : [];
 
-    const ops: Array<(batch: WriteBatch) => void> = [
-      (b) => b.update(doc(db, 'users', uid, 'transactions', tx.id), patch),
-      ...oldLedgers.map(
-        (l) => (b: WriteBatch) => b.delete(doc(db, 'users', uid, 'ledgerEntries', l.id))
-      ),
-      ...newLedgers.map(
-        (nl) => (b: WriteBatch) =>
-          b.set(doc(db, 'users', uid, 'ledgerEntries', nl.id), toLedgerEntryDoc(nl))
-      ),
-      ...budgetNotifs.map(
-        (bn) => (b: WriteBatch) =>
-          b.set(doc(db, 'users', uid, 'notifications', bn.id), toNotificationDoc(bn, true))
-      ),
-    ];
-
-    await commitOperationsInChunks(uid, ops, `transactions/${tx.id}`);
-
-    store.ledgerEntries = store.ledgerEntries.filter((l) => l.transactionId !== tx.id);
-    store.ledgerEntries.push(...newLedgers);
-    if (budgetNotifs.length > 0) {
-      store.notifications.unshift(...budgetNotifs);
+    markLocalFirestoreWrite();
+    await commitLedgerEdit(db, uid, id, originalData, patch,
+      newLedgers.map(ledger => ({ id: ledger.id, data: toLedgerEntryDoc(ledger) })));
+    clearFirestoreCache();
+    // Notification delivery must not turn a committed financial edit into a reported failure.
+    if (budgetNotifs.length) {
+      try {
+        await commitOperationsInChunks(uid, budgetNotifs.map(bn => (b: WriteBatch) =>
+          b.set(doc(db, 'users', uid, 'notifications', bn.id), toNotificationDoc(bn, true))), 'notifications');
+      } catch (error) { console.warn('Budget notification could not be saved.', error); }
     }
     return { transaction: tx };
   },
 
   async deleteTransaction(id: string): Promise<{ deleted: boolean }> {
-    const { uid, store } = await ensureStoreLoaded();
-    const tx = store.transactions.find((t) => t.id === id && t.userId === uid);
-    if (!tx) throw new Error('Transaction not found.');
-    if (tx.type === 'GOAL_FUNDING') throw new Error('Undo this funding from the Goals screen.');
-
-    const linkedLedgers = store.ledgerEntries.filter(
-      (l) => l.transactionId === id && l.userId === uid
-    );
-    const active = doc(db, 'users', uid, 'transactions', id);
-    const archived = doc(db, 'users', uid, 'transactions', 'recycle_' + id);
-    await runTransaction(db, async batch => {
-      const current = await batch.get(active);
-      if (!current.exists() || (await batch.get(archived)).exists()) throw new Error('Refresh the ledger before deleting.');
-      batch.set(archived, { ...current.data(), id: archived.id, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
-      batch.delete(active);
-      for (const entry of linkedLedgers) batch.delete(doc(db, 'users', uid, 'ledgerEntries', entry.id));
-    });
-    (store.recycled ??= []).push(tx);
-    store.transactions = store.transactions.filter((t) => t.id !== id);
-    store.ledgerEntries = store.ledgerEntries.filter((l) => l.transactionId !== id);
+    const uid = requireUid();
+    const original = await getDocFromServer(doc(db, 'users', uid, 'transactions', id));
+    if (!original.exists() || original.data().userId !== uid) throw new Error('Transaction not found.');
+    if (original.data().type === 'GOAL_FUNDING') throw new Error('Undo this funding from the Goals screen.');
+    const originalData = fingerprintDocument(original.data());
+    await archiveLedgerTransaction(db, uid, id, originalData);
+    clearFirestoreCache();
     return { deleted: true };
   },
 
@@ -3045,6 +3016,9 @@ export const firestoreDb = {
   },
 
   async restoreBackup(rawBundle: unknown, restorePreferences = false): Promise<WorkspaceRestoreSummary> {
+    // Restores merge against confirmed server state and may span multiple batches.
+    await this.verifyCloudData();
+    clearFirestoreCache();
     const { uid, store } = await ensureStoreLoaded();
     const user = store.users.find((u) => u.id === uid);
     if (!user) throw new Error('User profile not found.');
@@ -3122,12 +3096,22 @@ export const firestoreDb = {
       ops.push((b) => b.set(doc(db, 'users', uid, 'recurringPayments', r.id), toRecurringDoc(r, true)));
     }
 
-    await commitOperationsInChunks(uid, ops, 'backupRestore', 100);
+    try {
+      await commitOperationsInChunks(uid, ops, 'backupRestore', 100);
+    } catch (error) {
+      clearFirestoreCache();
+      throw new Error('Restore may be partially complete. Reconnect and retry to merge the remaining records.', { cause: error });
+    }
     let restoredSharedExpenses = 0;
     if (clean.walletExtras) {
-      const before = await readWalletExtras(uid);
-      const after = await restoreWalletExtras(uid, clean.walletExtras, restorePreferences);
-      restoredSharedExpenses = Math.max(0, after.sharedExpenses.length - before.sharedExpenses.length);
+      try {
+        const before = await readWalletExtras(uid);
+        const after = await restoreWalletExtras(uid, clean.walletExtras, restorePreferences);
+        restoredSharedExpenses = Math.max(0, after.sharedExpenses.length - before.sharedExpenses.length);
+      } catch (error) {
+        clearFirestoreCache();
+        throw new Error('Wallet records were merged, but additional settings could not be restored. Retry the restore.', { cause: error });
+      }
     }
 
     let preferencesRestored = false;

@@ -640,3 +640,6 @@ html[data-wallet-density="compact"] .fw-card.p-5 {
   border-radius: 12px;
   padding: .625rem .75rem;
 }
+.transaction-sheet.cloud-sync-dialog {
+  width: min(22rem, calc(100% - 2rem)); padding: 1rem; border-radius: 16px;
+}

@@ -75,7 +75,13 @@ export function InsertCardSheet({ onClose, onSaved, editing }: {
         statementDay: Number(statementDay), dueDay: Number(dueDay) };
       if (editing) {
         await api.updateAccount(editing.id, details);
-        if (available !== null) await api.reconcileAccount(editing.id, -(limitPaise - availablePaise) / 100);
+        if (available !== null) {
+          try { await api.reconcileAccount(editing.id, -(limitPaise - availablePaise) / 100); }
+          catch (err) {
+            await onSaved();
+            throw new Error('Card details were saved, but the balance adjustment failed. Please retry the adjustment.', { cause: err });
+          }
+        }
       } else {
         await api.createAccount({ ...details, type: 'CREDIT_CARD',
           openingBalanceInr: -(limitPaise - availablePaise) / 100, includeInTotals: true });

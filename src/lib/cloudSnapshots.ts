@@ -12,9 +12,13 @@ function uidForSnapshots(): string {
 }
 
 const preferenceKey = (uid: string) => `wallet-cloud-snapshots:${uid}`;
+const failureKey = (uid: string) => `wallet-cloud-snapshot-error:${uid}`;
 const inFlight = new Map<string, Promise<void>>();
+export function lastCloudSnapshotError(uid: string): string | null {
+  try { return localStorage.getItem(failureKey(uid)); } catch { return null; }
+}
 export function cloudSnapshotsEnabled(uid: string): boolean {
-  return localStorage.getItem(preferenceKey(uid)) === 'enabled';
+  try { return localStorage.getItem(preferenceKey(uid)) === 'enabled'; } catch { return false; }
 }
 export function setCloudSnapshotsEnabled(uid: string, enabled: boolean): void {
   if (enabled) localStorage.setItem(preferenceKey(uid), 'enabled');
@@ -25,7 +29,14 @@ export function createCloudSnapshot(): Promise<void> {
   const uid = uidForSnapshots();
   const current = inFlight.get(uid);
   if (current) return current;
-  const task = saveCloudSnapshot(uid).finally(() => inFlight.delete(uid));
+  const task = saveCloudSnapshot(uid).then(() => {
+    try { localStorage.removeItem(failureKey(uid)); } catch { /* Storage unavailable. */ }
+    window.dispatchEvent(new Event('wallet-cloud-snapshot-status'));
+  }).catch(error => {
+    try { localStorage.setItem(failureKey(uid), error instanceof Error ? error.message : 'Cloud snapshot failed.'); } catch { /* Storage unavailable. */ }
+    window.dispatchEvent(new Event('wallet-cloud-snapshot-status'));
+    throw error;
+  }).finally(() => inFlight.delete(uid));
   inFlight.set(uid, task);
   return task;
 }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { collection, deleteDoc, doc, getDoc, getDocFromServer, getDocs, getDocsFromServer, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { archiveLedgerTransaction, commitLedgerEdit, fingerprintDocument } from '../src/lib/financialWrites.ts';
 
 // A demo project ID keeps these tests isolated from any live Firebase project.
 const projectId = 'demo-wallet-security';
@@ -25,6 +26,33 @@ after(async () => { await env?.cleanup(); });
 const signedIn = (uid, verified = true) => env.authenticatedContext(uid, {
   email: `${uid}@example.com`, email_verified: verified,
 }).firestore();
+
+test('financial edits reject stale data and archive the transaction with its ledger', async () => {
+  const db = signedIn('alice');
+  const txRef = doc(db, 'users/alice/transactions/tx1');
+  const ledger = (id, amount) => ({ id, userId: 'alice', transactionId: 'tx1', accountId: 'acc1',
+    debitPaise: amount, creditPaise: 0, date: '2026-12-18', entryKind: 'EXPENSE', memo: 'Expense', createdAt: serverTimestamp() });
+  await setDoc(txRef, { id: 'tx1', userId: 'alice', accountId: 'acc1', type: 'EXPENSE', amountPaise: 100,
+    currency: 'INR', date: '2026-12-18', description: 'Coffee', merchant: 'Cafe', paymentMethod: 'UPI',
+    tags: [], notes: '', source: 'MANUAL', createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+  await setDoc(doc(db, 'users/alice/ledgerEntries/led1'), ledger('led1', 100));
+  const original = fingerprintDocument((await getDocFromServer(txRef)).data());
+  await updateDoc(txRef, { description: 'Changed elsewhere', updatedAt: serverTimestamp() });
+  await assert.rejects(commitLedgerEdit(db, 'alice', 'tx1', original,
+    { amountPaise: 200, updatedAt: serverTimestamp() }, [{ id: 'led2', data: ledger('led2', 200) }]), /changed/);
+  assert.equal((await getDocFromServer(doc(db, 'users/alice/ledgerEntries/led1'))).data().debitPaise, 100);
+  const fresh = fingerprintDocument((await getDocFromServer(txRef)).data());
+  await commitLedgerEdit(db, 'alice', 'tx1', fresh, { amountPaise: 200, updatedAt: serverTimestamp() },
+    [{ id: 'led2', data: ledger('led2', 200) }]);
+  assert.equal((await getDocFromServer(txRef)).data().amountPaise, 200);
+  assert.equal((await getDocFromServer(doc(db, 'users/alice/ledgerEntries/led1'))).exists(), false);
+  assert.equal((await getDocFromServer(doc(db, 'users/alice/ledgerEntries/led2'))).data().debitPaise, 200);
+  const edited = fingerprintDocument((await getDocFromServer(txRef)).data());
+  await archiveLedgerTransaction(db, 'alice', 'tx1', edited);
+  assert.equal((await getDocFromServer(txRef)).exists(), false);
+  assert.equal((await getDocFromServer(doc(db, 'users/alice/transactions/recycle_tx1'))).exists(), true);
+  assert.equal((await getDocFromServer(doc(db, 'users/alice/ledgerEntries/led2'))).exists(), false);
+});
 
 test('card networks and month-end billing days are owner-only and validated', async () => {
   const alice = signedIn('alice'), bob = signedIn('bob');

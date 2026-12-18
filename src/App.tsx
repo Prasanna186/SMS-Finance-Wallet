@@ -143,6 +143,7 @@ export default function App() {
   const walletExtras = useWalletExtras(user && !user.isDemo ? user.id : undefined);
   const [loanSyncRevision, setLoanSyncRevision] = useState(0);
   const [workspaceSync, setWorkspaceSync] = useState<{ uid: string; status: WorkspaceSyncStatus }>();
+  const [syncAttempt, setSyncAttempt] = useState(0);
   const [pendingAlerts, setPendingAlerts] = useState(0);
   useEffect(() => {
     if (!androidAlerts) return;
@@ -381,7 +382,7 @@ export default function App() {
     return api.subscribeRealtimeSync(() => {
       void loadWorkspaceRef.current();
     }, status => setWorkspaceSync({ uid, status }), () => setLoanSyncRevision(n => n + 1));
-  }, [user?.id]);
+  }, [user?.id, syncAttempt]);
 
   const cloudReady = workspaceSync?.uid === user?.id && workspaceSync?.status === 'connected';
   useEffect(() => {
@@ -1117,7 +1118,8 @@ export default function App() {
           {/* Content Area */}
           <PullRefresh refresh={async () => { api.refreshCloudCache(); await loadWorkspaceData(); }}>
           <main className={'mx-auto w-full max-w-7xl flex-1 px-3.5 py-4 sm:p-8 ' + (activeTab === 'dashboard' ? 'pb-36 sm:pb-36 lg:pb-24' : 'pb-24 lg:pb-8')}>
-            <WorkspaceSyncIndicator status={workspaceSync?.uid === user.id ? workspaceSync.status : undefined}/>
+            <WorkspaceSyncIndicator uid={user.id} onRestored={loadWorkspaceData} status={workspaceSync?.uid === user.id ? workspaceSync.status : undefined}
+              onRetry={() => { setWorkspaceSync({ uid: user.id, status: 'connecting' }); setSyncAttempt(n => n + 1); }}/>
             {loadError && (
               <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#DC2626]/25 bg-[#DC2626]/8 px-4 py-3 text-sm text-[#DC2626] dark:border-[#F87171]/30 dark:bg-[#F87171]/10 dark:text-[#F87171]">
                 <span>{loadError}</span>
