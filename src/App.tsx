@@ -203,6 +203,24 @@ export default function App() {
   }, [user?.id]);
   useEffect(() => { window.scrollTo(0, 0); }, [activeTab]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const moreCloseRef = useRef<HTMLButtonElement>(null);
+  const moreTriggerRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    moreCloseRef.current?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMoreMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previousOverflow;
+      moreTriggerRef.current?.focus();
+    };
+  }, [moreMenuOpen]);
 
   const [analyticsRange, setAnalyticsRange] = useState<TimeRangePreset>('3m');
 
@@ -893,6 +911,54 @@ export default function App() {
           )}
         </AnimatePresence>
 
+        {/* More opens its own right-side menu on mobile. */}
+        <AnimatePresence>
+          {moreMenuOpen && <div className="no-print fixed inset-0 z-[60] lg:hidden">
+            <motion.button type="button" aria-label="Close More menu" onClick={()=>setMoreMenuOpen(false)}
+              initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}
+              className="absolute inset-0 bg-[#08111F]/50"/>
+            <motion.aside role="dialog" aria-modal="true" aria-labelledby="more-menu-title"
+              onKeyDown={event=>{
+                if (event.key !== 'Tab') return;
+                const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not([disabled])'));
+                const first = buttons[0], last = buttons[buttons.length-1];
+                if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+                else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+              }}
+              initial={{x:'100%'}} animate={{x:0}} exit={{x:'100%'}}
+              transition={{type:'spring',stiffness:360,damping:34}}
+              className="absolute inset-y-0 right-0 flex w-72 max-w-[85vw] flex-col border-l border-[var(--fw-border)] bg-[var(--fw-surface)] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl">
+              <div className="mb-3 flex items-center justify-between border-b border-[var(--fw-border)] pb-3">
+                <h2 id="more-menu-title" className="text-lg font-semibold">More</h2>
+                <button ref={moreCloseRef} type="button" aria-label="Close More menu" onClick={()=>setMoreMenuOpen(false)}
+                  className="grid size-9 place-items-center rounded-xl text-[var(--fw-text-muted)] hover:bg-[var(--fw-secondary-soft)]"><X size={19}/></button>
+              </div>
+              <nav aria-label="More sections" className="no-scrollbar flex-1 space-y-4 overflow-y-auto">
+                {NAV_SECTIONS.map(section=>{
+                  const items = NAV_ITEMS.filter(item=>item.section===section &&
+                    !['dashboard','transactions','reports','goals'].includes(item.id));
+                  if (!items.length) return null;
+                  return <div key={section}>
+                    <p className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--fw-text-muted)]">{section}</p>
+                    {items.map(item=>{
+                      const Icon = item.icon;
+                      return <button key={item.id} type="button" aria-current={activeTab===item.id?'page':undefined}
+                        onClick={()=>{
+                          setInsightFilterIds(null); setTxCategoryFilter(null);
+                          setActiveTab(item.id); setMoreMenuOpen(false);
+                        }}
+                        className={'flex min-h-11 w-full items-center gap-3 rounded-xl px-2 text-left text-sm font-medium ' +
+                          (activeTab===item.id?'bg-[var(--fw-secondary-soft)] text-[var(--fw-secondary)]':'hover:bg-[var(--fw-secondary-soft)] text-[var(--fw-text)]')}>
+                        <Icon className="size-5 shrink-0"/>{item.label}
+                      </button>;
+                    })}
+                  </div>;
+                })}
+              </nav>
+            </motion.aside>
+          </div>}
+        </AnimatePresence>
+
         {/* Main Viewport */}
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Top Bar */}
@@ -1376,9 +1442,10 @@ export default function App() {
               key={item.id}
               type="button"
               aria-current={isCurrent && item.id !== 'more' ? 'page' : undefined}
-              aria-expanded={item.id === 'more' ? mobileMenuOpen : undefined}
+              ref={item.id === 'more' ? moreTriggerRef : undefined}
+              aria-expanded={item.id === 'more' ? moreMenuOpen : undefined}
               onClick={() => {
-                if (item.id === 'more') return setMobileMenuOpen(true);
+                if (item.id === 'more') return setMoreMenuOpen(true);
                 if (item.id !== 'transactions') {
                   setInsightFilterIds(null);
                   setTxCategoryFilter(null);
