@@ -5,7 +5,6 @@ import {
   Copy,
   Edit3,
   Filter,
-  MoreHorizontal,
   Plus,
   Search,
   Trash2,
@@ -211,6 +210,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const deleteDialog = useRef<HTMLDialogElement>(null);
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+
+  function requestDelete(id: string) {
+    setPendingDelete(id);
+    deleteDialog.current?.showModal();
+  }
 
   useEffect(() => {
     setCategoryFilter(initialCategoryId ?? '');
@@ -441,7 +447,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                   : categories.find(c => c.id === tx.categoryId)?.name ?? 'Uncategorized';
                 const time = formatTransactionTime(tx.date, tx.createdAt, timezone);
                 return <div key={tx.id} className="transaction-mobile-card">
-                  <SwipeRow compact disabled={!!busyId} edit={() => onEdit(tx)} remove={() => void handleDelete(tx.id)}>
+                  <SwipeRow compact reverseActions disabled={!!busyId} edit={() => onEdit(tx)} remove={() => requestDelete(tx.id)}>
                     <div className="flex items-start gap-2.5 p-3">
                       <CategoryIcon name={categoryName} color={categories.find(c => c.id === tx.categoryId)?.color}/>
                       <div className="min-w-0 flex-1 space-y-1">
@@ -459,19 +465,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                           <span className="truncate" title={accountName}>{accountName}</span>
                           {tx.paymentMethod && <span className="shrink-0">{tx.paymentMethod}</span>}
                         </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-medium text-[var(--fw-text)]">{categoryName}</span>
-                          <details className="text-xs">
-                            <summary aria-label="Transaction actions" className="grid size-7 cursor-pointer list-none place-items-center rounded-full text-[var(--fw-text-muted)] hover:bg-[var(--fw-secondary-soft)] [&::-webkit-details-marker]:hidden">
-                              <MoreHorizontal size={17}/>
-                            </summary>
-                            <div className="mt-1 flex flex-wrap justify-end gap-2 text-[var(--fw-secondary)]">
-                              <button type="button" disabled={!!busyId} onClick={() => onEdit(tx)}>Edit</button>
-                              {tx.type !== 'ADJUSTMENT' && <button type="button" disabled={!!busyId} onClick={() => void handleDuplicate(tx)}>Duplicate</button>}
-                              <button type="button" disabled={!!busyId} className="fw-text-expense" onClick={() => void handleDelete(tx.id)}>Recycle</button>
-                            </div>
-                          </details>
-                        </div>
+                        <div className="text-xs font-medium text-[var(--fw-text)]">{categoryName}</div>
                       </div>
                     </div>
                   </SwipeRow>
@@ -579,7 +573,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                             <button
                               type="button"
                               disabled={!!busyId}
-                              onClick={() => handleDelete(tx.id)}
+                              onClick={() => requestDelete(tx.id)}
                               title="Move to recycle bin"
                               className="rounded-[8px] p-1.5 text-[#64748B] hover:bg-[#DC2626]/10 hover:text-[#DC2626] disabled:opacity-40 dark:text-[#A4B1C4] dark:hover:bg-[#F87171]/15 dark:hover:text-[#F87171]"
                             >
@@ -597,6 +591,19 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         )}
       </div>
 
+      <dialog ref={deleteDialog} aria-labelledby="delete-transaction-title" onClose={() => setPendingDelete(null)}
+        className="fixed inset-0 m-auto w-[min(18rem,calc(100%-2rem))] rounded-2xl border border-[var(--fw-border)] bg-[var(--fw-surface)] p-4 text-[var(--fw-text)] shadow-xl backdrop:bg-black/35">
+        <h2 id="delete-transaction-title" className="text-base font-semibold">Delete transaction?</h2>
+        <p className="mt-1 text-sm text-[var(--fw-text-muted)]">This will move it to the recycle bin.</p>
+        <div className="mt-4 flex justify-end gap-2">
+          <button type="button" className="rounded-lg border border-[var(--fw-border)] px-3 py-1.5 text-sm" onClick={() => deleteDialog.current?.close()}>Cancel</button>
+          <button type="button" className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white" onClick={() => {
+            const id = pendingDelete;
+            deleteDialog.current?.close();
+            if (id) void handleDelete(id);
+          }}>Delete</button>
+        </div>
+      </dialog>
     </div>
   );
 };

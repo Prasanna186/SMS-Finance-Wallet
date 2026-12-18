@@ -17,8 +17,8 @@ export function CategoryIcon({name, color}: {name: string; color?: string}) {
   </span>;
 }
 
-export function SwipeRow({children, edit, remove, disabled, compact=false}: {
-  children: ReactNode; edit: () => void; remove: () => void; disabled: boolean; compact?: boolean;
+export function SwipeRow({children, edit, remove, disabled, compact=false, reverseActions=false}: {
+  children: ReactNode; edit: () => void; remove: () => void; disabled: boolean; compact?: boolean; reverseActions?: boolean;
 }) {
   const pointer = useRef<{id:number; x:number; y:number; horizontal:boolean} | null>(null);
   const suppressTap = useRef(false);
@@ -30,12 +30,20 @@ export function SwipeRow({children, edit, remove, disabled, compact=false}: {
     setOpen(false);
   }
   const shift = open ? -104 : offset;
-  return <div className="relative overflow-hidden" onKeyDown={e=>{ if(e.key==='Escape') close(); }}>
+  return <div className="relative overflow-hidden" tabIndex={reverseActions && !disabled ? 0 : undefined}
+    role={reverseActions ? 'group' : undefined} aria-label={reverseActions ? 'Transaction. Left arrow to edit, right arrow to delete.' : undefined}
+    onKeyDown={e=>{
+      if(e.key==='Escape') close();
+      if (reverseActions && !disabled && (e.key==='ArrowLeft' || e.key==='ArrowRight')) {
+        e.preventDefault();
+        if (e.key==='ArrowLeft') edit(); else remove();
+      }
+    }}>
     {open && <button type="button" disabled={disabled}
       className="absolute inset-y-0 right-0 w-[104px] bg-red-600 text-sm font-semibold text-white"
       onClick={()=>{close();remove();}}>Recycle</button>}
-    {!open && !!offset && <div aria-hidden className={'absolute inset-0 flex items-center px-3 text-xs font-semibold text-white '+(offset>0?'bg-blue-600':'justify-end bg-red-600')}>
-      {offset>0?'Edit':'Recycle'}
+    {!open && !!offset && <div aria-hidden className={'absolute inset-0 flex items-center px-3 text-xs font-semibold text-white '+(offset>0 ? (reverseActions?'bg-red-600':'bg-blue-600') : (reverseActions?'justify-end bg-blue-600':'justify-end bg-red-600'))}>
+      {offset>0 ? (reverseActions?'Delete':'Edit') : (reverseActions?'Edit':'Recycle')}
     </div>}
     <div className={'relative select-none bg-white dark:bg-[#101C2E] '+(compact?'':'space-y-2 p-3')}
       style={{touchAction:'pan-y', transform:'translateX('+shift+'px)', cursor:offset?'grabbing':'grab'}}
@@ -67,6 +75,11 @@ export function SwipeRow({children, edit, remove, disabled, compact=false}: {
         const wasOpen=open;
         close();
         if (disabled || wasOpen) return;
+        if (reverseActions) {
+          if (action==='edit') remove();
+          if (action==='recycle') edit();
+          return;
+        }
         if (action==='edit') edit();
         if (action==='recycle') setOpen(true);
       }}
