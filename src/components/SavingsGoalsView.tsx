@@ -115,13 +115,15 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
           </div>
           {p.remaining>0 && <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm">{p.days>0?money(p.monthly)+' / month':'Target outstanding'}</span>
-            <button className="fw-btn-primary min-h-11 px-3 text-sm" onClick={()=>open({kind:'deposit',goal:g})}>Add funds</button>
+            <button type="button" aria-label={'Add funds to ' + g.name} title="Add funds"
+              className="grid size-8 shrink-0 place-items-center rounded-full border border-[var(--fw-border)] bg-[var(--fw-secondary-soft)] text-[var(--fw-secondary)] hover:brightness-95"
+              onClick={()=>open({kind:'deposit',goal:g})}><Plus size={16}/></button>
           </div>}
-          <details className="group border-t border-slate-400/20 pt-2 text-sm">
-            <summary className="flex cursor-pointer list-none items-center justify-center gap-2 py-1.5 [&::-webkit-details-marker]:hidden">
+          <details className="group border-t border-slate-400/20 pt-1 text-sm">
+            <summary className="flex cursor-pointer list-none items-center justify-center gap-1.5 py-0.5 text-xs [&::-webkit-details-marker]:hidden">
               <span>History ({g.contributions.length})</span>
-              <span aria-hidden="true" className="flex size-7 flex-col items-center justify-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] transition-transform group-open:rotate-180">
-                <ChevronDown size={14} className="-mb-2"/><ChevronDown size={14}/>
+              <span aria-hidden="true" className="flex size-5 flex-col items-center justify-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] transition-transform group-open:rotate-180">
+                <ChevronDown size={11} className="-mb-1.5"/><ChevronDown size={11}/>
               </span>
             </summary>
             {g.contributions.map(c=><div className="flex justify-between gap-2 border-t border-slate-400/20 py-3" key={c.id}>
