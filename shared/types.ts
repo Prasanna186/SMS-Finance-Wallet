@@ -13,6 +13,7 @@ export type TransactionType =
   | 'TRANSFER'
   | 'REFUND'
   | 'CREDIT_CARD_PAYMENT'
+  | 'GOAL_FUNDING'
   | 'ADJUSTMENT';
 
 export type CategoryKind = 'INCOME' | 'EXPENSE';
@@ -257,6 +258,7 @@ export interface SavingsGoalContribution {
   id: string;
   goalId: string;
   accountId: string;
+  transactionId?: string;
   amountPaise: number;
   date: string;
   time?: string;

@@ -1,4 +1,4 @@
-import type { SavingsGoalRecord, SavingsGoalContribution } from './types.ts';
+import type { SavingsGoalRecord, SavingsGoalContribution, TransactionRecord } from './types.ts';
 import { validTransactionTime } from './transactionTime.ts';
 
 export const GOAL_PAYMENT_METHODS = ['UPI', 'Debit Card', 'Bank Transfer', 'Cash', 'Net Banking', 'Other'] as const;
@@ -17,6 +17,23 @@ export function goalContributionDetails(input: { date?: unknown; time?: unknown;
   return { date, ...(time ? { time } : {}), ...(typeof method === 'string' ? { paymentMethod: method } : {}) };
 }
 
+export function goalFundingTransaction(goal: SavingsGoalRecord, entry: SavingsGoalContribution, transactionId: string): TransactionRecord {
+  return {
+    id: transactionId, userId: goal.userId, accountId: entry.accountId, type: 'GOAL_FUNDING',
+    amountPaise: entry.amountPaise, currency: 'INR', date: entry.date,
+    ...(entry.time ? { time: entry.time } : {}), description: `Goal funding: ${goal.name}`.slice(0, 300),
+    merchant: goal.name.slice(0, 160), paymentMethod: entry.paymentMethod || 'Other',
+    tags: ['Goal funding'], notes: '', source: 'MANUAL', createdAt: new Date().toISOString(),
+  };
+}
+
+export function removeGoalFunding(goal: SavingsGoalRecord, contributionId: string) {
+  const entry = goal.contributions.find(c => c.id === contributionId && c.transactionId);
+  if (!entry || goal.savedAmountPaise < entry.amountPaise) throw new Error('Funded contribution not found.');
+  return { entry, goal: { ...goal, savedAmountPaise: goal.savedAmountPaise - entry.amountPaise,
+    contributions: goal.contributions.filter(c => c.id !== contributionId) } };
+}
+
 export function goalPlan(target:number, saved:number, deadline:string, today:string) {
   const remaining = Math.max(0,target-saved);
   const days = Math.round((Date.parse(deadline)-Date.parse(today))/86400000);
@@ -33,6 +50,19 @@ export function goalError(name:string, target:number, saved:number, date:string,
   if (!Number.isSafeInteger(saved) || saved<0 || saved>target) return 'Starting savings must be between zero and the target.';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) ||
       new Date(date).toISOString().slice(0,10)!==date || date<today) return 'Choose a valid deadline today or later.';
+}
+
+export function updatedGoalDetails(goal: SavingsGoalRecord, payload: {
+  name: string; goalType: SavingsGoalRecord['goalType']; targetAmountInr: number; targetDate: string;
+}, today: string) {
+  const name = String(payload.name ?? '').trim();
+  const targetAmountPaise = Math.round(Number(payload.targetAmountInr) * 100);
+  const kinds = ['EMERGENCY_FUND','LAPTOP','VACATION','VEHICLE','EDUCATION','HOME','GENERAL'];
+  if (!kinds.includes(payload.goalType)) throw new Error('Choose a valid goal icon.');
+  const invalid = goalError(name, targetAmountPaise, goal.savedAmountPaise, payload.targetDate,
+    payload.targetDate === goal.targetDate && goal.targetDate < today ? goal.targetDate : today);
+  if (invalid) throw new Error(invalid);
+  return { name, goalType: payload.goalType, targetAmountPaise, targetDate: payload.targetDate };
 }
 
 export function recordSavings(goal:SavingsGoalRecord, entry:SavingsGoalContribution) {

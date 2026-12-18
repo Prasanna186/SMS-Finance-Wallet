@@ -46,6 +46,31 @@ test('transaction times are optional, validated and owner-only', async () => {
   await assertFails(updateDoc(doc(bob, path), { time: '10:00', updatedAt: serverTimestamp() }));
 });
 
+test('goal edits preserve owner access and cannot reduce the target below savings', async () => {
+  const alice = signedIn('alice'), bob = signedIn('bob');
+  const ref = doc(alice, 'users/alice/goals/goal1');
+  const goal = { id:'goal1', userId:'alice', name:'Bike', goalType:'VEHICLE',
+    targetAmountPaise:20000, savedAmountPaise:10000, targetDate:'2027-12-01', contributions:[],
+    createdAt:serverTimestamp(), updatedAt:serverTimestamp() };
+  await assertSucceeds(setDoc(ref, goal));
+  await assertSucceeds(updateDoc(ref, {name:'Motorbike', targetAmountPaise:30000, updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(ref, {targetAmountPaise:9999, updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(doc(bob, 'users/alice/goals/goal1'), {name:'Other', updatedAt:serverTimestamp()}));
+});
+
+test('goal funding debits and transactions remain owner-only', async () => {
+  const alice = signedIn('alice'), bob = signedIn('bob');
+  const tx = { id: 'txgoal', userId: 'alice', accountId: 'acc1', type: 'GOAL_FUNDING', amountPaise: 10000,
+    currency: 'INR', date: '2026-12-18', description: 'Goal funding: Bike', merchant: 'Bike', paymentMethod: 'UPI',
+    tags: ['Goal funding'], notes: '', source: 'MANUAL', createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
+  const ledger = { id: 'goal_txgoal', userId: 'alice', transactionId: 'txgoal', accountId: 'acc1',
+    debitPaise: 10000, creditPaise: 0, date: '2026-12-18', entryKind: 'GOAL_FUNDING', memo: 'Goal funding', createdAt: serverTimestamp() };
+  await assertSucceeds(setDoc(doc(alice, 'users/alice/transactions/txgoal'), tx));
+  await assertSucceeds(setDoc(doc(alice, 'users/alice/ledgerEntries/goal_txgoal'), ledger));
+  await assertFails(setDoc(doc(bob, 'users/alice/transactions/txgoal'), tx));
+  await assertFails(setDoc(doc(bob, 'users/alice/ledgerEntries/goal_txgoal'), ledger));
+});
+
 test('owners can edit optional birth dates and remove their profile photo URL', async () => {
   const alice = signedIn('alice');
   const bob = signedIn('bob');

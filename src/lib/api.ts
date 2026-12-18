@@ -642,6 +642,10 @@ export const api = {
           body: JSON.stringify(payload),
         }),
 
+  updateGoal: (id: string, payload: Parameters<typeof firestoreDb.createGoal>[0]) =>
+    isFirestoreSession() ? firestoreDb.updateGoal(id, payload)
+      : request<{ goal: SavingsGoalRecord }>(`/api/v1/goals/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+
   contributeGoal: (id: string, payload: { amountInr: number; accountId: string; note: string; date?: string; time?: string; paymentMethod?: string }) =>
     isFirestoreSession()
       ? firestoreDb.contributeGoal(id, payload)
@@ -649,6 +653,10 @@ export const api = {
           method: 'POST',
           body: JSON.stringify(payload),
         }),
+
+  undoGoalFunding: (id: string, contributionId: string) =>
+    isFirestoreSession() ? firestoreDb.undoGoalFunding(id, contributionId)
+      : request<{ goal: SavingsGoalRecord }>(`/api/v1/goals/${id}/contributions/${contributionId}`, { method: 'DELETE' }),
 
   deleteGoal: (id: string) =>
     isFirestoreSession()

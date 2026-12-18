@@ -346,7 +346,7 @@ service cloud.firestore {
       && (!('transferGroupId' in data) || isValidId(data.transferGroupId))
       && data.type is string
       && data.type.size() <= 32
-      && data.type in ['INCOME', 'EXPENSE', 'TRANSFER', 'REFUND', 'CREDIT_CARD_PAYMENT', 'ADJUSTMENT']
+      && data.type in ['INCOME', 'EXPENSE', 'TRANSFER', 'REFUND', 'CREDIT_CARD_PAYMENT', 'GOAL_FUNDING', 'ADJUSTMENT']
       && data.amountPaise is number
       && data.currency is string && data.currency.size() <= 8 && data.currency == 'INR'
       && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
@@ -386,7 +386,7 @@ service cloud.firestore {
       && data.creditPaise is number && data.creditPaise >= 0
       && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
       && data.entryKind is string && data.entryKind.size() <= 32
-      && data.entryKind in ['INCOME', 'EXPENSE', 'TRANSFER', 'REFUND', 'CREDIT_CARD_PAYMENT', 'ADJUSTMENT']
+      && data.entryKind in ['INCOME', 'EXPENSE', 'TRANSFER', 'REFUND', 'CREDIT_CARD_PAYMENT', 'GOAL_FUNDING', 'ADJUSTMENT']
       && data.memo is string && data.memo.size() <= 300
       && data.createdAt is timestamp;
     }
@@ -723,8 +723,9 @@ service cloud.firestore {
           && isValidId(goalId)
           && isValidGoal(incoming(), userId, goalId)
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'savedAmountPaise', 'contributions', 'updatedAt'
+            'name', 'goalType', 'targetAmountPaise', 'targetDate', 'savedAmountPaise', 'contributions', 'updatedAt'
           ])
+          && incoming().targetAmountPaise >= incoming().savedAmountPaise
           && incoming().id == existing().id
           && incoming().userId == existing().userId
           && incoming().createdAt == existing().createdAt

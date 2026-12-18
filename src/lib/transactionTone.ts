@@ -7,7 +7,7 @@ export function transactionTone(
   viewedAccountId?: string,
 ): string {
   if (tx.type === 'INCOME' || tx.type === 'REFUND') return 'fw-text-income';
-  if (tx.type === 'EXPENSE') return 'fw-text-expense';
+  if (tx.type === 'EXPENSE' || tx.type === 'GOAL_FUNDING') return 'fw-text-expense';
   if (tx.type === 'ADJUSTMENT') return tx.amountPaise < 0 ? 'fw-text-expense' : 'fw-text-income';
   if (viewedAccountId && tx.accountId !== tx.toAccountId) {
     if (viewedAccountId === tx.toAccountId) return 'fw-text-income';

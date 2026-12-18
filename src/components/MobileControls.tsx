@@ -17,8 +17,8 @@ export function CategoryIcon({name, color}: {name: string; color?: string}) {
   </span>;
 }
 
-export function SwipeRow({children, edit, remove, disabled, compact=false, reverseActions=false}: {
-  children: ReactNode; edit: () => void; remove: () => void; disabled: boolean; compact?: boolean; reverseActions?: boolean;
+export function SwipeRow({children, edit, remove, disabled, compact=false, reverseActions=false, label='Transaction'}: {
+  children: ReactNode; edit: () => void; remove: () => void; disabled: boolean; compact?: boolean; reverseActions?: boolean; label?: string;
 }) {
   const pointer = useRef<{id:number; x:number; y:number; horizontal:boolean} | null>(null);
   const suppressTap = useRef(false);
@@ -31,7 +31,7 @@ export function SwipeRow({children, edit, remove, disabled, compact=false, rever
   }
   const shift = open ? -104 : offset;
   return <div className="relative overflow-hidden" tabIndex={reverseActions && !disabled ? 0 : undefined}
-    role={reverseActions ? 'group' : undefined} aria-label={reverseActions ? 'Transaction. Left arrow to edit, right arrow to delete.' : undefined}
+    role={reverseActions ? 'group' : undefined} aria-label={reverseActions ? label + '. Left arrow to edit, right arrow to delete.' : undefined}
     onKeyDown={e=>{
       if(e.key==='Escape') close();
       if (reverseActions && !disabled && (e.key==='ArrowLeft' || e.key==='ArrowRight')) {

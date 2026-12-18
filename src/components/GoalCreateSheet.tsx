@@ -8,19 +8,20 @@ import { api } from '../lib/api';
 import { SwipeToSave } from './SwipeToSave';
 import { goalKinds, goalVisualFor, suggestGoalVisual } from '../lib/goalVisuals';
 
-export function GoalCreateSheet({ onClose, onCreate }: {
+export function GoalCreateSheet({ onClose, onCreate, goal, onUpdate }: {
   onClose: () => void; onCreate: (payload: Parameters<typeof api.createGoal>[0]) => Promise<void>;
+  goal?: SavingsGoalRecord; onUpdate?: (payload: Parameters<typeof api.createGoal>[0]) => Promise<void>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const iconTrigger = useRef<HTMLButtonElement>(null);
-  const [name, setName] = useState('');
-  const [kind, setKind] = useState<SavingsGoalRecord['goalType']>('GENERAL');
-  const [manualKind, setManualKind] = useState(false);
+  const [name, setName] = useState(goal?.name ?? '');
+  const [kind, setKind] = useState<SavingsGoalRecord['goalType']>(goal?.goalType ?? 'GENERAL');
+  const [manualKind, setManualKind] = useState(!!goal);
   const [iconsOpen, setIconsOpen] = useState(false);
-  const [target, setTarget] = useState('');
+  const [target, setTarget] = useState(goal ? formatGoalAmountInput(String(goal.targetAmountPaise / 100)) ?? '' : '');
   const [saved, setSaved] = useState('');
-  const [date, setDate] = useState('');
+  const [date, setDate] = useState(goal?.targetDate ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const today = walletDate();
@@ -37,10 +38,15 @@ export function GoalCreateSheet({ onClose, onCreate }: {
     event.preventDefault();
     if (busy) return;
     const targetInr = parseGoalAmount(target), savedInr = parseGoalAmount(saved);
-    const invalid = goalError(name, Math.round(targetInr * 100), Math.round(savedInr * 100), date, today);
+    const invalid = goalError(name, Math.round(targetInr * 100), goal?.savedAmountPaise ?? Math.round(savedInr * 100), date,
+      goal && date === goal.targetDate && date < today ? date : today);
     if (invalid) { setError(invalid); return; }
     setError(''); setBusy(true);
-    try { await onCreate({ name: name.trim(), goalType: kind, targetAmountInr: targetInr, savedAmountInr: savedInr, targetDate: date }); }
+    try {
+      const payload = { name: name.trim(), goalType: kind, targetAmountInr: targetInr,
+        savedAmountInr: goal ? goal.savedAmountPaise / 100 : savedInr, targetDate: date };
+      if (goal && onUpdate) await onUpdate(payload); else await onCreate(payload);
+    }
     catch (err) { setError(err instanceof Error ? err.message : 'Unable to create goal.'); }
     finally { setBusy(false); }
   }
@@ -52,7 +58,7 @@ export function GoalCreateSheet({ onClose, onCreate }: {
     onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
     <div className="transaction-form-content">
       <div className="transaction-sheet-header">
-        <h2 id="goal-create-title" className="text-lg font-semibold">Add goal</h2>
+        <h2 id="goal-create-title" className="text-lg font-semibold">{goal ? 'Edit goal' : 'Add goal'}</h2>
         <button type="button" className="sheet-close" aria-label="Cancel goal" disabled={busy} onClick={onClose}><X size={20}/></button>
       </div>
       <form ref={form} onSubmit={submit} className="space-y-4">
@@ -89,19 +95,19 @@ export function GoalCreateSheet({ onClose, onCreate }: {
             <input required inputMode="decimal" value={target} onChange={e => updateAmount(e.target.value, setTarget)}
               placeholder="0.00" className="fw-input mt-1 block min-h-11 w-full px-2 text-sm"/>
           </label>
-          <label className="min-w-0 text-xs font-medium">Saved amount (₹)
+          {!goal && <label className="min-w-0 text-xs font-medium">Saved amount (₹)
             <input inputMode="decimal" value={saved} onChange={e => updateAmount(e.target.value, setSaved)}
               placeholder="0.00" className="fw-input mt-1 block min-h-11 w-full px-2 text-sm"/>
-          </label>
+          </label>}
         </div>
         <label className="block text-xs font-medium">Target date
-          <input type="date" required min={today} value={date} onChange={e => setDate(e.target.value)}
+          <input type="date" required min={goal && goal.targetDate < today ? goal.targetDate : today} value={date} onChange={e => setDate(e.target.value)}
             onClick={e => { try { e.currentTarget.showPicker?.(); } catch { /* Native date input remains available. */ } }}
             className="fw-input mt-1 block min-h-11 w-full px-3 text-sm"/>
         </label>
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <div className="transaction-sheet-footer transaction-swipe-footer">
-          <SwipeToSave disabled={busy} label="Swipe right to add goal" actionLabel="Add goal" onComplete={() => form.current?.requestSubmit()}/>
+          <SwipeToSave disabled={busy} label={goal ? 'Swipe right to save changes' : 'Swipe right to add goal'} actionLabel={goal ? 'Save changes' : 'Add goal'} onComplete={() => form.current?.requestSubmit()}/>
         </div>
       </form>
     </div>

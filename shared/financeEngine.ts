@@ -117,9 +117,9 @@ export function buildLedgerForTransaction(tx: TransactionRecord): LedgerEntry[] 
       entryKind: tx.type,
       memo: `${tx.type}: ${tx.merchant || tx.description}`,
     });
-  } else if (tx.type === 'EXPENSE') {
+  } else if (tx.type === 'EXPENSE' || tx.type === 'GOAL_FUNDING') {
     entries.push({
-      id: generateId('led'),
+      id: tx.type === 'GOAL_FUNDING' ? 'goal_' + tx.id : generateId('led'),
       userId: tx.userId,
       transactionId: tx.id,
       accountId: tx.accountId,
@@ -127,7 +127,7 @@ export function buildLedgerForTransaction(tx: TransactionRecord): LedgerEntry[] 
       creditPaise: 0,
       date: tx.date,
       entryKind: tx.type,
-      memo: `EXPENSE: ${tx.merchant || tx.description}`,
+      memo: `${tx.type}: ${tx.merchant || tx.description}`,
     });
   } else if ((tx.type === 'TRANSFER' || tx.type === 'CREDIT_CARD_PAYMENT') && tx.toAccountId) {
     entries.push({
@@ -2854,6 +2854,7 @@ const VALID_TX_TYPES = new Set<TransactionRecord['type']>([
   'TRANSFER',
   'REFUND',
   'CREDIT_CARD_PAYMENT',
+  'GOAL_FUNDING',
   'ADJUSTMENT',
 ]);
 
@@ -3107,6 +3108,7 @@ export function sanitizeWorkspaceBackupBundle(
       amountPaise,
       currency: 'INR',
       date: safeIsoDate(t.date, today),
+      time: typeof t.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t.time) ? t.time : undefined,
       categoryId,
       splits,
       description: String(t.description ?? '').slice(0, 300),
@@ -3197,6 +3199,9 @@ export function sanitizeWorkspaceBackupBundle(
               id: isValidRecordId(ct.id) ? String(ct.id) : generateId('gc'),
               goalId: id,
               accountId: mapAccountRef(ct.accountId) ?? '',
+              ...(isValidRecordId(ct.transactionId) ? { transactionId: String(ct.transactionId) } : {}),
+              ...(typeof ct.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(ct.time) ? { time: ct.time } : {}),
+              ...(typeof ct.paymentMethod === 'string' ? { paymentMethod: ct.paymentMethod.slice(0, 80) } : {}),
               amountPaise: Math.max(0, safeInt(ct.amountPaise, 0)),
               date: safeIsoDate(ct.date, today),
               note: String(ct.note ?? 'Contribution').slice(0, 200),

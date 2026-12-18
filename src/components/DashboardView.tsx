@@ -353,12 +353,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     ? toAcc && toAcc.id !== acc?.id
                       ? `${acc?.name ?? 'Account'} → ${toAcc.name}`
                       : `Self (${acc?.name ?? 'Account'})`
-                    : (cat?.name ?? (isIncome ? 'Income' : 'Expense')),
+                    : (tx.type === 'GOAL_FUNDING' ? 'Goal funding' : cat?.name ?? (isIncome ? 'Income' : 'Expense')),
                   !isSelfOrTransfer ? acc?.name : null,
                 ].filter(Boolean);
 
                 return (
-                  <SwipeRow key={tx.id} compact disabled={recycling} edit={()=>onInspectTransaction(tx)} remove={()=>void recycle(tx.id)}>
+                  <SwipeRow key={tx.id} compact disabled={recycling || tx.type === 'GOAL_FUNDING'} edit={()=>onInspectTransaction(tx)} remove={()=>void recycle(tx.id)}>
                   <button
                     type="button"
                     onClick={() => onInspectTransaction(tx)}

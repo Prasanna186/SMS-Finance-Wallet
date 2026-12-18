@@ -75,7 +75,7 @@ export function GoalFundsSheet({ goal, accounts, onClose, onAdd }: {
             {GOAL_PAYMENT_METHODS.map(m => <option key={m}>{m}</option>)}
           </select>
         </label>
-        <p className="text-xs text-[var(--fw-text-muted)]">Records money set aside for this goal. Account balances stay unchanged.</p>
+        <p className="text-xs text-[var(--fw-text-muted)]">Adding funds debits the selected wallet account balance.</p>
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <div className="transaction-sheet-footer transaction-swipe-footer">
           <SwipeToSave disabled={busy} label="Swipe right to add funds" actionLabel="Add funds" onComplete={() => form.current?.requestSubmit()}/>

@@ -1,6 +1,6 @@
 import { nextRecurringDate } from '../shared/recurring.ts';
 import { isTransactionTime, validTransactionTime } from '../shared/transactionTime.ts';
-import { goalContributionDetails, goalError, recordSavings } from '../shared/savings.ts';
+import { goalContributionDetails, goalError, goalFundingTransaction, recordSavings, removeGoalFunding, updatedGoalDetails } from '../shared/savings.ts';
 import { recordLoanInstallment, undoLoanInstallment, validateLoanDetails, type LoanDetails } from '../shared/loans.ts';
 import { walletDate } from '../shared/financeEngine.ts';
 import crypto from 'node:crypto';
@@ -1204,6 +1204,7 @@ export function registerApiRoutes(app: Express): void {
       res.status(404).json({ error: 'Transaction not found.' });
       return;
     }
+    if (tx.type === 'GOAL_FUNDING') return void res.status(409).json({ error: 'Manage goal funding from the Goals screen.' });
 
     if (typeof req.body?.accountId === 'string' && req.body.accountId.trim()) {
       const nextAccountId = req.body.accountId.trim().slice(0, 128);
@@ -1309,6 +1310,7 @@ export function registerApiRoutes(app: Express): void {
       res.status(404).json({ error: 'Transaction not found.' });
       return;
     }
+    if (tx.type === 'GOAL_FUNDING') return void res.status(409).json({ error: 'Undo this funding from the Goals screen.' });
     (db.recycled ??= []).push(tx);
     db.transactions = db.transactions.filter(t => t !== tx);
     db.ledgerEntries = db.ledgerEntries.filter((l) => l.userId !== tx.userId || l.transactionId !== tx.id);
@@ -1865,6 +1867,17 @@ export function registerApiRoutes(app: Express): void {
     res.status(201).json({ goal });
   });
 
+  app.patch('/api/v1/goals/:id', requireAuth, async (req: AuthedRequest, res) => {
+    const db = loadDb();
+    const goal = db.goals.find(g => g.id === req.params.id && g.userId === req.userId);
+    if (!goal) return void res.status(404).json({error:'Goal not found.'});
+    try {
+      Object.assign(goal, updatedGoalDetails(goal, req.body, walletDate()));
+      await saveDb(db);
+      res.json({goal});
+    } catch (err) { res.status(400).json({error:err instanceof Error ? err.message : 'Invalid goal.'}); }
+  });
+
   app.post('/api/v1/goals/:id/contribute', requireAuth, async (req: AuthedRequest, res) => {
     const db = loadDb();
     const goal = db.goals.find((g) => g.id === req.params.id && g.userId === req.userId);
@@ -1880,12 +1893,18 @@ export function registerApiRoutes(app: Express): void {
       return;
     }
 
-    if (accountId && !db.accounts.some(a=>a.id===accountId && a.userId===req.userId && !a.archived && a.type!=='CREDIT_CARD')) {
+    if (!accountId || !db.accounts.some(a=>a.id===accountId && a.userId===req.userId && !a.archived && a.type!=='CREDIT_CARD')) {
       return void res.status(400).json({error:'Select an active savings source.'});
     }
     try {
-      Object.assign(goal,recordSavings(goal,{id:generateId('gc'),goalId:goal.id,accountId,amountPaise,
-        ...goalContributionDetails(req.body ?? {}, walletDate()),note:(note || 'Goal contribution').slice(0,200)}));
+      const entry = {id:generateId('gc'),goalId:goal.id,accountId,amountPaise,transactionId:generateId('tx'),
+        ...goalContributionDetails(req.body ?? {}, walletDate()),note:(note || 'Goal contribution').slice(0,200)};
+      const next = recordSavings(goal, entry);
+      const tx = goalFundingTransaction(next, entry, entry.transactionId);
+      const ledgers = buildLedgerForTransaction(tx);
+      Object.assign(goal, next);
+      db.transactions.push(tx);
+      db.ledgerEntries.push(...ledgers);
     } catch (err) {
       return void res.status(400).json({error:err instanceof Error ? err.message : 'Invalid contribution.'});
     }
@@ -1907,8 +1926,27 @@ export function registerApiRoutes(app: Express): void {
     res.json({ goal });
   });
 
+  app.delete('/api/v1/goals/:id/contributions/:contributionId', requireAuth, async (req: AuthedRequest, res) => {
+    const db = loadDb();
+    const goal = db.goals.find(g => g.id === req.params.id && g.userId === req.userId);
+    if (!goal) return void res.status(404).json({ error: 'Goal not found.' });
+    try {
+      const { entry, goal: next } = removeGoalFunding(goal, req.params.contributionId);
+      const tx = db.transactions.find(t => t.id === entry.transactionId && t.userId === req.userId && t.type === 'GOAL_FUNDING');
+      if (!tx) throw new Error('Funding debit is unavailable.');
+      Object.assign(goal, next);
+      db.transactions = db.transactions.filter(t => t !== tx);
+      db.ledgerEntries = db.ledgerEntries.filter(l => l.userId !== req.userId || l.transactionId !== tx.id);
+      await saveDb(db);
+      res.json({ goal });
+    } catch (err) { res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to undo funding.' }); }
+  });
+
   app.delete('/api/v1/goals/:id', requireAuth, async (req: AuthedRequest, res) => {
     const db = loadDb();
+    if (db.goals.some(g => g.id === req.params.id && g.userId === req.userId && g.contributions.some(c => c.transactionId))) {
+      return void res.status(409).json({ error: 'Undo funded contributions before deleting this goal.' });
+    }
     db.goals = db.goals.filter(
       (g) => !(g.id === req.params.id && g.userId === req.userId)
     );

@@ -1184,6 +1184,7 @@ export default function App() {
                     }}
                     onInspectInsight={handleInspectInsight}
                     onInspectTransaction={(tx) => {
+                      if (tx.type === 'GOAL_FUNDING') { setActiveTab('goals'); return; }
                       setEditingTx(tx);
                       setShowTxModal(true);
                     }}
@@ -1239,6 +1240,7 @@ export default function App() {
                       setShowTxModal(true);
                     }}
                     onEdit={(tx) => {
+                      if (tx.type === 'GOAL_FUNDING') { setActiveTab('goals'); return; }
                       setEditingTx(tx);
                       setShowTxModal(true);
                     }}

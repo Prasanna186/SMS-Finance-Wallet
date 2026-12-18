@@ -241,6 +241,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       if (t.type === 'TRANSFER') return ['Internal Transfer', 'Transfer'];
       if (t.type === 'CREDIT_CARD_PAYMENT') return ['Card Settlement', 'Credit Card Payment'];
       if (t.type === 'ADJUSTMENT') return ['Reconciliation Adjustment', 'Adjustment'];
+      if (t.type === 'GOAL_FUNDING') return ['Goal funding', 'Savings'];
       if (t.splits && t.splits.length > 0) {
         return [
           'Split Expense',
@@ -441,13 +442,13 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                 const toName = tx.toAccountId ? accounts.find(a => a.id === tx.toAccountId)?.name ?? 'Account' : '';
                 const isTransfer = tx.type === 'TRANSFER' || tx.type === 'CREDIT_CARD_PAYMENT';
                 const accountName = isTransfer && toName && tx.accountId !== tx.toAccountId ? `${fromName} → ${toName}` : fromName;
-                const categoryName = tx.type === 'CREDIT_CARD_PAYMENT' ? 'Card Settlement'
+                const categoryName = tx.type === 'GOAL_FUNDING' ? 'Goal funding' : tx.type === 'CREDIT_CARD_PAYMENT' ? 'Card Settlement'
                   : tx.type === 'TRANSFER' ? (tx.accountId === tx.toAccountId || tx.tags.some(t => t.toLowerCase() === 'self transaction') ? 'Self Transaction' : 'Internal Transfer')
                   : tx.splits?.length ? 'Split Expense'
                   : categories.find(c => c.id === tx.categoryId)?.name ?? 'Uncategorized';
                 const time = formatTransactionTime(tx.date, tx.createdAt, timezone, tx.time);
                 return <div key={tx.id} className="transaction-mobile-card">
-                  <SwipeRow compact reverseActions disabled={!!busyId} edit={() => onEdit(tx)} remove={() => requestDelete(tx.id)}>
+                  <SwipeRow compact reverseActions disabled={!!busyId || tx.type === 'GOAL_FUNDING'} edit={() => onEdit(tx)} remove={() => requestDelete(tx.id)}>
                     <div className="flex items-start gap-2.5 p-3">
                       <CategoryIcon name={categoryName} color={categories.find(c => c.id === tx.categoryId)?.color}/>
                       <div className="min-w-0 flex-1 space-y-1">
@@ -466,6 +467,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                           {tx.paymentMethod && <span className="shrink-0">{tx.paymentMethod}</span>}
                         </div>
                         <div className="text-xs font-medium text-[var(--fw-text)]">{categoryName}</div>
+                        {tx.type === 'GOAL_FUNDING' && <button type="button" onClick={() => onEdit(tx)} className="text-xs text-[var(--fw-secondary)] underline">Manage in Goals</button>}
                       </div>
                     </div>
                   </SwipeRow>
@@ -502,7 +504,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                           ? `${fromAccName} (Self)`
                           : `${fromAccName} → ${toAccName}`
                         : fromAccName;
-                    const catLabel =
+                    const catLabel = tx.type === 'GOAL_FUNDING' ? 'Goal funding' :
                       tx.type === 'TRANSFER'
                         ? isSelfTx
                           ? 'Self Transaction'
@@ -549,7 +551,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
 {formatTransactionAmount(tx, hideBalances)}
                         </td>
                         <td className="px-4 py-3 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1">
+                          {tx.type === 'GOAL_FUNDING' ? <button type="button" onClick={() => onEdit(tx)} className="text-xs text-[var(--fw-secondary)] underline">Manage in Goals</button> : <div className="inline-flex items-center gap-1">
                             <button
                               type="button"
                               disabled={!!busyId}
@@ -579,7 +581,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
-                          </div>
+                          </div>}
                         </td>
                       </tr>
                     );
