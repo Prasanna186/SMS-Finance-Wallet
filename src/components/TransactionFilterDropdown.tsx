@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import type { AccountRecord, CategoryRecord } from '../../shared/types';
 import {
@@ -12,7 +13,8 @@ function toggle<T>(items: T[], item: T): T[] {
   return items.includes(item) ? items.filter(value => value !== item) : [...items, item];
 }
 
-export function TransactionFilterDropdown({ value, accounts, categories, onApply, onClose }: {
+export function TransactionFilterDropdown({ anchorRef, value, accounts, categories, onApply, onClose }: {
+  anchorRef: RefObject<HTMLButtonElement | null>;
   value: TransactionFilters;
   accounts: AccountRecord[];
   categories: CategoryRecord[];
@@ -21,9 +23,51 @@ export function TransactionFilterDropdown({ value, accounts, categories, onApply
 }) {
   const [draft, setDraft] = useState<TransactionFilters>(value);
   const [page, setPage] = useState<Page>('root');
+  const [position, setPosition] = useState<{ left: number; width: number; maxHeight: number; top?: number; bottom?: number } | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+
+  useLayoutEffect(() => {
+    function place() {
+      const anchor = anchorRef.current;
+      if (!anchor) return;
+      const rect = anchor.getBoundingClientRect();
+      const viewport = window.visualViewport;
+      const leftEdge = viewport?.offsetLeft ?? 0;
+      const topEdge = viewport?.offsetTop ?? 0;
+      const width = viewport?.width ?? window.innerWidth;
+      const height = viewport?.height ?? window.innerHeight;
+      const margin = 12;
+      const gap = 8;
+      const panelWidth = Math.max(0, Math.min(page === 'root' ? 320 : 540, width - margin * 2));
+      const left = Math.max(leftEdge + margin, Math.min(rect.right - panelWidth, leftEdge + width - panelWidth - margin));
+      const below = topEdge + height - rect.bottom - gap - margin;
+      const above = rect.top - gap - topEdge - margin;
+      let next: NonNullable<typeof position>;
+      if (below < 220 && above > below && above >= 160) {
+        next = { left, width: panelWidth, bottom: window.innerHeight - rect.top + gap, maxHeight: above };
+      } else if (below >= 160) {
+        next = { left, width: panelWidth, top: rect.bottom + gap, maxHeight: below };
+      } else {
+        next = { left, width: panelWidth, top: topEdge + margin, maxHeight: Math.max(0, height - margin * 2) };
+      }
+      setPosition(previous => previous && Object.keys(next).every(key =>
+        previous[key as keyof typeof previous] === next[key as keyof typeof next]) &&
+        Object.keys(previous).length === Object.keys(next).length ? previous : next);
+    }
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    window.visualViewport?.addEventListener('resize', place);
+    window.visualViewport?.addEventListener('scroll', place);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+      window.visualViewport?.removeEventListener('resize', place);
+      window.visualViewport?.removeEventListener('scroll', place);
+    };
+  }, [anchorRef, page]);
 
   useEffect(() => {
     function outside(event: PointerEvent) {
@@ -71,9 +115,10 @@ export function TransactionFilterDropdown({ value, accounts, categories, onApply
   };
   const cards = accounts.filter(a => a.type === 'CREDIT_CARD');
 
-  return <div id="transaction-filters" ref={panel} role="dialog" aria-label="Transaction filters"
-    className="fw-card absolute right-0 top-full z-30 mt-2 w-[min(34rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] p-3 shadow-xl">
-    <div className="max-h-[60dvh] overflow-y-auto">
+  return createPortal(<div id="transaction-filters" ref={panel} role="dialog" aria-label="Transaction filters"
+    style={position ? { position: 'fixed', ...position } : { position: 'fixed', visibility: 'hidden' }}
+    className="z-[60] flex flex-col overflow-hidden rounded-[24px] border border-[var(--fw-border)] bg-[var(--fw-surface)] p-3 shadow-xl">
+    <div className="min-h-0 overflow-y-auto overscroll-contain">
       <div className="flex items-center justify-between gap-2 border-b border-[var(--fw-border)] pb-2">
         <h2 className="text-sm font-semibold">Filter transactions</h2>
         <button type="button" className="px-2 py-1 text-xs font-medium text-[var(--fw-secondary)]"
@@ -121,8 +166,8 @@ export function TransactionFilterDropdown({ value, accounts, categories, onApply
         </div>}
       </div>
     </div>
-    <div className="mt-3 border-t border-[var(--fw-border)] pt-3">
+    <div className="mt-3 shrink-0 border-t border-[var(--fw-border)] pt-3">
       <SwipeToSave disabled={false} label="Swipe right to apply filters" actionLabel="Apply filters" onComplete={() => onApply(draft)}/>
     </div>
-  </div>;
+  </div>, document.body);
 }

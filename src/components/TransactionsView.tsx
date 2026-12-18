@@ -1,5 +1,5 @@
 import { SwipeRow, CategoryIcon } from './MobileControls';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Copy,
@@ -196,6 +196,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   onRefresh,
 }) => {
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterTrigger = useRef<HTMLButtonElement>(null);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState(initialCategoryId ?? '');
   const [appliedFilters, setAppliedFilters] = useState(emptyTransactionFilters);
@@ -330,7 +331,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       <div className="relative flex items-center justify-between gap-3">
         <h1 className="font-display text-xl font-semibold text-[#172033] dark:text-[#F3F6FC]">Transactions</h1>
         <div className="flex shrink-0 items-center gap-2">
-          <button type="button" data-transaction-filter-trigger aria-label="Filter transactions" title="Filter transactions"
+          <button ref={filterTrigger} type="button" data-transaction-filter-trigger aria-label="Filter transactions" title="Filter transactions"
             aria-expanded={filtersOpen} aria-controls="transaction-filters"
             onClick={() => setFiltersOpen(open => !open)}
             className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] hover:bg-[var(--fw-secondary-soft)]">
@@ -342,7 +343,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             <Plus size={19}/>
           </button>
         </div>
-        {filtersOpen && <TransactionFilterDropdown value={appliedFilters} accounts={accounts} categories={categories}
+        {filtersOpen && <TransactionFilterDropdown anchorRef={filterTrigger} value={appliedFilters} accounts={accounts} categories={categories}
           onClose={() => setFiltersOpen(false)} onApply={filters => {
             setAppliedFilters(filters); setCategoryFilter(''); onClearCategoryFilter?.(); setFiltersOpen(false);
           }}/>}
