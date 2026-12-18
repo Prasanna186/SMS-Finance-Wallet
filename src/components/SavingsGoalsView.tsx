@@ -120,8 +120,8 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
           <details className="group border-t border-slate-400/20 pt-2 text-sm">
             <summary className="flex cursor-pointer list-none items-center justify-center gap-2 py-1.5 [&::-webkit-details-marker]:hidden">
               <span>History ({g.contributions.length})</span>
-              <span aria-hidden="true" className="flex h-7 items-center justify-center rounded-full border border-[var(--fw-border)] px-1 text-[var(--fw-secondary)] transition-transform group-open:rotate-180">
-                <ChevronDown size={14}/><ChevronDown size={14} className="-ml-1"/>
+              <span aria-hidden="true" className="flex size-7 flex-col items-center justify-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] transition-transform group-open:rotate-180">
+                <ChevronDown size={14} className="-mb-2"/><ChevronDown size={14}/>
               </span>
             </summary>
             {g.contributions.map(c=><div className="flex justify-between gap-2 border-t border-slate-400/20 py-3" key={c.id}>
