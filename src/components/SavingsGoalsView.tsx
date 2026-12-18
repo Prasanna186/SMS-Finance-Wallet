@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Target, Plus, ChevronDown, CircleCheckBig } from 'lucide-react';
+import { Target, Plus, ChevronDown, CircleCheckBig, ArrowLeft } from 'lucide-react';
 import type { AccountRecord, SavingsGoalRecord } from '../../shared/types.ts';
 import { walletDate } from '../../shared/financeEngine.ts';
 import { goalPlan } from '../../shared/savings.ts';
@@ -71,18 +71,22 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
   }
   return <div className="space-y-4">
     <div className="flex items-center justify-between gap-2">
-      <h1 className="text-xl font-semibold">Goals</h1>
       <div className="flex items-center gap-2">
+        {showCompleted && <button type="button" aria-label="Back to goals" title="Back to goals"
+          onClick={()=>setShowCompleted(false)}
+          className="grid size-8 place-items-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] hover:bg-[var(--fw-secondary-soft)]"><ArrowLeft size={17}/></button>}
+        <h1 className="text-xl font-semibold">{showCompleted?'Completed goals':'Goals'}</h1>
+      </div>
+      {!showCompleted && <div className="flex items-center gap-2">
         <button type="button" aria-label="Add goal" title="Add goal" onClick={()=>open({kind:'create'})}
           className="grid size-9 place-items-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] hover:bg-[var(--fw-secondary-soft)]"><Plus size={18}/></button>
         <button type="button" aria-label="Completed goals" title="Completed goals" aria-pressed={showCompleted}
           onClick={()=>setShowCompleted(value=>!value)}
           className={'grid size-9 place-items-center rounded-full border border-[var(--fw-border)] text-[var(--fw-secondary)] hover:bg-[var(--fw-secondary-soft)] '+(showCompleted?'bg-[var(--fw-secondary-soft)]':'')}><CircleCheckBig size={18}/></button>
-      </div>
+      </div>}
     </div>
     {message && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{message}</p>}
     {error && !panel && <p role="alert" className="text-sm text-red-600">{error}</p>}
-    {showCompleted && <h2 className="text-base font-semibold">Completed goals</h2>}
     {!visible.length && <div className="fw-card p-6 text-center">
       <Target className="mx-auto mb-3 text-blue-500" size={32}/>
       <h2 className="font-semibold">{showCompleted?'No completed goals yet':!goals.length?'What are you saving for?':'No active goals yet'}</h2>
