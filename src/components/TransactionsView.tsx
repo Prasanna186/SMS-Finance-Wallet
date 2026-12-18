@@ -5,6 +5,7 @@ import {
   Copy,
   Edit3,
   Filter,
+  MoreHorizontal,
   Plus,
   Search,
   Trash2,
@@ -23,6 +24,7 @@ import { formatTransactionAmount, transactionTone } from '../lib/transactionTone
 import {
   formatInrFromPaise,
   formatShortDate,
+  formatTransactionTime,
 } from '../lib/format.ts';
 
 function normalizeSearchText(value: string): string {
@@ -172,6 +174,7 @@ interface TransactionsViewProps {
   categories: CategoryRecord[];
   hideBalances: boolean;
   dateFormat: 'DD/MM/YYYY' | 'YYYY-MM-DD';
+  timezone?: string;
   initialFilterIds?: string[] | null;
   initialCategoryId?: string | null;
   onClearFilterIds?: () => void;
@@ -187,6 +190,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
   categories,
   hideBalances,
   dateFormat,
+  timezone,
   initialFilterIds,
   initialCategoryId,
   onClearFilterIds,
@@ -408,7 +412,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
       </div>
 
       {/* High-Density Financial Data Grid (Desktop) & Mobile Card List */}
-      <div className="fw-card overflow-hidden">
+      <div className={filtered.length === 0 ? 'fw-card overflow-hidden' : ''}>
         {filtered.length === 0 ? (
           <div className="space-y-2 p-10 text-center text-sm text-[#64748B] dark:text-[#A4B1C4]">
             <p>No transactions match the current filters.</p>
@@ -424,93 +428,59 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
           </div>
         ) : (
           <>
-            {/* Mobile Stacked Transactions */}
-            <div className="divide-y divide-[#E2E8F0] md:hidden dark:divide-[#26364D]">
-              {filtered.map((tx) => {
-                const fromAccName = accounts.find((a) => a.id === tx.accountId)?.name ?? 'Account';
-                const toAccName = tx.toAccountId
-                  ? accounts.find((a) => a.id === tx.toAccountId)?.name ?? 'Account'
-                  : '';
-                const isSelfTx =
-                  tx.type === 'TRANSFER' &&
-                  (tx.accountId === tx.toAccountId ||
-                    tx.tags.some((tag) => tag.toLowerCase() === 'self transaction'));
-                const accDisplay =
-                  tx.toAccountId && (tx.type === 'TRANSFER' || tx.type === 'CREDIT_CARD_PAYMENT')
-                    ? tx.accountId === tx.toAccountId
-                      ? `${fromAccName} (Self)`
-                      : `${fromAccName} → ${toAccName}`
-                    : fromAccName;
-                const catLabel =
-                  tx.type === 'TRANSFER'
-                    ? isSelfTx
-                      ? 'Self Transaction'
-                      : 'Internal Transfer'
-                    : tx.type === 'CREDIT_CARD_PAYMENT'
-                      ? 'Card Settlement'
-                      : tx.splits?.length
-                        ? 'Split Expense'
-                        : categories.find((c) => c.id === tx.categoryId)?.name ?? 'Uncategorized';
-
-                return (
-                  <SwipeRow key={tx.id} disabled={!!busyId} edit={() => onEdit(tx)} remove={() => void handleDelete(tx.id)}>
-                    <div className="flex items-start justify-between gap-3">
-                      <CategoryIcon name={catLabel} color={categories.find(c=>c.id===tx.categoryId)?.color}/>
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium text-[#172033] dark:text-[#F3F6FC]">
-                          {tx.merchant || tx.description}
+            {/* Mobile transaction cards */}
+            <div className="flex w-full min-w-0 flex-col gap-2.5 py-1 md:hidden">
+              {filtered.map(tx => {
+                const fromName = accounts.find(a => a.id === tx.accountId)?.name ?? 'Account';
+                const toName = tx.toAccountId ? accounts.find(a => a.id === tx.toAccountId)?.name ?? 'Account' : '';
+                const isTransfer = tx.type === 'TRANSFER' || tx.type === 'CREDIT_CARD_PAYMENT';
+                const accountName = isTransfer && toName && tx.accountId !== tx.toAccountId ? `${fromName} → ${toName}` : fromName;
+                const categoryName = tx.type === 'CREDIT_CARD_PAYMENT' ? 'Card Settlement'
+                  : tx.type === 'TRANSFER' ? (tx.accountId === tx.toAccountId || tx.tags.some(t => t.toLowerCase() === 'self transaction') ? 'Self Transaction' : 'Internal Transfer')
+                  : tx.splits?.length ? 'Split Expense'
+                  : categories.find(c => c.id === tx.categoryId)?.name ?? 'Uncategorized';
+                const time = formatTransactionTime(tx.date, tx.createdAt, timezone);
+                return <div key={tx.id} className="transaction-mobile-card">
+                  <SwipeRow compact disabled={!!busyId} edit={() => onEdit(tx)} remove={() => void handleDelete(tx.id)}>
+                    <div className="flex items-start gap-2.5 p-3">
+                      <CategoryIcon name={categoryName} color={categories.find(c => c.id === tx.categoryId)?.color}/>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="min-w-0 truncate text-sm font-semibold text-[var(--fw-text)]" title={tx.description?.trim() || tx.merchant || 'Transaction'}>
+                            {tx.description?.trim() || tx.merchant || 'Transaction'}
+                          </span>
+                          <span className={`font-mono-num shrink-0 text-sm font-semibold ${transactionTone(tx)}`}>{formatTransactionAmount(tx, hideBalances)}</span>
                         </div>
-                        <div className="mt-0.5 text-xs text-[#64748B] dark:text-[#A4B1C4]">
-                          {formatShortDate(tx.date, dateFormat)} · {catLabel} · {accDisplay}
+                        <div className="flex flex-wrap gap-x-2 text-xs text-[var(--fw-text-muted)]">
+                          <span>{formatShortDate(tx.date, dateFormat)}</span>
+                          {time && <span title={tx.date.includes('T') ? 'Transaction time' : 'Recorded time'}>{time}</span>}
                         </div>
-                      </div>
-                      <div
-                        className={`font-mono-num shrink-0 text-sm font-semibold ${transactionTone(tx)}`}
-                      >
-{formatTransactionAmount(tx, hideBalances)}
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-[#64748B] dark:text-[#A4B1C4]">
-                      <span className="truncate">{tx.paymentMethod}</span>
-                      <div className="inline-flex items-center gap-1 [&>button]:size-10 [&>button]:grid [&>button]:place-items-center">
-                        <button
-                          type="button"
-                          disabled={!!busyId}
-                          onClick={() => onEdit(tx)}
-                          title="Edit transaction"
-                          className="rounded-[8px] p-1.5 text-[#64748B] hover:bg-[#EEF2F9] hover:text-[#172033] disabled:opacity-40 dark:text-[#A4B1C4] dark:hover:bg-[#16243A] dark:hover:text-[#F3F6FC]"
-                        >
-                          <Edit3 className="h-3.5 w-3.5" />
-                        </button>
-                        {tx.type !== 'ADJUSTMENT' && (
-                          <button
-                            type="button"
-                            disabled={!!busyId}
-                            onClick={() => handleDuplicate(tx)}
-                            title="Duplicate transaction"
-                            className="rounded-[8px] p-1.5 text-[#64748B] hover:bg-[#EEF2F9] hover:text-[#172033] disabled:opacity-40 dark:text-[#A4B1C4] dark:hover:bg-[#16243A] dark:hover:text-[#F3F6FC]"
-                          >
-                            <Copy className="h-3.5 w-3.5" />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          disabled={!!busyId}
-                          onClick={() => handleDelete(tx.id)}
-                          title="Move to recycle bin"
-                          className="rounded-[8px] p-1.5 text-[#64748B] hover:bg-[#DC2626]/10 hover:text-[#DC2626] disabled:opacity-40 dark:text-[#A4B1C4] dark:hover:bg-[#F87171]/15 dark:hover:text-[#F87171]"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        <div className="flex min-w-0 gap-x-2 text-xs text-[var(--fw-text-muted)]">
+                          <span className="truncate" title={accountName}>{accountName}</span>
+                          {tx.paymentMethod && <span className="shrink-0">{tx.paymentMethod}</span>}
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-medium text-[var(--fw-text)]">{categoryName}</span>
+                          <details className="text-xs">
+                            <summary aria-label="Transaction actions" className="grid size-7 cursor-pointer list-none place-items-center rounded-full text-[var(--fw-text-muted)] hover:bg-[var(--fw-secondary-soft)] [&::-webkit-details-marker]:hidden">
+                              <MoreHorizontal size={17}/>
+                            </summary>
+                            <div className="mt-1 flex flex-wrap justify-end gap-2 text-[var(--fw-secondary)]">
+                              <button type="button" disabled={!!busyId} onClick={() => onEdit(tx)}>Edit</button>
+                              {tx.type !== 'ADJUSTMENT' && <button type="button" disabled={!!busyId} onClick={() => void handleDuplicate(tx)}>Duplicate</button>}
+                              <button type="button" disabled={!!busyId} className="fw-text-expense" onClick={() => void handleDelete(tx.id)}>Recycle</button>
+                            </div>
+                          </details>
+                        </div>
                       </div>
                     </div>
                   </SwipeRow>
-                );
+                </div>;
               })}
             </div>
 
             {/* Desktop Table */}
-            <div className="hidden overflow-x-auto md:block">
+            <div className="fw-card hidden overflow-x-auto md:block">
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-[#E2E8F0] bg-[#EEF2F9] text-xs font-medium text-[#64748B] dark:border-[#26364D] dark:bg-[#16243A] dark:text-[#A4B1C4]">

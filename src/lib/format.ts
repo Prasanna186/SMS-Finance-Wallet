@@ -22,6 +22,18 @@ export function formatShortDate(isoDate: string, dateFormat: 'DD/MM/YYYY' | 'YYY
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
+export function formatTransactionTime(date: string, createdAt: string, timezone?: string): string | null {
+  const timestamp = date.includes('T') ? date : createdAt;
+  if (!timestamp?.includes('T')) return null;
+  const instant = new Date(timestamp);
+  if (Number.isNaN(instant.getTime())) return null;
+  try {
+    return new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: timezone }).format(instant);
+  } catch {
+    return new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).format(instant);
+  }
+}
+
 export function formatCompactInr(paise: number): string {
   const abs = Math.abs(paise / 100);
   const sign = paise < 0 ? '-' : '';

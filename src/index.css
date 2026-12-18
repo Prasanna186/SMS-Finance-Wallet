@@ -272,6 +272,14 @@
 .wallet-summary .fw-text-income { color: #86efac; }
 .wallet-summary .fw-text-expense { color: #fca5a5; }
 
+.transaction-mobile-card {
+  overflow: hidden;
+  border: 1px solid var(--fw-border);
+  border-radius: 16px;
+  background: var(--fw-surface);
+  box-shadow: 7px 2px 14px -8px var(--fw-secondary);
+}
+
 @media (pointer: coarse) { html, body { overscroll-behavior-y: contain; } }
 .spending-trend-line {
   stroke-dasharray: 1;

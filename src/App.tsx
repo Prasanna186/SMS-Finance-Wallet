@@ -1228,6 +1228,7 @@ export default function App() {
                     categories={categories}
                     hideBalances={hideBalances}
                     dateFormat={user.preferences.dateFormat}
+                    timezone={user.preferences.timezone}
                     initialFilterIds={insightFilterIds}
                     initialCategoryId={txCategoryFilter}
                     onClearFilterIds={() => setInsightFilterIds(null)}
