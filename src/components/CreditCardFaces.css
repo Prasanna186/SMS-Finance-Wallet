@@ -48,27 +48,27 @@
 }
 .credit-face-top, .credit-face-bottom { justify-content: space-between; }
 .credit-face-bottom { align-items: flex-end; }
-.credit-face-bank { flex: 1; font-size: clamp(14px, 4.5cqw, 21px); font-weight: 750; }
+.credit-face-bank { flex: 1; font-size: clamp(16px, 5.3cqw, 24px); font-weight: 750; }
 .credit-face-bank span:last-child, .credit-face-holder, .credit-face-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.credit-face-network { flex-shrink: 0; font-size: clamp(12px, 4.2cqw, 20px); font-weight: 750; font-style: italic; }
+.credit-face-network { flex-shrink: 0; font-size: clamp(14px, 4.8cqw, 22px); font-weight: 750; font-style: italic; }
 .visa-mark { font-style: italic; font-weight: 900; letter-spacing: -.06em; }
 .mastercard-mark { display: flex; align-items: center; }
 .mastercard-mark i { width: 1.5em; height: 1.5em; border-radius: 50%; background: #eb001b; }
 .mastercard-mark i + i { margin-left: -.6em; background: #f79e1bdf; }
 .credit-face-middle { display: grid; grid-template-columns: 1fr 1fr 1fr; }
 .credit-face-emv { display: flex; align-items: center; gap: 1.4cqw; }
-.credit-face-chip { width: 58%; flex-shrink: 0; filter: drop-shadow(0 1px 1px #0004); }
-.credit-face-type { text-align: center; font-size: clamp(11px, 3.5cqw, 17px); font-weight: 650; }
-.credit-face-contactless { width: 20%; flex-shrink: 0; opacity: .9; }
-.credit-face-number { display: flex; justify-content: flex-start; gap: 3cqw; font: 600 clamp(13px, 4.4cqw, 21px)/1.2 ui-monospace, monospace; letter-spacing: .06em; }
-.credit-face-bottom { font-size: clamp(11px, 3.3cqw, 16px); font-weight: 650; letter-spacing: .07em; }
+.credit-face-chip { width: 50%; flex-shrink: 0; filter: drop-shadow(0 1px 1px #0004); }
+.credit-face-type { text-align: center; font-size: clamp(13px, 4.4cqw, 20px); font-weight: 650; }
+.credit-face-contactless { width: 32%; flex-shrink: 0; opacity: .9; }
+.credit-face-number { display: flex; justify-content: center; gap: 3cqw; font: 600 clamp(16px, 5.8cqw, 25px)/1.2 ui-monospace, monospace; letter-spacing: .06em; }
+.credit-face-bottom { font-size: clamp(13px, 4.1cqw, 19px); font-weight: 650; letter-spacing: .07em; }
 .credit-face-holder { min-width: 0; text-transform: uppercase; }
 .credit-face-holder span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .credit-face-expiry { flex-shrink: 0; text-align: right; font-family: ui-monospace, monospace; }
 .credit-face-bottom small { display: block; margin-bottom: .3em; font: 500 clamp(8px, 2.2cqw, 11px)/1.1 system-ui, sans-serif; letter-spacing: .05em; opacity: .8; }
 .credit-back-content {
-  display: flex; flex-direction: column; gap: 3.4cqw;
-  padding: 5cqw 5.5cqw 3.5cqw;
+  display: flex; flex-direction: column; gap: 2.5cqw; flex: 1; justify-content: center;
+  padding: 2cqw 5.5cqw 3cqw;
 }
 .credit-back-limits, .credit-back-stats { display: flex; justify-content: space-between; gap: 2cqw; }
 .credit-back-limits > div, .credit-back-stats > div { min-width: 0; }
@@ -80,10 +80,22 @@
 .credit-back-progress { height: clamp(7px, 2.5cqw, 11px); background: #0003; border-radius: 999px; overflow: hidden; }
 .credit-back-progress > div { width: 100%; height: 100%; }
 .credit-back-stripe {
-  flex-shrink: 0; margin-top: auto; margin-bottom: 7%; height: 12%;
+  flex-shrink: 0; margin-top: 2.5%; margin-bottom: 6%; height: 13%;
   background: repeating-linear-gradient(0deg, #151619 0 2px, #292a2e 3px 4px);
   box-shadow: inset 0 1px 3px #0009, 0 1px 1px #ffffff30;
 }
+.credit-back-signature {
+  display: flex; align-items: center; justify-content: space-between; gap: 2cqw;
+  margin: 0 5.5% 1%; padding: 1cqw 2cqw; min-height: 8%;
+  background: #fff; color: #263044; border-radius: 2px;
+  box-shadow: inset 0 0 0 1px #0002;
+}
+.credit-back-signature-lines {
+  flex: 1; height: 3cqw; opacity: .45;
+  background: repeating-linear-gradient(165deg, transparent 0 3px, #a5afbd 4px 5px, transparent 6px 9px);
+}
+.credit-back-cvv { font: 600 clamp(9px, 2.8cqw, 13px)/1.2 system-ui, sans-serif; white-space: nowrap; }
+.credit-back-cvv b { font-family: ui-monospace, monospace; letter-spacing: .1em; }
 @media (prefers-reduced-motion: reduce) { .credit-card-rotator { transition: none; } }
 .credit-card-swipe-shell {
   width: 100%; max-width: 420px; border-radius: 18px;
