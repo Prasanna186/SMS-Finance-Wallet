@@ -15,7 +15,7 @@ export function WalletGreeting({ name, timezone }: { name: string; timezone: str
     };
   }, []);
   return <header className="min-w-0">
-    <h1 className="break-words font-display text-2xl font-semibold tracking-tight text-[var(--fw-text)] sm:text-3xl">
+    <h1 className="break-words font-display text-lg font-medium tracking-tight text-[var(--fw-text)] sm:text-xl">
       {greetingForTime(now, timezone)}, {greetingName(name)}
     </h1>
   </header>;

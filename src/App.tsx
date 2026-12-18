@@ -906,7 +906,7 @@ export default function App() {
               >
                 <Menu className="h-5 w-5" />
               </button>
-              <span className="truncate text-base font-semibold text-[#172033] sm:text-lg dark:text-[#F3F6FC]">
+              <span className="truncate text-lg font-bold text-[#172033] sm:text-xl dark:text-[#F3F6FC]">
                 SMS Finance Wallet
               </span>
             </div>
