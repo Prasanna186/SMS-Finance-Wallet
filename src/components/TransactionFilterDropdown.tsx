@@ -132,6 +132,7 @@ export function TransactionFilterDropdown({ anchorRef, value, accounts, categori
           {branch('By categories', 'categories')}
           {branch('Payment method', 'methods')}
           {check('Account transfer', draft.types.includes('transfer'), () => toggleType('transfer'))}
+          {check('Goal funding', draft.types.includes('goal'), () => toggleType('goal'))}
           {check('Cash', draft.methods.includes('cash'), () => toggleMethod('cash'))}
         </div>
         {page !== 'root' && <div className="min-w-0 rounded-xl border border-[var(--fw-border)] p-2">

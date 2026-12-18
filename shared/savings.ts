@@ -1,7 +1,24 @@
-import type { SavingsGoalRecord, SavingsGoalContribution, TransactionRecord } from './types.ts';
+import type { DashboardResponse, SavingsGoalRecord, SavingsGoalContribution, TransactionRecord } from './types.ts';
 import { validTransactionTime } from './transactionTime.ts';
 
 export const GOAL_PAYMENT_METHODS = ['UPI', 'Debit Card', 'Bank Transfer', 'Cash', 'Net Banking', 'Other'] as const;
+
+export const GOAL_FUNDING_CATEGORY = '__goal_funding__';
+
+/** Home shows savings debits alongside spending without counting them as expenses. */
+export function homeOutflowBreakdown(dashboard: Pick<DashboardResponse,
+  'spendingByCategory' | 'periodExpensePaise' | 'startDate' | 'endDate'>, transactions: TransactionRecord[]) {
+  const funding = transactions.filter(t => t.type === 'GOAL_FUNDING' &&
+    t.date >= dashboard.startDate && t.date <= dashboard.endDate)
+    .reduce((sum, t) => sum + t.amountPaise, 0);
+  const total = dashboard.periodExpensePaise + funding;
+  const items = dashboard.spendingByCategory.map(c => ({ ...c }));
+  if (funding > 0) items.push({ categoryId: GOAL_FUNDING_CATEGORY, categoryName: 'Goal funding',
+    color: '#0891B2', amountPaise: funding, sharePct: 0 });
+  return { total, funding, items: items.map(c => ({ ...c,
+    sharePct: total > 0 ? Math.round(c.amountPaise / total * 1000) / 10 : 0,
+  })).sort((a, b) => b.amountPaise - a.amountPaise) };
+}
 
 export function goalContributionDetails(input: { date?: unknown; time?: unknown; paymentMethod?: unknown }, today: string) {
   const date = input.date === undefined || input.date === '' ? today : input.date;

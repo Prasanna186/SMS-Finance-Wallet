@@ -4,8 +4,23 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import express from 'express';
-import {goalPlan,goalError,recordSavings} from '../shared/savings.ts';
+import {goalPlan,goalError,recordSavings,homeOutflowBreakdown,GOAL_FUNDING_CATEGORY} from '../shared/savings.ts';
 import {walletDate} from '../shared/financeEngine.ts';
+
+test('home chart includes in-range goal debits separately from expenses', () => {
+  const dashboard = {startDate:'2026-12-01',endDate:'2026-12-31',periodExpensePaise:6000,
+    spendingByCategory:[{categoryId:'food',categoryName:'Food',color:'#123456',amountPaise:6000,sharePct:100}]};
+  const result = homeOutflowBreakdown(dashboard, [
+    {type:'GOAL_FUNDING',date:'2026-12-15',amountPaise:4000},
+    {type:'GOAL_FUNDING',date:'2026-11-15',amountPaise:5000},
+    {type:'INCOME',date:'2026-12-15',amountPaise:9000},
+  ]);
+  assert.equal(result.total,10000);
+  assert.equal(result.funding,4000);
+  assert.equal(result.items.find(c=>c.categoryId===GOAL_FUNDING_CATEGORY).sharePct,40);
+  assert.equal(result.items.find(c=>c.categoryId==='food').sharePct,60);
+  assert.equal(dashboard.periodExpensePaise,6000);
+});
 
 test('goal pace uses remaining calendar months and never rounds an unfinished goal to 100%',()=>{
   const plan=goalPlan(10000,1001,'2028-02-29','2027-12-31');

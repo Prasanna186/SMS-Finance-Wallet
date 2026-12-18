@@ -17,6 +17,8 @@ interface RechartsCategoryPieChartProps {
   onSelectCategory: (categoryId: string | null) => void;
   hideBalances?: boolean;
   compact?: boolean;
+  totalLabel?: string;
+  showAll?: boolean;
 }
 
 const FALLBACK_PALETTE = [
@@ -59,7 +61,7 @@ const CategoryPieTooltip: React.FC<CustomTooltipProps> = ({
         <span>{item.categoryName}</span>
       </div>
       <div className="font-mono-num mt-1 text-[#64748B] dark:text-[#A4B1C4]">
-        {formatInrFromPaise(item.amountPaise, hideBalances)} · {item.sharePct}% of spend
+        {formatInrFromPaise(item.amountPaise, hideBalances)} · {item.sharePct}% share
       </div>
     </div>
   );
@@ -72,16 +74,18 @@ export const RechartsCategoryPieChart: React.FC<RechartsCategoryPieChartProps> =
   onSelectCategory,
   hideBalances = false,
   compact = false,
+  totalLabel = 'Total Spend',
+  showAll = false,
 }) => {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   const chartItems = useMemo(() => {
     const positive = items.filter((i) => i.amountPaise > 0);
-    return positive.slice(0, 8).map((item, idx) => ({
+    return (showAll ? positive : positive.slice(0, 8)).map((item, idx) => ({
       ...item,
       color: item.color || FALLBACK_PALETTE[idx % FALLBACK_PALETTE.length],
     }));
-  }, [items]);
+  }, [items, showAll]);
 
   const activeId = hoveredId ?? selectedCategoryId;
   const activeItem = chartItems.find((i) => i.categoryId === activeId) ?? null;
@@ -164,7 +168,7 @@ export const RechartsCategoryPieChart: React.FC<RechartsCategoryPieChartProps> =
           ) : (
             <>
               <span className="text-[11px] font-medium text-[#64748B] dark:text-[#A4B1C4]">
-                Total Spend
+                {totalLabel}
               </span>
               <span className="font-mono-num mt-0.5 text-base font-bold text-[#172033] dark:text-[#F3F6FC]">
                 {hideBalances ? '₹••••' : formatCompactInr(totalExpensePaise)}

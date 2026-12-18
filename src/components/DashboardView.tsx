@@ -27,6 +27,7 @@ import { WalletGreeting } from './WalletGreeting';
 import { DeleteAccountDialog, HomeAccountCard } from './HomeAccountCard';
 import { BankAccountSheet } from './BankAccountSheet';
 import type { WalletPersonalization } from '../../shared/personalization';
+import { GOAL_FUNDING_CATEGORY, homeOutflowBreakdown } from '../../shared/savings';
 
 interface DashboardViewProps {
   user: UserProfile;
@@ -84,6 +85,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [categoriesExpanded, setCategoriesExpanded] = useState(false);
+  const outflows = useMemo(() => homeOutflowBreakdown(data, transactions), [data, transactions]);
   useEffect(() => {
     if (!personalization.sections.spending) setSelectedCategoryId(null);
   }, [personalization.sections.spending]);
@@ -91,11 +93,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   useEffect(() => {
     if (
       selectedCategoryId &&
-      !data.spendingByCategory.some((c) => c.categoryId === selectedCategoryId)
+      !outflows.items.some((c) => c.categoryId === selectedCategoryId)
     ) {
       setSelectedCategoryId(null);
     }
-  }, [data.spendingByCategory, selectedCategoryId]);
+  }, [outflows.items, selectedCategoryId]);
 
   const accountLookup = useMemo(() => {
     const map = new Map<string, AccountRecord>();
@@ -114,8 +116,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }, [categories]);
 
   const selectedCategory = useMemo(
-    () => data.spendingByCategory.find((c) => c.categoryId === selectedCategoryId) ?? null,
-    [data.spendingByCategory, selectedCategoryId]
+    () => outflows.items.find((c) => c.categoryId === selectedCategoryId) ?? null,
+    [outflows.items, selectedCategoryId]
   );
 
   const recentActivity = useMemo(() => {
@@ -123,6 +125,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       const inRange = t.date >= data.startDate && t.date <= data.endDate;
       if (!inRange) return false;
       if (!selectedCategoryId) return true;
+      if (selectedCategoryId === GOAL_FUNDING_CATEGORY) return t.type === 'GOAL_FUNDING';
       return (
         t.type === 'EXPENSE' &&
         (t.categoryId === selectedCategoryId ||
@@ -194,7 +197,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="mb-2 flex items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-semibold text-[#172033] dark:text-[#F3F6FC]">
-                Spending Breakdown
+                {outflows.funding ? 'Spending & savings' : 'Spending Breakdown'}
               </h2>
               <p className="text-xs text-[#64748B] dark:text-[#A4B1C4]">
                 Select a category to filter activity
@@ -210,21 +213,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </button>
           </div>
 
-          {data.spendingByCategory.length === 0 ? (
+          {outflows.items.length === 0 ? (
             <div className="py-12 text-center text-sm text-[#64748B] dark:text-[#A4B1C4]">
               No expenses recorded in this period yet.
             </div>
           ) : (
             <div className="flex flex-col gap-2">
               <RechartsCategoryPieChart
-                items={data.spendingByCategory.map((c) => ({
+                items={outflows.items.map((c) => ({
                   categoryId: c.categoryId,
                   categoryName: c.categoryName,
                   amountPaise: c.amountPaise,
                   sharePct: c.sharePct,
                   color: c.color,
                 }))}
-                totalExpensePaise={data.periodExpensePaise}
+                totalExpensePaise={outflows.total}
+                totalLabel={outflows.funding ? 'Total outflow' : 'Total Spend'}
+                showAll
                 selectedCategoryId={selectedCategoryId}
                 onSelectCategory={setSelectedCategoryId}
                 hideBalances={hideBalances}
@@ -240,7 +245,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </button>
               </div>
               <div id="home-category-progress" hidden={!categoriesExpanded} className="divide-y divide-[#E2E8F0] border-t border-[#E2E8F0] dark:divide-[#26364D] dark:border-[#26364D]">
-                {data.spendingByCategory.map((cat) => {
+                {outflows.items.map((cat) => {
                   const isSelected = selectedCategoryId === cat.categoryId;
                   return (
                     <button

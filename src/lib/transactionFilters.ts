@@ -1,6 +1,6 @@
 import type { AccountRecord, TransactionRecord } from '../../shared/types';
 
-export type FilterType = 'income' | 'expense' | 'transfer';
+export type FilterType = 'income' | 'expense' | 'transfer' | 'goal';
 export type FilterMethod = 'upi' | 'card' | 'cash';
 export interface TransactionFilters {
   types: FilterType[];
@@ -21,6 +21,7 @@ export function hasTransactionFilters(f: TransactionFilters): boolean {
 export function matchesTransactionFilters(tx: TransactionRecord, f: TransactionFilters, accounts: AccountRecord[]): boolean {
   const type: FilterType | undefined = tx.type === 'INCOME' || tx.type === 'REFUND' ? 'income'
     : tx.type === 'EXPENSE' ? 'expense'
+    : tx.type === 'GOAL_FUNDING' ? 'goal'
     : tx.type === 'TRANSFER' || tx.type === 'CREDIT_CARD_PAYMENT' ? 'transfer' : undefined;
   if (f.types.length && (!type || !f.types.includes(type))) return false;
   if (f.accountIds.length && !f.accountIds.some(id => id === tx.accountId || id === tx.toAccountId)) return false;
