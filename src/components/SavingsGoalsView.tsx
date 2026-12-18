@@ -115,10 +115,10 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
               onClick={()=>open({kind:'deposit',goal:g})}><Plus size={16}/></button>}
           </div>
           <div>
+            <div className="mb-2 flex flex-wrap justify-between gap-1 text-sm"><span><strong>{money(g.savedAmountPaise)}</strong> of {money(g.targetAmountPaise)}</span><strong>{p.pct}%</strong></div>
             <div role="progressbar" aria-label={g.name} aria-valuenow={p.pct} className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
               <div className={'h-full rounded-full '+(p.remaining?'bg-blue-500':'bg-emerald-500')} style={{width:p.pct+'%'}}/>
             </div>
-            <div className="mt-2 flex flex-wrap justify-between gap-1 text-sm"><span><strong>{money(g.savedAmountPaise)}</strong> of {money(g.targetAmountPaise)}</span><strong>{p.pct}%</strong></div>
             <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs">
               <span className={p.remaining && p.days<0?'text-red-500':''}>{timing}</span>
               {p.remaining>0 && <span>{money(p.remaining)} left</span>}
