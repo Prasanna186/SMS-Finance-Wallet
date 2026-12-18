@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { formatInrLiveInput, parseInrInputToNumber } from '../lib/format';
 import { SwipeToSave } from './SwipeToSave';
 import { CardDatePicker } from './CardDatePicker';
+import { BankLogo, bankLogoForName } from './BankLogo';
 
 const COLORS = ['#0B1F4D', '#2563EB', '#0F766E', '#15803D', '#7C3AED', '#BE185D', '#B45309', '#334155', '#111827', '#64748B', '#D4AF37', '#D1D5DB'];
 const CUSTOM = 'Other / Custom Card';
@@ -32,6 +33,7 @@ export function InsertCardSheet({ onClose, onSaved }: { onClose: () => void; onS
   const [error, setError] = useState('');
   const cardTypes = useMemo(() => getCreditCardTypesForBank(bank).options, [bank]);
   const selectedVariant = cardTypes.includes(variant) ? variant : '';
+  const selectedLogo = bankLogoForName(bank);
 
   useEffect(() => {
     const element = dialog.current;
@@ -75,7 +77,10 @@ export function InsertCardSheet({ onClose, onSaved }: { onClose: () => void; onS
       </div>
       <div className="grid grid-cols-2 items-end gap-2">
         <label className={field}>Card holder name<input autoFocus required maxLength={120} value={holder} onChange={e => setHolder(e.target.value)} className={input}/></label>
-        <label className={field}>Bank name<input required maxLength={120} list="card-bank-names" value={bank} onChange={e => { setBank(e.target.value); setVariant(''); }} className={input}/></label>
+        <label className={field}>Bank name<span className="flex min-w-0 items-center gap-1.5">
+          {selectedLogo && <BankLogo slug={selectedLogo.slug} size={28}/>}
+          <input required maxLength={120} list="card-bank-names" value={bank} onChange={e => { setBank(e.target.value); setVariant(''); }} className={input}/>
+        </span></label>
         <datalist id="card-bank-names">{INDIAN_BANK_NAMES.map(item => <option key={item} value={item}/>)}</datalist>
       </div>
       <div className="grid grid-cols-2 items-end gap-2">

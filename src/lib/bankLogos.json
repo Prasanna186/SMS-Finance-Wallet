@@ -1,5 +1,13 @@
 [
   {
+    "slug": "amex",
+    "name": "American Express"
+  },
+  {
+    "slug": "hsbc",
+    "name": "HSBC India"
+  },
+  {
     "slug": "airp",
     "name": "Airtel Payments Bank"
   },
