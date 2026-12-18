@@ -14,7 +14,7 @@ import {
   CreditCard,
   Landmark,
   FileText,
-  LayoutDashboard,
+  House,
   ListOrdered,
   LogOut,
   Menu,
@@ -114,7 +114,7 @@ const NAV_ITEMS: Array<{
   section: 'Overview' | 'Money & Cards' | 'Planning & Insights' | 'Account';
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'dashboard', label: 'Dashboard', section: 'Overview', icon: LayoutDashboard },
+  { id: 'dashboard', label: 'Dashboard', section: 'Overview', icon: House },
   { id: 'transactions', label: 'Transactions', section: 'Overview', icon: ListOrdered },
   { id: 'shared-expenses', label: 'Shared expenses', section: 'Money & Cards', icon: ArrowLeftRight },
   { id: 'accounts', label: 'Accounts & Transfers', section: 'Money & Cards', icon: ArrowLeftRight },
@@ -1362,7 +1362,7 @@ export default function App() {
       >
         {(
           [
-            { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
+            { id: 'dashboard', label: 'Home', icon: House },
             { id: 'transactions', label: 'Activity', icon: ListOrdered },
             null,
             { id: 'analytics', label: 'Insights', icon: Activity },
@@ -1416,7 +1416,7 @@ export default function App() {
                   className="absolute top-0 h-0.5 w-6 rounded-full bg-[var(--fw-secondary)] dark:bg-[var(--fw-secondary)]"
                 />
               )}
-              <Icon className="h-[18px] w-[18px]" />
+              <Icon className={'h-5 w-5 ' + (item.id === 'dashboard' && isCurrent ? 'fill-[var(--fw-secondary-soft)]' : '')} />
               <span>{item.label}</span>
             </button>
           );
