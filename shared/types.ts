@@ -1,3 +1,5 @@
+import type { CardNetwork } from './cardNetworks';
+
 export type AccountType =
   | 'BANK'
   | 'SAVINGS'
@@ -83,7 +85,7 @@ export interface AccountRecord {
   openingBalancePaise: number;
   currentBalancePaise?: number; // Computed dynamically from ledger
   creditLimitPaise?: number;
-  cardNetwork?: 'Visa' | 'Mastercard' | 'RuPay' | 'Amex' | 'Other';
+  cardNetwork?: CardNetwork;
   cardVariant?: string;
   cardColor?: string;
   validFrom?: string;

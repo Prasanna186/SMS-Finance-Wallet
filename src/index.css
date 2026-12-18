@@ -615,6 +615,15 @@ html[data-wallet-density="compact"] .fw-card.p-5 {
   padding: .875rem;
 }
 
+.transaction-sheet.insert-card-dialog {
+  inset: 0;
+  margin: auto;
+  width: min(36rem, calc(100% - 1rem));
+  max-height: min(90dvh, 42rem);
+  border-radius: 20px;
+  padding: .875rem;
+}
+
 .transaction-sheet.account-confirm-dialog {
   inset: 0;
   margin: auto;

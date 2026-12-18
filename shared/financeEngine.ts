@@ -1,6 +1,7 @@
 import { sanitizeWalletExtras } from './walletExtras.ts';
 import { budgetTimeline, budgetPercent, budgetTier } from './monthlyBudget.ts';
 import { validateLoanBackup } from './loans.ts';
+import { isCardNetwork } from './cardNetworks.ts';
 import type {
   AccountRecord,
   AnalyticsResponse,
@@ -640,19 +641,17 @@ export function getNextMonthlyOccurrence(
   day: number,
   referenceDate: Date = new Date()
 ): { isoDate: string; daysUntil: number } {
-  const clampedDay = Math.min(28, Math.max(1, Math.round(day)));
+  const clampedDay = Math.min(31, Math.max(1, Math.round(day)));
   const startOfToday = new Date(
     referenceDate.getFullYear(),
     referenceDate.getMonth(),
     referenceDate.getDate()
   );
-  const candidate = new Date(
-    referenceDate.getFullYear(),
-    referenceDate.getMonth(),
-    clampedDay
-  );
+  const dateInMonth = (month: number) => new Date(referenceDate.getFullYear(), month,
+    Math.min(clampedDay, new Date(referenceDate.getFullYear(), month + 1, 0).getDate()));
+  let candidate = dateInMonth(referenceDate.getMonth());
   if (candidate.getTime() < startOfToday.getTime()) {
-    candidate.setMonth(candidate.getMonth() + 1);
+    candidate = dateInMonth(referenceDate.getMonth() + 1);
   }
   const y = candidate.getFullYear();
   const m = String(candidate.getMonth() + 1).padStart(2, '0');
@@ -676,7 +675,7 @@ export function getCreditCardDueAlerts(
     const outstandingPaise =
       (card.currentBalancePaise ?? 0) < 0 ? Math.abs(card.currentBalancePaise ?? 0) : 0;
 
-    if (card.dueDay && card.dueDay >= 1 && card.dueDay <= 28) {
+    if (card.dueDay && card.dueDay >= 1 && card.dueDay <= 31) {
       const next = getNextMonthlyOccurrence(card.dueDay, referenceDate);
       if (next.daysUntil <= windowDays) {
         const timing =
@@ -732,7 +731,7 @@ export function getCreditCardDueAlerts(
       }
     }
 
-    if (card.statementDay && card.statementDay >= 1 && card.statementDay <= 28) {
+    if (card.statementDay && card.statementDay >= 1 && card.statementDay <= 31) {
       const next = getNextMonthlyOccurrence(card.statementDay, referenceDate);
       if (next.daysUntil <= Math.min(3, windowDays)) {
         const timing =
@@ -2840,14 +2839,6 @@ const VALID_ACCOUNT_TYPES = new Set<AccountRecord['type']>([
   'OTHER',
 ]);
 
-const VALID_CARD_NETWORKS = new Set<NonNullable<AccountRecord['cardNetwork']>>([
-  'Visa',
-  'Mastercard',
-  'RuPay',
-  'Amex',
-  'Other',
-]);
-
 const VALID_TX_TYPES = new Set<TransactionRecord['type']>([
   'INCOME',
   'EXPENSE',
@@ -3018,7 +3009,7 @@ export function sanitizeWorkspaceBackupBundle(
       accountMask: (String(a.accountMask ?? '0000').trim() || '0000').slice(0, 8),
       openingBalancePaise: safeInt(a.openingBalancePaise, 0),
       creditLimitPaise: creditLimit > 0 ? creditLimit : undefined,
-      cardNetwork: VALID_CARD_NETWORKS.has(a.cardNetwork as NonNullable<AccountRecord['cardNetwork']>)
+      cardNetwork: isCardNetwork(a.cardNetwork)
         ? (a.cardNetwork as AccountRecord['cardNetwork'])
         : undefined,
       cardVariant:
@@ -3028,8 +3019,8 @@ export function sanitizeWorkspaceBackupBundle(
       cardColor: normalizeCardColor(a.cardColor),
       validFrom: normalizeCardMonthYear(a.validFrom),
       validThru: normalizeCardMonthYear(a.validThru),
-      statementDay: sd >= 1 && sd <= 28 ? sd : undefined,
-      dueDay: dd >= 1 && dd <= 28 ? dd : undefined,
+      statementDay: sd >= 1 && sd <= 31 ? sd : undefined,
+      dueDay: dd >= 1 && dd <= 31 ? dd : undefined,
       emiDay: ed >= 1 && ed <= 28 ? ed : undefined,
       emiAmountPaise: emiAmount >= 0 ? emiAmount : undefined,
       includeInTotals: a.includeInTotals !== false,

@@ -1,5 +1,6 @@
 import { readWalletExtras, restoreWalletExtras } from './walletExtras';
 import { validTransactionTime } from '../../shared/transactionTime';
+import { isCardNetwork } from '../../shared/cardNetworks';
 import { nextRecurringDate } from '../../shared/recurring.ts';
 import { isProfilePhoto } from '../../shared/profilePhoto';
 import { getWorkspaceSyncStatus, shouldRefreshLoanSnapshot, type CollectionSyncState, type WorkspaceSyncStatus } from '../../shared/workspaceSync';
@@ -175,10 +176,10 @@ function toAccountDoc(acc: AccountRecord, isCreate: boolean): Record<string, unk
   if (safeThru) {
     docData.validThru = safeThru;
   }
-  if (typeof acc.statementDay === 'number' && acc.statementDay >= 1 && acc.statementDay <= 28) {
+  if (typeof acc.statementDay === 'number' && acc.statementDay >= 1 && acc.statementDay <= 31) {
     docData.statementDay = acc.statementDay;
   }
-  if (typeof acc.dueDay === 'number' && acc.dueDay >= 1 && acc.dueDay <= 28) {
+  if (typeof acc.dueDay === 'number' && acc.dueDay >= 1 && acc.dueDay <= 31) {
     docData.dueDay = acc.dueDay;
   }
   if (typeof acc.emiDay === 'number' && acc.emiDay >= 1 && acc.emiDay <= 28) {
@@ -1188,12 +1189,7 @@ export const firestoreDb = {
       payload.creditLimitInr !== undefined && Number(payload.creditLimitInr) > 0
         ? toPaise(payload.creditLimitInr)
         : undefined;
-    const validNets = ['Visa', 'Mastercard', 'RuPay', 'Amex', 'Other'] as const;
-    const cardNetwork = validNets.includes(
-      payload.cardNetwork as (typeof validNets)[number]
-    )
-      ? payload.cardNetwork
-      : undefined;
+    const cardNetwork = isCardNetwork(payload.cardNetwork) ? payload.cardNetwork : undefined;
     const cardVariant =
       typeof payload.cardVariant === 'string' && payload.cardVariant.trim()
         ? payload.cardVariant.trim().slice(0, 120)
@@ -1204,11 +1200,11 @@ export const firestoreDb = {
     const statementDay =
       Number.isInteger(payload.statementDay) &&
       payload.statementDay! >= 1 &&
-      payload.statementDay! <= 28
+      payload.statementDay! <= 31
         ? payload.statementDay
         : undefined;
     const dueDay =
-      Number.isInteger(payload.dueDay) && payload.dueDay! >= 1 && payload.dueDay! <= 28
+      Number.isInteger(payload.dueDay) && payload.dueDay! >= 1 && payload.dueDay! <= 31
         ? payload.dueDay
         : undefined;
     const emiDay =
@@ -1320,8 +1316,7 @@ export const firestoreDb = {
       }
     }
     if (typeof payload.cardNetwork === 'string') {
-      const validNets = ['Visa', 'Mastercard', 'RuPay', 'Amex', 'Other'] as const;
-      if (validNets.includes(payload.cardNetwork as (typeof validNets)[number])) {
+      if (isCardNetwork(payload.cardNetwork)) {
         acc.cardNetwork = payload.cardNetwork;
         patch.cardNetwork = payload.cardNetwork;
       }
@@ -1367,14 +1362,14 @@ export const firestoreDb = {
     }
     if (payload.statementDay !== undefined) {
       const sd = Number(payload.statementDay);
-      if (Number.isInteger(sd) && sd >= 1 && sd <= 28) {
+      if (Number.isInteger(sd) && sd >= 1 && sd <= 31) {
         acc.statementDay = sd;
         patch.statementDay = sd;
       }
     }
     if (payload.dueDay !== undefined) {
       const dd = Number(payload.dueDay);
-      if (Number.isInteger(dd) && dd >= 1 && dd <= 28) {
+      if (Number.isInteger(dd) && dd >= 1 && dd <= 31) {
         acc.dueDay = dd;
         patch.dueDay = dd;
       }

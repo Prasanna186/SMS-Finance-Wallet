@@ -256,13 +256,13 @@ service cloud.firestore {
       && data.accountMask.size() <= 8
       && data.openingBalancePaise is number
       && (!('creditLimitPaise' in data) || (data.creditLimitPaise is number && data.creditLimitPaise >= 0))
-      && (!('cardNetwork' in data) || (data.cardNetwork is string && data.cardNetwork.size() <= 32 && data.cardNetwork in ['Visa', 'Mastercard', 'RuPay', 'Amex', 'Other']))
+      && (!('cardNetwork' in data) || (data.cardNetwork is string && data.cardNetwork.size() <= 32 && data.cardNetwork in ['Visa', 'Mastercard', 'RuPay', 'Amex', 'Discover', 'Diners Club', 'JCB', 'UnionPay', 'Maestro', 'Other']))
       && (!('cardVariant' in data) || (data.cardVariant is string && data.cardVariant.size() >= 1 && data.cardVariant.size() <= 120))
       && (!('cardColor' in data) || (data.cardColor is string && data.cardColor.size() <= 16 && data.cardColor.matches('^#[0-9a-fA-F]{6}$')))
       && (!('validFrom' in data) || (data.validFrom is string && data.validFrom.size() <= 10 && data.validFrom.matches('^(0[1-9]|1[0-2])/[0-9]{2}$')))
       && (!('validThru' in data) || (data.validThru is string && data.validThru.size() <= 10 && data.validThru.matches('^(0[1-9]|1[0-2])/[0-9]{2}$')))
-      && (!('statementDay' in data) || (data.statementDay is number && data.statementDay >= 1 && data.statementDay <= 28))
-      && (!('dueDay' in data) || (data.dueDay is number && data.dueDay >= 1 && data.dueDay <= 28))
+      && (!('statementDay' in data) || (data.statementDay is int && data.statementDay >= 1 && data.statementDay <= 31))
+      && (!('dueDay' in data) || (data.dueDay is int && data.dueDay >= 1 && data.dueDay <= 31))
       && (!('emiDay' in data) || (data.emiDay is number && data.emiDay >= 1 && data.emiDay <= 28))
       && (!('emiAmountPaise' in data) || (data.emiAmountPaise is number && data.emiAmountPaise >= 0))
       && data.includeInTotals is bool

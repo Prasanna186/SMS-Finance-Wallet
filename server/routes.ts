@@ -1,4 +1,5 @@
 import { nextRecurringDate } from '../shared/recurring.ts';
+import { isCardNetwork } from '../shared/cardNetworks.ts';
 import { isTransactionTime, validTransactionTime } from '../shared/transactionTime.ts';
 import { goalContributionDetails, goalError, goalFundingTransaction, linkLegacyGoalFunding, recordSavings, removeGoalFunding, updatedGoalDetails } from '../shared/savings.ts';
 import { recordLoanInstallment, undoLoanInstallment, validateLoanDetails, type LoanDetails } from '../shared/loans.ts';
@@ -583,11 +584,7 @@ export function registerApiRoutes(app: Express): void {
         ? toPaise(req.body.creditLimitInr)
         : undefined;
     const rawNetwork = String(req.body?.cardNetwork ?? '');
-    const cardNetwork = (['Visa', 'Mastercard', 'RuPay', 'Amex', 'Other'] as const).includes(
-      rawNetwork as 'Visa' | 'Mastercard' | 'RuPay' | 'Amex' | 'Other'
-    )
-      ? (rawNetwork as AccountRecord['cardNetwork'])
-      : undefined;
+    const cardNetwork = isCardNetwork(rawNetwork) ? rawNetwork : undefined;
     const cardVariant =
       typeof req.body?.cardVariant === 'string' && req.body.cardVariant.trim()
         ? req.body.cardVariant.trim().slice(0, 120)
@@ -599,11 +596,11 @@ export function registerApiRoutes(app: Express): void {
     const dueDayRaw = Number(req.body?.dueDay);
     const emiDayRaw = Number(req.body?.emiDay);
     const statementDay =
-      Number.isInteger(statementDayRaw) && statementDayRaw >= 1 && statementDayRaw <= 28
+      Number.isInteger(statementDayRaw) && statementDayRaw >= 1 && statementDayRaw <= 31
         ? statementDayRaw
         : undefined;
     const dueDay =
-      Number.isInteger(dueDayRaw) && dueDayRaw >= 1 && dueDayRaw <= 28
+      Number.isInteger(dueDayRaw) && dueDayRaw >= 1 && dueDayRaw <= 31
         ? dueDayRaw
         : undefined;
     const emiDay =
@@ -683,8 +680,7 @@ export function registerApiRoutes(app: Express): void {
       }
     }
     if (typeof req.body?.cardNetwork === 'string') {
-      const validNets = ['Visa', 'Mastercard', 'RuPay', 'Amex', 'Other'] as const;
-      if (validNets.includes(req.body.cardNetwork as (typeof validNets)[number])) {
+      if (isCardNetwork(req.body.cardNetwork)) {
         acc.cardNetwork = req.body.cardNetwork as AccountRecord['cardNetwork'];
       }
     }
@@ -721,11 +717,11 @@ export function registerApiRoutes(app: Express): void {
     }
     if (req.body?.statementDay !== undefined) {
       const sd = Number(req.body.statementDay);
-      if (Number.isInteger(sd) && sd >= 1 && sd <= 28) acc.statementDay = sd;
+      if (Number.isInteger(sd) && sd >= 1 && sd <= 31) acc.statementDay = sd;
     }
     if (req.body?.dueDay !== undefined) {
       const dd = Number(req.body.dueDay);
-      if (Number.isInteger(dd) && dd >= 1 && dd <= 28) acc.dueDay = dd;
+      if (Number.isInteger(dd) && dd >= 1 && dd <= 31) acc.dueDay = dd;
     }
     if (req.body?.emiDay !== undefined) {
       if (req.body.emiDay === null || Number(req.body.emiDay) <= 0) {

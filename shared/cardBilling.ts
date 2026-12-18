@@ -18,7 +18,8 @@ function getClosingYearMonth(year: number, month: number, day: number, statement
   closingYear: number;
   closingMonth: number;
 } {
-  if (day > statementDay) {
+  const closingDay = Math.min(statementDay, new Date(Date.UTC(year, month, 0)).getUTCDate());
+  if (day > closingDay) {
     return month === 12
       ? { closingYear: year + 1, closingMonth: 1 }
       : { closingYear: year, closingMonth: month + 1 };
@@ -33,7 +34,7 @@ export function cardBilling(
   transactions: TransactionRecord[],
   today = walletDate()
 ) {
-  const day = Math.min(28, Math.max(1, card.statementDay ?? 15));
+  const day = Math.min(31, Math.max(1, card.statementDay ?? 15));
   const cycles = new Map<string, CardStatementCycle>();
   let balance = card.openingBalancePaise ?? 0;
   for (const tx of transactions) {
@@ -51,11 +52,13 @@ export function cardBilling(
     const [year, month, date] = tx.date.split('-').map(Number);
     const {closingYear:y, closingMonth:m} = getClosingYearMonth(year,month,date,day);
     const key = y + '-' + String(m).padStart(2,'0');
-    const start = new Date(Date.UTC(y,m-2,day+1));
-    const end = key + '-' + String(day).padStart(2,'0');
+    const endDay = Math.min(day, new Date(Date.UTC(y,m,0)).getUTCDate());
+    const previousEndDay = Math.min(day, new Date(Date.UTC(y,m-1,0)).getUTCDate());
+    const start = new Date(Date.UTC(y,m-2,previousEndDay+1));
+    const end = key + '-' + String(endDay).padStart(2,'0');
     const cycle: CardStatementCycle = cycles.get(key) ?? {
       cycleKey:key, cycleTitle:MONTH_SHORT[m-1]+' '+y,
-      rangeLabel:start.getUTCDate()+' '+MONTH_SHORT[start.getUTCMonth()]+' – '+day+' '+MONTH_SHORT[m-1],
+      rangeLabel:start.getUTCDate()+' '+MONTH_SHORT[start.getUTCMonth()]+' – '+endDay+' '+MONTH_SHORT[m-1],
       chargesPaise:0, settledPaise:0, netBilledPaise:0, txCount:0,
       status:end >= today ? 'Current' : 'Billed',
     };

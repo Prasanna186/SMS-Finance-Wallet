@@ -25,6 +25,19 @@ after(async () => { await env?.cleanup(); });
 const signedIn = (uid, verified = true) => env.authenticatedContext(uid, {
   email: `${uid}@example.com`, email_verified: verified,
 }).firestore();
+
+test('card networks and month-end billing days are owner-only and validated', async () => {
+  const alice = signedIn('alice'), bob = signedIn('bob');
+  const path = 'users/alice/accounts/card1';
+  const card = { id:'card1', userId:'alice', name:'Card holder', institution:'Bank', type:'CREDIT_CARD',
+    accountMask:'1234', openingBalancePaise:-10000, creditLimitPaise:100000, cardNetwork:'UnionPay',
+    cardVariant:'Rewards', cardColor:'#123456', validThru:'12/29', statementDay:31, dueDay:30,
+    includeInTotals:true, archived:false, createdAt:serverTimestamp(), updatedAt:serverTimestamp() };
+  await assertSucceeds(setDoc(doc(alice, path), card));
+  await assertFails(updateDoc(doc(alice, path), { cardNetwork:'Unknown', updatedAt:serverTimestamp() }));
+  await assertFails(updateDoc(doc(alice, path), { dueDay:32, updatedAt:serverTimestamp() }));
+  await assertFails(updateDoc(doc(bob, path), { cardNetwork:'JCB', updatedAt:serverTimestamp() }));
+});
 const loan = (uid) => ({
   id: 'loan1', userId: uid, name: 'Home loan', principalPaise: 10000000,
   outstandingPaise: 9000000, annualRatePct: 8.5, emiPaise: 100000,

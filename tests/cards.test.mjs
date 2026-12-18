@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cardBilling } from '../shared/cardBilling.ts';
-import { buildLedgerForTransaction, computeAccountBalances } from '../shared/financeEngine.ts';
+import { buildLedgerForTransaction, computeAccountBalances, getNextMonthlyOccurrence } from '../shared/financeEngine.ts';
 
 const card = {id:'card', statementDay:15, openingBalancePaise:0, userId:'u'};
 const spend = (date,amountPaise) => ({accountId:'card',type:'EXPENSE',amountPaise,date,userId:'u'});
@@ -30,6 +30,15 @@ test('28th closing date handles short months, leap years and year rollover', () 
   assert.equal(cycle('2024-03-10').rangeLabel,'29 Feb – 28 Mar');
   assert.equal(cycle('2025-03-10').rangeLabel,'1 Mar – 28 Mar');
   assert.equal(cycle('2025-12-31').cycleKey,'2026-01');
+});
+
+test('month-end billing dates clamp to the last day of short months', () => {
+  assert.equal(getNextMonthlyOccurrence(31, new Date(2025, 1, 20)).isoDate, '2025-02-28');
+  assert.equal(getNextMonthlyOccurrence(31, new Date(2024, 1, 29)).isoDate, '2024-02-29');
+  assert.equal(getNextMonthlyOccurrence(31, new Date(2025, 1, 28, 18)).isoDate, '2025-02-28');
+  assert.equal(getNextMonthlyOccurrence(30, new Date(2025, 1, 28, 18)).isoDate, '2025-02-28');
+  const cycle = cardBilling({...card, statementDay:31}, [spend('2025-03-01',100)], '2025-03-01').history[0];
+  assert.equal(cycle.rangeLabel, '1 Mar – 31 Mar');
 });
 
 test('bank transfers and card payments preserve combined balances to the paise', () => {
