@@ -116,6 +116,7 @@ const NAV_ITEMS: Array<{
 }> = [
   { id: 'dashboard', label: 'Dashboard', section: 'Overview', icon: House },
   { id: 'transactions', label: 'Transactions', section: 'Overview', icon: ArrowDownUp },
+  { id: 'reports', label: 'Reports & Export', section: 'Overview', icon: FileText },
   { id: 'shared-expenses', label: 'Shared expenses', section: 'Money & Cards', icon: ArrowLeftRight },
   { id: 'accounts', label: 'Accounts & Transfers', section: 'Money & Cards', icon: ArrowLeftRight },
   { id: 'credit-cards', label: 'Credit Cards', section: 'Money & Cards', icon: CreditCard },
@@ -126,7 +127,6 @@ const NAV_ITEMS: Array<{
   { id: 'recurring', label: 'Subscriptions & EMIs', section: 'Planning & Insights', icon: Repeat },
   { id: 'analytics', label: 'Analytics & Health', section: 'Planning & Insights', icon: Activity },
   { id: 'intelligence', label: 'AI & Simulator', section: 'Planning & Insights', icon: Compass },
-  { id: 'reports', label: 'Reports & Export', section: 'Planning & Insights', icon: FileText },
   { id: 'profile', label: 'Profile', section: 'Account', icon: User },
   { id: 'settings', label: 'Settings & Alerts', section: 'Account', icon: Settings },
 ];
@@ -1369,18 +1369,19 @@ export default function App() {
       {/* Classic Mobile Bottom Navigation Dock */}
       <nav
         aria-label="Quick navigation"
-        className="no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 items-end border-t border-[#E2E8F0] bg-white/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(11,31,77,0.06)] backdrop-blur-md lg:hidden dark:border-[#26364D] dark:bg-[#101C2E]/95 dark:shadow-[0_-4px_20px_rgba(0,0,0,0.35)]"
+        className="no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 items-end border-t border-[#E2E8F0] bg-white/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(11,31,77,0.06)] backdrop-blur-md lg:hidden dark:border-[#26364D] dark:bg-[#101C2E]/95 dark:shadow-[0_-4px_20px_rgba(0,0,0,0.35)]"
       >
         {(
           [
             { id: 'dashboard', label: 'Home', icon: House },
             { id: 'transactions', label: 'Transactions', icon: ArrowDownUp },
+            { id: 'reports', label: 'Reports', icon: FileText },
             { id: 'analytics', label: 'Insights', icon: Activity },
             { id: 'more', label: 'More', icon: Menu },
           ] as const
         ).map((item) => {
           const Icon = item.icon;
-          const isCurrent = item.id === 'more' ? !['dashboard','transactions','analytics'].includes(activeTab) : activeTab === item.id;
+          const isCurrent = item.id === 'more' ? !['dashboard','transactions','reports','analytics'].includes(activeTab) : activeTab === item.id;
           return (
             <button
               key={item.id}
