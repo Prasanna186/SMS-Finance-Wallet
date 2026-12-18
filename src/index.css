@@ -591,6 +591,15 @@ html[data-wallet-density="compact"] .fw-card.p-5 {
   padding: 1.125rem;
 }
 
+.transaction-sheet.budget-create-sheet {
+  inset: 0;
+  margin: auto;
+  width: min(26rem, calc(100% - 2rem));
+  max-height: min(90dvh, 36rem);
+  border-radius: 20px;
+  padding: 1rem;
+}
+
 .transaction-sheet.account-confirm-dialog {
   inset: 0;
   margin: auto;

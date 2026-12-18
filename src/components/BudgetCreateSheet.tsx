@@ -16,13 +16,22 @@ export function BudgetCreateSheet({ categories, onClose, onCreated }: {
   const [amount, setAmount] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const categoryButton = useRef<HTMLButtonElement>(null);
   const selected = expenseCategories.find(category => category.id === categoryId);
 
   useEffect(() => {
+    const element = dialog.current;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    element?.showModal();
+    return () => { if (element?.open) element.close(); previous?.focus(); };
+  }, []);
+
+  useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || saving) return;
+      event.preventDefault();
       if (expanded) { setExpanded(false); categoryButton.current?.focus(); }
       else onClose();
     };
@@ -68,37 +77,50 @@ export function BudgetCreateSheet({ categories, onClose, onCreated }: {
     }
   }
 
-  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-3" onMouseDown={e => { if (e.target === e.currentTarget && !saving) onClose(); }}>
-    <form ref={form} role="dialog" aria-modal="true" aria-labelledby="budget-create-title" onSubmit={submit}
-      className="max-h-[min(90dvh,650px)] w-full max-w-sm space-y-3 overflow-y-auto rounded-2xl border border-[var(--fw-border)] bg-[var(--fw-surface)] p-4 text-[var(--fw-text)] shadow-xl">
-      <div className="flex items-center justify-between">
-        <h2 id="budget-create-title" className="text-base font-semibold">Set budget</h2>
-        <button type="button" aria-label="Close" disabled={saving} onClick={onClose} className="rounded-full p-1 text-[var(--fw-secondary)]"><X size={19}/></button>
+  return <dialog ref={dialog} className="transaction-sheet budget-create-sheet" aria-labelledby="budget-create-title"
+    onCancel={event => {
+      event.preventDefault();
+      if (saving) return;
+      if (expanded) { setExpanded(false); categoryButton.current?.focus(); }
+      else onClose();
+    }}
+    onClick={event => {
+      if (event.target !== event.currentTarget || saving) return;
+      const rect = event.currentTarget.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose();
+    }}>
+    <form ref={form} onSubmit={submit} className="space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="budget-create-title" className="text-lg font-semibold">Set budget</h2>
+        <button type="button" aria-label="Cancel budget" disabled={saving} onClick={onClose} className="sheet-close"><X size={20}/></button>
       </div>
-      <div className="space-y-1">
-        <span id="budget-category-label" className="block text-xs font-medium">Category</span>
-        <button ref={categoryButton} type="button" aria-labelledby="budget-category-label" aria-expanded={expanded} aria-controls="budget-category-options"
+      <div className="space-y-1.5">
+        <span id="budget-category-label" className="block text-sm font-medium">Category</span>
+        <button ref={categoryButton} type="button" aria-labelledby="budget-category-label budget-category-value" aria-expanded={expanded} aria-controls="budget-category-options"
           disabled={saving} onClick={() => setExpanded(value => !value)}
-          className="fw-input flex min-h-11 w-full items-center gap-2 text-left">
+          className="fw-input flex min-h-12 w-full items-center gap-2.5 px-3 text-left text-sm">
           {selected && <CategoryIcon name={selected.name} color={selected.color}/>}
-          <span className="min-w-0 flex-1 truncate">{selected?.name ?? 'Select category'}</span><ChevronDown size={17} className={expanded ? 'rotate-180' : ''}/>
+          <span id="budget-category-value" className="min-w-0 flex-1 truncate">{selected?.name ?? 'Select category'}</span><ChevronDown size={18} className={'shrink-0 text-[var(--fw-secondary)] ' + (expanded ? 'rotate-180' : '')}/>
         </button>
-        {expanded && <div id="budget-category-options" className="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-[var(--fw-border)] p-1">
+        {expanded && <div id="budget-category-options" className="max-h-[min(12rem,30dvh)] space-y-1 overflow-y-auto overscroll-contain rounded-xl border border-[var(--fw-border)] p-1">
           {expenseCategories.length === 0 && <p className="p-2 text-xs">No expense categories available.</p>}
           {expenseCategories.map(category => <button key={category.id} type="button" disabled={saving}
             onClick={() => { setCategoryId(category.id); setExpanded(false); setError(''); categoryButton.current?.focus(); }}
-            className="flex w-full items-center gap-2 rounded-lg p-1.5 text-left text-sm hover:bg-[var(--fw-secondary-soft)]">
+            aria-pressed={category.id === categoryId}
+            className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-sm hover:bg-[var(--fw-secondary-soft)]">
             <CategoryIcon name={category.name} color={category.color}/><span className="flex-1">{category.name}</span>
             {category.id === categoryId && <Check size={16} className="text-[var(--fw-secondary)]"/>}
           </button>)}
         </div>}
       </div>
-      <label className="block text-xs font-medium">Limit (₹)
-        <input required inputMode="decimal" disabled={saving} className="fw-input mt-1 w-full" value={amount}
+      <label className="block text-sm font-medium">Limit (₹)
+        <input required inputMode="decimal" disabled={saving} className="fw-input mt-1.5 block min-h-12 w-full px-3 text-base" value={amount}
           onChange={e => setAmount(formatInrLiveInput(e.target.value))} placeholder="0"/>
       </label>
       {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
-      <SwipeToSave disabled={saving} label="Swipe right to set budget" actionLabel="Set budget" onComplete={() => form.current?.requestSubmit()}/>
+      <div className="transaction-sheet-footer transaction-swipe-footer justify-center">
+        <SwipeToSave disabled={saving} label="Swipe right to set budget" actionLabel="Set budget" onComplete={() => form.current?.requestSubmit()}/>
+      </div>
     </form>
-  </div>;
+  </dialog>;
 }
