@@ -30,20 +30,21 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
     setMessage(''); setError(''); setPanel(next);
   }
   async function createGoal(payload: Parameters<typeof api.createGoal>[0]) {
-    await api.createGoal(payload);
-    setPanel(null); setShowCompleted(false); setMessage('Goal created.');
+    const { goal } = await api.createGoal(payload);
+    setPanel(null); setShowCompleted(goal.savedAmountPaise >= goal.targetAmountPaise); setMessage('Goal created.');
     window.scrollTo(0, 0);
     await onRefresh();
   }
   async function addFunds(goal: SavingsGoalRecord, payload: Parameters<typeof api.contributeGoal>[1]) {
     const result = await api.contributeGoal(goal.id, payload);
-    setPanel(null); setShowCompleted(false);
-    setMessage(result.goal.savedAmountPaise >= result.goal.targetAmountPaise ? 'Target reached!' : 'Funds recorded.');
+    const achieved = result.goal.savedAmountPaise >= result.goal.targetAmountPaise;
+    setPanel(null); setShowCompleted(achieved);
+    setMessage(achieved ? 'Goal achieved!' : 'Funds recorded.');
     await onRefresh();
   }
   async function updateGoal(goal: SavingsGoalRecord, payload: Parameters<typeof api.createGoal>[0]) {
-    await api.updateGoal(goal.id, payload);
-    setPanel(null); setMessage('Goal updated.');
+    const { goal: updated } = await api.updateGoal(goal.id, payload);
+    setPanel(null); setShowCompleted(updated.savedAmountPaise >= updated.targetAmountPaise); setMessage('Goal updated.');
     await onRefresh();
   }
   async function undoFunds(goalId: string, contributionId: string) {
@@ -102,6 +103,9 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
               <p className="text-xs text-[var(--fw-text-muted)]" title="Created date – target date">
                 {date(g.createdAt)} – {date(g.targetDate)}
               </p></div>
+            {!p.remaining && <span className="shrink-0 -rotate-12 rounded border-2 border-double border-emerald-600 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-emerald-700 dark:border-emerald-400 dark:text-emerald-400">
+              ACHIEVED
+            </span>}
           </div>
           <div>
             <div role="progressbar" aria-label={g.name} aria-valuenow={p.pct} className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
