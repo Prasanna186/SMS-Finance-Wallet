@@ -38,8 +38,6 @@ import {
 import type {
   AnalyticsResponse,
   BudgetCategoryCheckResult,
-  BudgetRecommendation,
-  BudgetRecord,
   CategoryRecord,
   CreditCardScheduleAlert,
   DashboardResponse,
@@ -62,7 +60,6 @@ import { AnalyticsHealthView } from './components/AnalyticsHealthView.tsx';
 import { AuthScreen } from './components/AuthScreen.tsx';
 import { BrandLogo } from './components/BrandLogo.tsx';
 import { BudgetAlertToasts, getBudgetAlertKey } from './components/BudgetAlertToasts.tsx';
-import { BudgetsGoalsView } from './components/BudgetsGoalsView.tsx';
 import { CreditCardsView } from './components/CreditCardsView.tsx';
 import { DashboardView } from './components/DashboardView.tsx';
 import { IntelligenceSimulatorView } from './components/IntelligenceSimulatorView.tsx';
@@ -230,8 +227,6 @@ export default function App() {
   const [workspaceDataOwner, setWorkspaceDataOwner] = useState<string | null>(null);
   const [categories, setCategories] = useState<CategoryRecord[]>([]);
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
-  const [budgets, setBudgets] = useState<BudgetRecord[]>([]);
-  const [recommendations, setRecommendations] = useState<BudgetRecommendation[]>([]);
   const [goals, setGoals] = useState<SavingsGoalRecord[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null);
   const [recurringPayments, setRecurringPayments] = useState<RecurringPaymentRecord[]>([]);
@@ -331,7 +326,6 @@ export default function App() {
         dashRes,
         catRes,
         txRes,
-        budRes,
         goalRes,
         anaRes,
         recRes,
@@ -342,7 +336,6 @@ export default function App() {
         api.getDashboard('month'),
         api.getCategories(),
         api.getTransactions(),
-        api.getBudgets(),
         api.getGoals(),
         api.getAnalytics(analyticsRange),
         api.getRecurring(),
@@ -355,8 +348,6 @@ export default function App() {
       setWorkspaceDataOwner(user.id);
       setCategories(catRes.categories);
       setTransactions(txRes.transactions);
-      setBudgets(budRes.budgets);
-      setRecommendations(budRes.recommendations);
       setGoals(goalRes.goals);
       setAnalytics(anaRes);
       setRecurringPayments(recRes.recurringPayments);
@@ -1318,16 +1309,9 @@ export default function App() {
                     dateFormat={user.preferences.dateFormat} onRefresh={loadWorkspaceData} />
                 )}
                 {activeTab === 'budgets' && (
-                  <BudgetsGoalsView
-                    dashboard={dashboard}
-                    budgets={budgets}
-                    recommendations={recommendations}
-                    onGoals={()=>setActiveTab('goals')}
-                    categories={categories}
-                    transactions={transactions}
-                    hideBalances={hideBalances}
-                    onRefresh={loadWorkspaceData}
-                  />
+                  <section aria-label="Budgets">
+                    <h1 className="font-display text-xl font-semibold text-[var(--fw-text)]">Budgets</h1>
+                  </section>
                 )}
 
                 {activeTab === 'analytics' && analytics && (
