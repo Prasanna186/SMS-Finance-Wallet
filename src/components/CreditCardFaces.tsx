@@ -26,8 +26,8 @@ function CardChip() {
 }
 
 function Contactless() {
-  return <svg viewBox="0 0 32 32" className="credit-face-contactless" aria-label="Contactless" role="img" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-    <path d="M7 12a8 8 0 0 1 0 8M12 8a14 14 0 0 1 0 16M17 4a20 20 0 0 1 0 24"/>
+  return <svg viewBox="0 0 28 32" className="credit-face-contactless" aria-label="Contactless" role="img" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+    <path d="M4 12q4 4 0 8M9 8q8 8 0 16M14 4q12 12 0 24"/>
   </svg>;
 }
 
@@ -50,12 +50,16 @@ export function CreditCardFaces({ accounts }: { accounts: AccountRecord[] }) {
           <NetworkMark network={card.cardNetwork}/>
         </div>
         <div className="credit-face-middle">
-          <CardChip/><span className="credit-face-type">{card.cardVariant || 'Credit card'}</span><Contactless/>
+          <div className="credit-face-emv"><CardChip/><Contactless/></div>
+          <span className="credit-face-type">{card.cardVariant || 'Credit card'}</span>
+          <span aria-hidden="true" className="credit-face-spacer"/>
         </div>
-        <div className="credit-face-number">•••• &nbsp;{card.accountMask.slice(-4) || '••••'}</div>
+        <div className="credit-face-number" aria-label={`Card ending in ${card.accountMask.slice(-4)}`}>
+          <span aria-hidden="true">****</span><span aria-hidden="true">****</span><span aria-hidden="true">****</span><span aria-hidden="true">{card.accountMask.slice(-4) || '****'}</span>
+        </div>
         <div className="credit-face-bottom">
-          <span className="credit-face-holder">{card.name}</span>
-          {card.validThru && <span className="credit-face-expiry">{card.validThru}</span>}
+          <div className="credit-face-holder"><small>Cardholder</small><span>{card.name}</span></div>
+          {card.validThru && <div className="credit-face-expiry"><small>Valid thru</small><span>{card.validThru}</span></div>}
         </div>
       </article>;
     })}
