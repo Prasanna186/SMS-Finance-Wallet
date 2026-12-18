@@ -58,7 +58,7 @@ export function CreditCardFaces({ accounts }: { accounts: AccountRecord[] }) {
           <span aria-hidden="true">****</span><span aria-hidden="true">****</span><span aria-hidden="true">****</span><span aria-hidden="true">{card.accountMask.slice(-4) || '****'}</span>
         </div>
         <div className="credit-face-bottom">
-          <div className="credit-face-holder"><small>Cardholder</small><span>{card.name}</span></div>
+          <div className="credit-face-holder"><span>{card.name}</span></div>
           {card.validThru && <div className="credit-face-expiry"><small>Valid thru</small><span>{card.validThru}</span></div>}
         </div>
       </article>;
