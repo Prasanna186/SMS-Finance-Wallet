@@ -80,7 +80,7 @@
 .credit-back-progress { height: clamp(7px, 2.5cqw, 11px); background: #0003; border-radius: 999px; overflow: hidden; }
 .credit-back-progress > div { width: 100%; height: 100%; }
 .credit-back-stripe {
-  flex-shrink: 0; margin-top: 2.5%; margin-bottom: 3cqw; height: 13%;
+  flex-shrink: 0; margin-top: 2.5%; margin-bottom: 0; height: 13%;
   background: repeating-linear-gradient(0deg, #151619 0 2px, #292a2e 3px 4px);
   box-shadow: inset 0 1px 3px #0009, 0 1px 1px #ffffff30;
 }
