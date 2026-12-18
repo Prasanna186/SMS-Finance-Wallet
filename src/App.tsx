@@ -1369,37 +1369,16 @@ export default function App() {
       {/* Classic Mobile Bottom Navigation Dock */}
       <nav
         aria-label="Quick navigation"
-        className={'no-print fixed inset-x-0 bottom-0 z-40 grid items-end border-t border-[#E2E8F0] bg-white/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(11,31,77,0.06)] backdrop-blur-md lg:hidden dark:border-[#26364D] dark:bg-[#101C2E]/95 dark:shadow-[0_-4px_20px_rgba(0,0,0,0.35)] ' + (activeTab === 'dashboard' ? 'grid-cols-4' : 'grid-cols-5')}
+        className="no-print fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 items-end border-t border-[#E2E8F0] bg-white/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(11,31,77,0.06)] backdrop-blur-md lg:hidden dark:border-[#26364D] dark:bg-[#101C2E]/95 dark:shadow-[0_-4px_20px_rgba(0,0,0,0.35)]"
       >
         {(
           [
             { id: 'dashboard', label: 'Home', icon: House },
             { id: 'transactions', label: 'Transactions', icon: ArrowDownUp },
-            null,
             { id: 'analytics', label: 'Insights', icon: Activity },
             { id: 'more', label: 'More', icon: Menu },
           ] as const
-        ).map((item, idx) => {
-          if (!item) {
-            if (activeTab === 'dashboard') return null;
-            return (
-              <button
-                key={`add-${idx}`}
-                type="button"
-                aria-label="Add Transaction"
-                onClick={() => {
-                  setEditingTx(null);
-                  setTxModalInitialType('EXPENSE');
-                  setShowTxModal(true);
-                }}
-                className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-[var(--fw-primary)] dark:text-[var(--fw-primary)]"
-              >
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--fw-primary)] text-white shadow-md transition-transform active:scale-95 dark:bg-[var(--fw-primary)] dark:text-[#08111F]">
-                  <Plus className="h-5 w-5" />
-                </span>
-              </button>
-            );
-          }
+        ).map((item) => {
           const Icon = item.icon;
           const isCurrent = item.id === 'more' ? !['dashboard','transactions','analytics'].includes(activeTab) : activeTab === item.id;
           return (
