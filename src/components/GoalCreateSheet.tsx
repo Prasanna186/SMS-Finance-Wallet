@@ -1,16 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Car, Check, ChevronDown, GraduationCap, House, Laptop, Plane, ShieldCheck, Target, X } from 'lucide-react';
+import { Check, ChevronDown, X } from 'lucide-react';
 import type { SavingsGoalRecord } from '../../shared/types';
 import { walletDate } from '../../shared/financeEngine';
 import { goalError } from '../../shared/savings';
 import { formatGoalAmountInput, parseGoalAmount } from '../../shared/goalAmount';
 import { api } from '../lib/api';
 import { SwipeToSave } from './SwipeToSave';
-
-export const goalKinds = {
-  GENERAL: ['Custom', Target], EMERGENCY_FUND: ['Emergency fund', ShieldCheck], LAPTOP: ['Laptop / tech', Laptop],
-  VACATION: ['Travel', Plane], VEHICLE: ['Vehicle', Car], EDUCATION: ['Education', GraduationCap], HOME: ['Home', House],
-} as const;
+import { goalKinds, goalVisualFor, suggestGoalVisual } from '../lib/goalVisuals';
 
 export function GoalCreateSheet({ onClose, onCreate }: {
   onClose: () => void; onCreate: (payload: Parameters<typeof api.createGoal>[0]) => Promise<void>;
@@ -20,6 +16,7 @@ export function GoalCreateSheet({ onClose, onCreate }: {
   const iconTrigger = useRef<HTMLButtonElement>(null);
   const [name, setName] = useState('');
   const [kind, setKind] = useState<SavingsGoalRecord['goalType']>('GENERAL');
+  const [manualKind, setManualKind] = useState(false);
   const [iconsOpen, setIconsOpen] = useState(false);
   const [target, setTarget] = useState('');
   const [saved, setSaved] = useState('');
@@ -27,7 +24,7 @@ export function GoalCreateSheet({ onClose, onCreate }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const today = walletDate();
-  const Icon = goalKinds[kind][1];
+  const { Icon, label: iconLabel } = goalVisualFor(name, kind);
 
   useEffect(() => {
     const element = dialog.current;
@@ -61,11 +58,15 @@ export function GoalCreateSheet({ onClose, onCreate }: {
       <form ref={form} onSubmit={submit} className="space-y-4">
         <div className="flex items-end gap-2">
           <label className="min-w-0 flex-1 text-xs font-medium">Goal name
-            <input autoFocus required maxLength={120} value={name} onChange={e => setName(e.target.value)}
+            <input autoFocus required maxLength={120} value={name} onChange={e => {
+              const next = e.target.value;
+              setName(next);
+              if (!manualKind) setKind(suggestGoalVisual(next)?.kind ?? 'GENERAL');
+            }}
               placeholder="e.g. Emergency fund" className="fw-input mt-1 block min-h-11 w-full px-3 text-sm"/>
           </label>
           <div className="relative">
-            <button ref={iconTrigger} type="button" aria-label={'Select goal icon, current: ' + goalKinds[kind][0]}
+            <button ref={iconTrigger} type="button" aria-label={'Select goal icon, current: ' + iconLabel}
               aria-expanded={iconsOpen} onClick={() => setIconsOpen(open => !open)}
               className="fw-input flex min-h-11 items-center gap-1 px-2 text-[var(--fw-secondary)]">
               <Icon size={21}/><ChevronDown size={14}/>
@@ -73,12 +74,15 @@ export function GoalCreateSheet({ onClose, onCreate }: {
           </div>
         </div>
         {iconsOpen && <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[var(--fw-border)] p-2">
-          {(Object.entries(goalKinds) as Array<[SavingsGoalRecord['goalType'], typeof goalKinds[keyof typeof goalKinds]]>).map(([key, [label, ItemIcon]]) =>
+          {(Object.keys(goalKinds) as SavingsGoalRecord['goalType'][]).map(key => {
+            const { label, Icon: ItemIcon } = goalVisualFor(name, key);
+            return (
             <button key={key} type="button" aria-pressed={kind === key} onClick={() => {
-              setKind(key); setIconsOpen(false); iconTrigger.current?.focus();
+              setKind(key); setManualKind(true); setIconsOpen(false); iconTrigger.current?.focus();
             }} className={'flex min-h-10 items-center gap-2 rounded-lg px-2 text-left text-xs ' + (kind === key ? 'bg-[var(--fw-secondary-soft)] text-[var(--fw-secondary)]' : 'hover:bg-[var(--fw-surface-subtle)]')}>
               <ItemIcon size={17} className="shrink-0"/><span className="flex-1">{label}</span>{kind === key && <Check size={14}/>}
-            </button>)}
+            </button>);
+          })}
         </div>}
         <div className="grid grid-cols-2 gap-3">
           <label className="min-w-0 text-xs font-medium">Target amount (₹)

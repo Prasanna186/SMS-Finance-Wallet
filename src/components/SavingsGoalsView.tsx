@@ -5,7 +5,8 @@ import { walletDate } from '../../shared/financeEngine.ts';
 import { goalPlan } from '../../shared/savings.ts';
 import { api } from '../lib/api';
 import { formatInrFromPaise, formatShortDate } from '../lib/format';
-import { GoalCreateSheet, goalKinds as kinds } from './GoalCreateSheet';
+import { GoalCreateSheet } from './GoalCreateSheet';
+import { goalVisualFor } from '../lib/goalVisuals';
 type Props = {
   goals:SavingsGoalRecord[]; accounts:AccountRecord[]; hideBalances:boolean;
   dateFormat:'DD/MM/YYYY'|'YYYY-MM-DD'; onRefresh:()=>Promise<void>;
@@ -72,7 +73,7 @@ export function SavingsGoalsView({goals,accounts,hideBalances,dateFormat,onRefre
     <div className="grid items-start gap-4 md:grid-cols-2">
       {visible.map(g=>{
         const p=goalPlan(g.targetAmountPaise,g.savedAmountPaise,g.targetDate,today);
-        const [label,Icon]=kinds[g.goalType]??kinds.GENERAL;
+        const { label, Icon } = goalVisualFor(g.name, g.goalType, true);
         const opening=g.savedAmountPaise-g.contributions.reduce((s,c)=>s+c.amountPaise,0);
         const timing=!p.remaining?'Completed':p.days<0?Math.abs(p.days)+' days overdue':p.days===0?'Due today':p.days+' days left';
         return <article key={g.id} className="fw-card min-w-0 space-y-4 p-4">
